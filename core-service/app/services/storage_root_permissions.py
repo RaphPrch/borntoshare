@@ -18,6 +18,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.values import utc_iso
+
 from app.services.storage_root_access_profile_resolution import normalize_requested_permission
 
 # Accounts expected on every governed folder (beside the endpoint service account)
@@ -177,11 +179,8 @@ def _json(value: Any) -> dict[str, Any]:
 
 
 def _iso(value: Any) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None).isoformat()
-    return str(value)
+    """A database time for the page, with its « Z » (utc_iso): compared here only with other values of the same form."""
+    return utc_iso(value.replace(tzinfo=None) if isinstance(value, datetime) else value)
 
 
 class StorageRootPermissions:
@@ -469,7 +468,7 @@ class StorageRootPermissions:
             row["via"].sort(key=lambda v: {"request": 0, "group": 1, "ad_only": 2, "outside": 3}[v["kind"]])
 
         people_rows = sorted(people.values(), key=lambda r: (r["level"] != "write", str(r["name"] or "").lower()))
-        horizon = (datetime.now(timezone.utc) + timedelta(days=30)).replace(tzinfo=None).isoformat()
+        horizon = _iso(datetime.now(timezone.utc) + timedelta(days=30))
         open_gaps = [g for g in gaps if not g["accepted"]]
         missing = [g for g in groups if g["ace"] in {"missing", "mismatch"}]
         status = "never_scanned" if not scanned_at else "missing_ace" if missing else "gap" if open_gaps else "ok"
