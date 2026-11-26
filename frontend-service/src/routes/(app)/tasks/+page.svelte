@@ -35,6 +35,9 @@
   let reviews = $state<Review[]>([]);
   let alerts = $state<GovernanceAlert[]>([]);
   let me = $state<UserDashboardMePayload | null>(null);
+  // The exact number of requests to decide (the list stops at REQUESTS_LIMIT): the platform's for an administrator,
+  // their folders' for a guardian
+  let pendingTotal = $state<number | null>(null);
 
   onMount(async () => {
     // Each source on its own: one that does not answer leaves its block empty, never the page
@@ -47,6 +50,11 @@
       soft(apiGetData<UserDashboardMePayload>(fetch, '/dashboard/me'), null)
     ]);
     toDecide = pending;
+    if (staff && governance) {
+      pendingTotal = (page.data as any)?.navigation?.canSeeAdmin
+        ? await apiGetData<{ pending_requests?: number }>(fetch, '/dashboard/platform-overview').then((data) => data?.pending_requests ?? null).catch(() => null)
+        : (mine?.guardian?.to_decide ?? null);
+    }
     reviews = (campaigns ?? []).filter((review) => review.status === 'open' && review.total > review.decided);
     alerts = open;
     me = mine;
@@ -79,7 +87,7 @@
     <div class="v2-cols2">
       {#if toDecide.length}
         <div class="v2-sec">
-          <div class="v2-sh"><h2>{t('Requests to decide')}</h2><span class="v2-tag is-warn">{countOf(toDecide.length, REQUESTS_LIMIT)}</span>
+          <div class="v2-sh"><h2>{t('Requests to decide')}</h2><span class="v2-tag is-warn">{pendingTotal ?? countOf(toDecide.length, REQUESTS_LIMIT)}</span>
             <div class="v2-sh__r"><a href="/access-requests?status=pending">{t('See all')}</a></div></div>
           <ul class="v2-feed">
             {#each toDecide.slice(0, SHOWN) as row (accessRequestId(row))}
