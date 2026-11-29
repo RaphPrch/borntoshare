@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { crumbs } from '$lib/stores/crumbs';
-  import { live } from '$lib/stores/live';
+  import { t } from '#lib/i18n/index.ts';
+  import { crumbs } from '#lib/stores/crumbs.ts';
+  import { live } from '#lib/stores/live.ts';
   import SectionTabs from './SectionTabs.svelte';
   import { activeItem, buildNav } from './nav';
 

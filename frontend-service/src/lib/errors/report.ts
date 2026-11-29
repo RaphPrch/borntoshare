@@ -1,6 +1,6 @@
 import { humanizeFileServerMessage } from './file-server';
 import { codeMessage } from './presenters';
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import { logAppError } from '../logging/logger';
 import { toAppError } from './normalize';
 import { notifyError } from './notify';

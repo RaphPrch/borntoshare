@@ -1,21 +1,21 @@
 <script lang="ts">
 
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { createZone, updateZone, putZoneProvisioningPolicy } from '$lib/api/zones';
-  import { createIdentitySource, updateIdentitySource, runIdentitySnapshot } from '$lib/api/identity-sources';
-  import { createStorageEndpoint, updateStorageEndpoint, recordStorageEndpointProbeResult } from '$lib/api/storage-endpoints';
-  import { createIdentity } from '$lib/api/identity';
-  import { createStorageRoot, updateStorageRootOwners } from '$lib/api/storage-roots';
-  import { searchIdentityDirectory } from '$lib/api/identity-browser';
-  import { resolveCredentials } from '$lib/api/credentials';
-  import { chooseSetupModules, completeSetup, skipSetupStep } from '$lib/api/admin-advanced-settings';
-  import { apiPostData } from '$lib/api/client';
-  import { formatDate } from '$lib/utils/format';
-  import { runProbeWithPolling, buildIdentitySourceProbeRequest, syncStorageRootDiscoveryForEndpoint } from '$lib/jobs/probe-runner';
-  import { buildStorageEndpointConnectProbeRequest } from '$lib/jobs/probe-builders';
-  import { extractDomainFromUsername } from '$lib/jobs/storage-endpoint-probe';
-  import TlsCertificateField from '$lib/components/identity-sources/TlsCertificateField.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { createZone, updateZone, putZoneProvisioningPolicy } from '#lib/api/zones.ts';
+  import { createIdentitySource, updateIdentitySource, runIdentitySnapshot } from '#lib/api/identity-sources.ts';
+  import { createStorageEndpoint, updateStorageEndpoint, recordStorageEndpointProbeResult } from '#lib/api/storage-endpoints.ts';
+  import { createIdentity } from '#lib/api/identity.ts';
+  import { createStorageRoot, updateStorageRootOwners } from '#lib/api/storage-roots.ts';
+  import { searchIdentityDirectory } from '#lib/api/identity-browser.ts';
+  import { resolveCredentials } from '#lib/api/credentials.ts';
+  import { chooseSetupModules, completeSetup, skipSetupStep } from '#lib/api/admin-advanced-settings.ts';
+  import { apiPostData } from '#lib/api/client.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import { runProbeWithPolling, buildIdentitySourceProbeRequest, syncStorageRootDiscoveryForEndpoint } from '#lib/jobs/probe-runner.ts';
+  import { buildStorageEndpointConnectProbeRequest } from '#lib/jobs/probe-builders.ts';
+  import { extractDomainFromUsername } from '#lib/jobs/storage-endpoint-probe.ts';
+  import TlsCertificateField from '#lib/components/identity-sources/TlsCertificateField.svelte';
 
   interface Props {
     data: { status: Record<string, any> };
@@ -611,7 +611,7 @@
 
   async function finish(path: string) {
     busy = true;
-    await goto(path, { invalidateAll: true });
+    await goto(path, { refreshAll: true });
   }
 
   enterStep();

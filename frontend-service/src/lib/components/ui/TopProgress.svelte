@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { navigating } from '$app/stores';
+  import { navigating } from '$app/state';
 </script>
 
-{#if $navigating}
+{#if navigating.to}
   <div class="b2s-top-progress" aria-hidden="true"></div>
 {/if}
 

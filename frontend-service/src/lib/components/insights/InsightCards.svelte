@@ -5,10 +5,10 @@
    * the Overview of Insights & Recommendations.
    */
   import { goto } from '$app/navigation';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { t } from '$lib/i18n';
-  import { copyText } from '$lib/utils/clipboard';
-  import { INSIGHT_ICONS, type Insight } from '$lib/utils/insights';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { INSIGHT_ICONS, type Insight } from '#lib/utils/insights.ts';
 
   interface Props {
     insights: Insight[];

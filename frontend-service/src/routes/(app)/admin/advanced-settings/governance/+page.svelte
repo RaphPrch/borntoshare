@@ -1,5 +1,5 @@
 <script lang="ts">
-  import RequestPolicyCard from '$lib/components/settings/RequestPolicyCard.svelte';
+  import RequestPolicyCard from '#lib/components/settings/RequestPolicyCard.svelte';
 
   interface Props {
     data: any;

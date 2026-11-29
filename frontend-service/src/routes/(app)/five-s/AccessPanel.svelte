@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ntfsLevelLabel } from '$lib/components/storage-roots/permissions/permissions-format';
-  import { t } from '$lib/i18n';
-  import { apiGetData } from '$lib/api/client';
-  import { formatDate } from '$lib/utils/format';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
+  import { ntfsLevelLabel } from '#lib/components/storage-roots/permissions/permissions-format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
 
   /**
    * Who reaches one sub-folder and why (Permission Intelligence): its entries resolved by the core with its directory

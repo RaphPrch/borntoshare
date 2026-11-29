@@ -1,29 +1,29 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
   import { goto } from '$app/navigation';
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import { getIdentityJob } from '$lib/api/identity';
-  import { t } from '$lib/i18n';
-  import { resolveCredentials } from '$lib/api/credentials';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import { getIdentityJob } from '#lib/api/identity.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { resolveCredentials } from '#lib/api/credentials.ts';
   import {
     createIdentitySource,
     getIdentitySourceInternal,
     runIdentitySnapshot,
     type IdentitySourcePayload
-  } from '$lib/api/identity-sources';
-  import ServiceAccountOverride from '$lib/components/identity-sources/ServiceAccountOverride.svelte';
-  import TlsCertificateField from '$lib/components/identity-sources/TlsCertificateField.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { notifyError, toUiAppError } from '$lib/errors';
-  import { testIdentitySourceConnection } from '$lib/jobs/identity-source-test';
-  import { pollJobUntilTerminal } from '$lib/jobs/polling';
-  import { runProbeWithPolling } from '$lib/jobs/probe-runner';
-  import { snapshotStore } from '$lib/stores/snapshot.store';
-  import { formatDate } from '$lib/utils/format';
-  import { isValidHostname, isValidIPv4 } from '$lib/utils/host-validate';
-  import { extractSnapshotMeta, type IdentitySourceInternalMeta } from '$lib/utils/identity-sources';
+  } from '#lib/api/identity-sources.ts';
+  import ServiceAccountOverride from '#lib/components/identity-sources/ServiceAccountOverride.svelte';
+  import TlsCertificateField from '#lib/components/identity-sources/TlsCertificateField.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { notifyError, toUiAppError } from '#lib/errors/index.ts';
+  import { testIdentitySourceConnection } from '#lib/jobs/identity-source-test.ts';
+  import { pollJobUntilTerminal } from '#lib/jobs/polling.ts';
+  import { runProbeWithPolling } from '#lib/jobs/probe-runner.ts';
+  import { snapshotStore } from '#lib/stores/snapshot.store.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import { isValidHostname, isValidIPv4 } from '#lib/utils/host-validate.ts';
+  import { extractSnapshotMeta, type IdentitySourceInternalMeta } from '#lib/utils/identity-sources.ts';
   import {
     buildServiceAccountsPayload,
     domainFromBaseDn,
@@ -32,7 +32,7 @@
     serviceAccountDraftError,
     testServiceAccount,
     type ServiceAccountPurpose
-  } from '$lib/utils/service-accounts';
+  } from '#lib/utils/service-accounts.ts';
 
   interface Props {
     data: { existingNames: string[]; authDomains: { name: string; domain: string }[] };

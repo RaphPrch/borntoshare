@@ -2,7 +2,7 @@
 
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import { dur } from '$lib/utils/motion';
+  import { dur } from '#lib/utils/motion.ts';
 
   
   interface Props {

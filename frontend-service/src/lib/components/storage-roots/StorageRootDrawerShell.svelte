@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
 
   interface Props {
     open?: boolean;

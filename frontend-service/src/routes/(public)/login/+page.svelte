@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
-  import LoginForm from '$lib/components/auth/LoginForm.svelte';
-  import ErrorNotice from '$lib/components/ui/ErrorNotice.svelte';
+  import LoginForm from '#lib/components/auth/LoginForm.svelte';
+  import ErrorNotice from '#lib/components/ui/ErrorNotice.svelte';
 
-  import { notifyError, toAppError, type AppError } from '$lib/errors';
-  import { logAppError } from '$lib/logging';
+  import { notifyError, toAppError, type AppError } from '#lib/errors/index.ts';
+  import { logAppError } from '#lib/logging/index.ts';
 
   interface Props {
     data: {

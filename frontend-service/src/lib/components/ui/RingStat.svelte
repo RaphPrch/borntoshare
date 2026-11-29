@@ -6,7 +6,7 @@
    * the rounded value followed by « % ».
    */
   import type { Snippet } from 'svelte';
-  import { ringDash, type RingTone } from '$lib/utils/ring';
+  import { ringDash, type RingTone } from '#lib/utils/ring.ts';
 
   interface Props {
     value: number | null | undefined;

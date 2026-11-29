@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { setCrumbs } from '$lib/stores/crumbs';
+  import { t } from '#lib/i18n/index.ts';
+  import { setCrumbs } from '#lib/stores/crumbs.ts';
 
   /**
    * One sheet per scanned folder: its name and place, then its tabs (content, 5S workshop, duplicates, rights to

@@ -1,16 +1,16 @@
 <script lang="ts">
   
 
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import NamingModelPicker from '$lib/components/provisioning/NamingModelPicker.svelte';
-  import { NAMING_TOKENS, namingTokenHelp } from '$lib/utils/naming-templates';
-  import ShowMore from '$lib/components/ui/ShowMore.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import NamingModelPicker from '#lib/components/provisioning/NamingModelPicker.svelte';
+  import { NAMING_TOKENS, namingTokenHelp } from '#lib/utils/naming-templates.ts';
+  import ShowMore from '#lib/components/ui/ShowMore.svelte';
   import { onDestroy } from 'svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { t } from '$lib/i18n';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { previewRootGroups, type RootGroupsPreviewItem } from '$lib/api/naming-policies';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { previewRootGroups, type RootGroupsPreviewItem } from '#lib/api/naming-policies.ts';
   import type { ProvisioningPolicyScreenProps } from './provisioning-policy.types';
 
   

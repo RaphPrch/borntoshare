@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /**
  * Naming of the AD groups: the tokens core-service accepts (app/services/naming_policy.py) and ready-made models.

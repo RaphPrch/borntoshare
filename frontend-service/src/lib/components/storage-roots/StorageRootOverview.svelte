@@ -1,20 +1,20 @@
 <script lang="ts">
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
   
 
   import { flip } from 'svelte/animate';
-  import { apiGetList } from '$lib/api/client';
-  import { dur, MOTION, pop } from '$lib/utils/motion';
-  import StorageRootContentCards from '$lib/components/storage-roots/StorageRootContentCards.svelte';
-  import StorageRootQuotaCard from '$lib/components/storage-roots/StorageRootQuotaCard.svelte';
-  import StorageRootSensitivityCard from '$lib/components/storage-roots/StorageRootSensitivityCard.svelte';
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDate, initials, timeAgo } from '$lib/utils/format';
-  import RecentActivityCard from '$lib/components/activity/RecentActivityCard.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import { extendAccess, type PermissionPerson, type StorageRootPermissionsData } from '$lib/api/storage-root-permissions';
+  import { apiGetList } from '#lib/api/client.ts';
+  import { dur, MOTION, pop } from '#lib/utils/motion.ts';
+  import StorageRootContentCards from '#lib/components/storage-roots/StorageRootContentCards.svelte';
+  import StorageRootQuotaCard from '#lib/components/storage-roots/StorageRootQuotaCard.svelte';
+  import StorageRootSensitivityCard from '#lib/components/storage-roots/StorageRootSensitivityCard.svelte';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDate, initials, timeAgo } from '#lib/utils/format.ts';
+  import RecentActivityCard from '#lib/components/activity/RecentActivityCard.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { extendAccess, type PermissionPerson, type StorageRootPermissionsData } from '#lib/api/storage-root-permissions.ts';
   import { expiryProgress } from './permissions/permissions-format';
 
   /**

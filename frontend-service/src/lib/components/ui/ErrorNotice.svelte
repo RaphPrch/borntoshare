@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { copyText } from '$lib/utils/clipboard';
-  import { t } from '$lib/i18n';
-  import type { AppError } from '$lib/errors';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import type { AppError } from '#lib/errors/index.ts';
   import InlineAlert from './InlineAlert.svelte';
 
   interface Props {

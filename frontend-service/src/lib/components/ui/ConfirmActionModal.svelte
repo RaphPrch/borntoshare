@@ -1,8 +1,8 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import ModalActionBar from '$lib/components/ui/ModalActionBar.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import ModalActionBar from '#lib/components/ui/ModalActionBar.svelte';
 
 
 

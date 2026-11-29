@@ -1,12 +1,12 @@
 <script lang="ts">
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { CATEGORIES } from '$lib/utils/infrastructure';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { CATEGORIES } from '#lib/utils/infrastructure.ts';
   import {
     createInfraService,
     deleteInfraService,
@@ -14,7 +14,7 @@
     updateInfraService,
     type InfraService,
     type ServiceInput
-  } from '$lib/api/infrastructure';
+  } from '#lib/api/infrastructure.ts';
 
   interface Props {
     services?: InfraService[];

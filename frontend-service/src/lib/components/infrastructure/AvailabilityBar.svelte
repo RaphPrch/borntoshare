@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { formatDateTime } from '$lib/utils/format';
-  import { statusLabel } from '$lib/utils/infrastructure';
-  import type { HistoryPoint } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
+  import { statusLabel } from '#lib/utils/infrastructure.ts';
+  import type { HistoryPoint } from '#lib/api/infrastructure.ts';
 
   
   interface Props {

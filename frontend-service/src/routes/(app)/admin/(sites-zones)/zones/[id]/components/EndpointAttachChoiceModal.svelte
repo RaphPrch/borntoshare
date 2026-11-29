@@ -1,7 +1,7 @@
 <script lang="ts">
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
 
   type EndpointChoiceItem = {
     id: number;

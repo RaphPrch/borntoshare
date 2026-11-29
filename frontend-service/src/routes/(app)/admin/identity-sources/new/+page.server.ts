@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGetList } from '$lib/server/api-server';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGetList } from '#lib/server/api-server.ts';
 
 export const load: PageServerLoad = async (event) => {
   await requireAuth(event);

@@ -1,16 +1,16 @@
 <script lang="ts">
   
 
-  import { reportUiError } from '$lib/errors/report';
-  import UnsavedChangesDialog from '$lib/components/ui/UnsavedChangesDialog.svelte';
-  import { upstreamErrorOf } from '$lib/errors/normalize';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import { t } from '$lib/i18n';
-  import Drawer from "$lib/components/ui/Drawer.svelte";
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import EntityActionButton from "$lib/components/entity/EntityActionButton.svelte";
-  import ActionFooter from "$lib/components/ui/ActionFooter.svelte";
-  import StatusBadge from "$lib/components/ui/StatusBadge.svelte";
+  import { reportUiError } from '#lib/errors/report.ts';
+  import UnsavedChangesDialog from '#lib/components/ui/UnsavedChangesDialog.svelte';
+  import { upstreamErrorOf } from '#lib/errors/normalize.ts';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import Drawer from "#lib/components/ui/Drawer.svelte";
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import EntityActionButton from "#lib/components/entity/EntityActionButton.svelte";
+  import ActionFooter from "#lib/components/ui/ActionFooter.svelte";
+  import StatusBadge from "#lib/components/ui/StatusBadge.svelte";
 
   import {
     listStorageEndpoints,
@@ -18,16 +18,16 @@
     getStorageEndpointImpact,
     type StorageEndpointOverview,
     type StorageEndpointUpdatePayload
-  } from '$lib/api/storage-endpoints';
-  import { runProbeJob } from "$lib/api/probes";
-  import { buildStorageEndpointConnectProbeRequest } from "$lib/jobs/probe-builders";
-  import { extractDomainFromUsername } from "$lib/jobs/storage-endpoint-probe";
-  import { resolveCredentials } from "$lib/api/credentials";
-  import { listZones, type ZoneOverview } from "$lib/api/zones";
-  import { listIdentitySources, type IdentitySourceListItem } from '$lib/api/identity-sources';
-  import { pollProbeJob } from '$lib/jobs/probe-polling';
-  import { isValidHostname, isValidIPv4 } from '$lib/utils/host-validate';
-  import { toast } from "$lib/stores/toast";
+  } from '#lib/api/storage-endpoints.ts';
+  import { runProbeJob } from "#lib/api/probes.ts";
+  import { buildStorageEndpointConnectProbeRequest } from "#lib/jobs/probe-builders.ts";
+  import { extractDomainFromUsername } from "#lib/jobs/storage-endpoint-probe.ts";
+  import { resolveCredentials } from "#lib/api/credentials.ts";
+  import { listZones, type ZoneOverview } from "#lib/api/zones.ts";
+  import { listIdentitySources, type IdentitySourceListItem } from '#lib/api/identity-sources.ts';
+  import { pollProbeJob } from '#lib/jobs/probe-polling.ts';
+  import { isValidHostname, isValidIPv4 } from '#lib/utils/host-validate.ts';
+  import { toast } from "#lib/stores/toast.ts";
 
   type EditableEndpoint = {
     id?: number;

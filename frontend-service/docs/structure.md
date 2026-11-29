@@ -22,7 +22,7 @@
 Rules:
 
 - Before writing a date/initials/record helper, use `utils/format.ts` or `utils/values.ts`.
-- Report UI action failures with `reportUiError` (`$lib/errors`) instead of re-implementing log + toast.
+- Report UI action failures with `reportUiError` (`#lib/errors/index.ts`) instead of re-implementing log + toast.
 - Route-specific components stay next to their route (`src/routes/**/components/`); move them to `lib/components/<domain>/` once a second route uses them.
 - Files under `lib/` imported by `*.test.ts` (run with `tsx`) use relative imports.
 - `npm run check` must not add type errors; CI also rejects new unused CSS selectors (they are no longer silenced).

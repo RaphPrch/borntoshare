@@ -4,7 +4,7 @@
  * The ☰ menu of the top bar draws it, the context bar takes its breadcrumb and tabs from it (section › page).
  * The menu names are product names (kept in English in both languages, as chosen for v2).
  */
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /** `menu: false`: a tab of the context bar that the ☰ menu does not repeat (the entry itself already leads there) */
 export type NavTab = { href: string; label: string; also?: string[]; menu?: boolean };

@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { GovernanceAlert } from '$lib/api/governance-alerts';
+import { t } from '#lib/i18n/index.ts';
+import type { GovernanceAlert } from '#lib/api/governance-alerts.ts';
 
 type StorageRootAlertTone = 'warning' | 'error';
 

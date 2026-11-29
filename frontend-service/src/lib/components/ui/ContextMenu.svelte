@@ -22,8 +22,8 @@
 
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { dur, MOTION, pop } from '$lib/utils/motion';
-  import { t } from '$lib/i18n';
+  import { dur, MOTION, pop } from '#lib/utils/motion.ts';
+  import { t } from '#lib/i18n/index.ts';
 
   
   interface Props {

@@ -1,22 +1,22 @@
 <script lang="ts">
-  import { governanceEnabled, fivesEnabled } from '$lib/utils/features';
+  import { governanceEnabled, fivesEnabled } from '#lib/utils/features.ts';
   
 
   import { onMount } from 'svelte';
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import EntitySidebarTree, {
     type EntityTreeBadge,
     type EntityTreeNode
-  } from '$lib/components/entity/EntitySidebarTree.svelte';
-  import { matchesFolderQuery, parseFolderQuery } from '$lib/components/storage-roots/folder-query';
-  import FolderQueryAssist from '$lib/components/storage-roots/FolderQueryAssist.svelte';
-  import StorageRootPeek from '$lib/components/storage-roots/StorageRootPeek.svelte';
-  import StorageRootContextMenu, { type FolderMenuExtra } from '$lib/components/storage-roots/StorageRootContextMenu.svelte';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { toast } from '$lib/stores/toast';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import type { FolderActionKind } from '$lib/components/storage-roots/StorageRootFolderActions.svelte';
-  import type { StorageRootRow } from '$lib/utils/storage-roots';
+  } from '#lib/components/entity/EntitySidebarTree.svelte';
+  import { matchesFolderQuery, parseFolderQuery } from '#lib/components/storage-roots/folder-query.ts';
+  import FolderQueryAssist from '#lib/components/storage-roots/FolderQueryAssist.svelte';
+  import StorageRootPeek from '#lib/components/storage-roots/StorageRootPeek.svelte';
+  import StorageRootContextMenu, { type FolderMenuExtra } from '#lib/components/storage-roots/StorageRootContextMenu.svelte';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import type { FolderActionKind } from '#lib/components/storage-roots/StorageRootFolderActions.svelte';
+  import type { StorageRootRow } from '#lib/utils/storage-roots.ts';
 
   type AlertTone = 'warning' | 'error';
   type RootAlertSummary = { count: number; tone: AlertTone; label?: string } | null;

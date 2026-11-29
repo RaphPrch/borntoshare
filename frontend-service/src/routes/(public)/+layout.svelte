@@ -1,23 +1,23 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   // Global styles for public routes (/login, /logout, ...)
   import '@fontsource-variable/geist';
   import '@fontsource-variable/geist-mono';
-  import '$lib/styles/tokens.css';
-  import '$lib/styles/bootstrap-subset.css';
-  import '$lib/styles/bootstrap-icons.min.css';
-  import '$lib/styles/modals.css';
-  import '$lib/styles/app.css';
-  import '$lib/styles/buttons.css';
+  import '#lib/styles/tokens.css';
+  import '#lib/styles/bootstrap-subset.css';
+  import '#lib/styles/bootstrap-icons.min.css';
+  import '#lib/styles/modals.css';
+  import '#lib/styles/app.css';
+  import '#lib/styles/buttons.css';
 
-  import TopProgress from '$lib/components/ui/TopProgress.svelte';
-  import Toaster from '$lib/components/ui/Toaster.svelte';
-  import { page } from '$app/stores';
-  import { toast, type ToastType } from '$lib/stores/toast';
-  import { browser } from '$app/environment';
-  import { bootstrapFrontendCore } from '$lib/bootstrap.client';
+  import TopProgress from '#lib/components/ui/TopProgress.svelte';
+  import Toaster from '#lib/components/ui/Toaster.svelte';
+  import { page } from '$app/state';
+  import { toast, type ToastType } from '#lib/stores/toast.ts';
+  import { browser } from '$app/env';
+  import { bootstrapFrontendCore } from '#lib/bootstrap.client.ts';
   interface Props {
     children?: import('svelte').Snippet;
   }
@@ -53,7 +53,7 @@
   // ==================================================
   $effect.pre(() => {
     if (browser) {
-      const key = $page.url.searchParams.get('toast');
+      const key = page.url.searchParams.get('toast');
 
       if (key && key !== lastUrlToastKey) {
         lastUrlToastKey = key;
@@ -66,7 +66,7 @@
         untrack(() => toast.show(entry.type, entry.message));
 
         // Nettoyage URL (CSR uniquement)
-        const url = new URL($page.url);
+        const url = new URL(page.url.href);
         url.searchParams.delete('toast');
         history.replaceState(history.state, '', url);
       }
@@ -78,7 +78,7 @@
   // (SSR compatible)
   // ==================================================
   $effect.pre(() => {
-    const ft = ($page.form as { toast?: { message?: string; type?: ToastType; duration?: number } } | null)?.toast;
+    const ft = (page.form as { toast?: { message?: string; type?: ToastType; duration?: number } } | null)?.toast;
 
     if (ft?.message) {
       const key = `${ft.type ?? 'error'}:${ft.message}`;

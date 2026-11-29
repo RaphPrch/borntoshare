@@ -2,14 +2,14 @@
   
 
   import { onDestroy } from 'svelte';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { reportUiError } from '$lib/errors';
-  import { flashOn } from '$lib/utils/motion';
-  import { fivesEnabled } from '$lib/utils/features';
-  import { t } from '$lib/i18n';
-  import { formatBytes, formatDateTime, timeAgo } from '$lib/utils/format';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import StorageRootGrowth from '$lib/components/storage-roots/StorageRootGrowth.svelte';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { flashOn } from '#lib/utils/motion.ts';
+  import { fivesEnabled } from '#lib/utils/features.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes, formatDateTime, timeAgo } from '#lib/utils/format.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import StorageRootGrowth from '#lib/components/storage-roots/StorageRootGrowth.svelte';
 
   /**
    * Content of a governed folder, as its last measure found it: size, sub-folders and files, where the weight is,

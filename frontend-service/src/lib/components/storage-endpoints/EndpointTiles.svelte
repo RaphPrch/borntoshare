@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import { t } from '$lib/i18n';
-  import type { ZoneSummary } from '$lib/components/zones/zone-summary';
+  import { governanceEnabled } from '#lib/utils/features.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import type { ZoneSummary } from '#lib/components/zones/zone-summary.ts';
 
   
   interface Props {

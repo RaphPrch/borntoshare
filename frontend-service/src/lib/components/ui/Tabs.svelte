@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   /** Tabs inside a page: the same underlined tabs as the sections of the menu (v2-tabs), one look everywhere. */
   interface Props {

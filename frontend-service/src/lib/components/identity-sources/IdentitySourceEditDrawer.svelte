@@ -2,24 +2,24 @@
   
 
   import TlsCertificateField from './TlsCertificateField.svelte';
-  import UnsavedChangesDialog from '$lib/components/ui/UnsavedChangesDialog.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import { t } from '$lib/i18n';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { updateIdentitySource, type IdentitySourcePayload } from '$lib/api/identity-sources';
-  import { resolveCredentials } from '$lib/api/credentials';
+  import UnsavedChangesDialog from '#lib/components/ui/UnsavedChangesDialog.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { updateIdentitySource, type IdentitySourcePayload } from '#lib/api/identity-sources.ts';
+  import { resolveCredentials } from '#lib/api/credentials.ts';
   import {
     formatRelativeTimestamp,
     identitySourceTypeLabel,
     type IdentitySourceCardVM
-  } from '$lib/mappers/identity-sources.mapper';
-  import { testIdentitySourceConnection } from '$lib/jobs/identity-source-test';
-  import { lastSyncLabel, sourceIconClass, toneClass } from '$lib/utils/identity-sources';
-  import type { IdentitySourceRow } from '$lib/types/identity-sources';
-  import { toast } from '$lib/stores/toast';
-  import { notifyError, toUiAppError } from '$lib/errors';
+  } from '#lib/mappers/identity-sources.mapper.ts';
+  import { testIdentitySourceConnection } from '#lib/jobs/identity-source-test.ts';
+  import { lastSyncLabel, sourceIconClass, toneClass } from '#lib/utils/identity-sources.ts';
+  import type { IdentitySourceRow } from '#lib/types/identity-sources.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { notifyError, toUiAppError } from '#lib/errors/index.ts';
   import ServiceAccountOverride from './ServiceAccountOverride.svelte';
   import {
     buildServiceAccountsPayload,
@@ -31,7 +31,7 @@
     testServiceAccount,
     type ServiceAccountDrafts,
     type ServiceAccountPurpose
-  } from '$lib/utils/service-accounts';
+  } from '#lib/utils/service-accounts.ts';
 
   
   interface Props {

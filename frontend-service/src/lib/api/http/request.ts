@@ -1,5 +1,5 @@
 import type { FetchLike, HttpRequestOptions } from './contract';
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import { ApiError, normalizeErrorMessage } from './errors';
 
 const LOG_LEVEL = String((import.meta as any).env?.VITE_LOG_LEVEL ?? 'INFO').trim().toUpperCase();

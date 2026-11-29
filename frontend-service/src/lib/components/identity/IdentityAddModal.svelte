@@ -1,15 +1,15 @@
 <script lang="ts">
 
   import { untrack } from 'svelte';
-  import { initials } from '$lib/utils/format';
-  import { apiGetList } from '$lib/api/client';
-  import { createIdentity, type CreateIdentityPayload } from '$lib/api/identity';
-  import { listIdentitySources } from '$lib/api/identity-sources';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
+  import { initials } from '#lib/utils/format.ts';
+  import { apiGetList } from '#lib/api/client.ts';
+  import { createIdentity, type CreateIdentityPayload } from '#lib/api/identity.ts';
+  import { listIdentitySources } from '#lib/api/identity-sources.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   
   interface Props {

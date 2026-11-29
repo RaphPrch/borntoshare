@@ -5,22 +5,22 @@
    * counts, a server lists its shares, the folders of a share come page by page. States from core-service
    * (/storage-topology): available, unavailable, degraded, unknown; « stale » beside them.
    */
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { apiGetData } from '$lib/api/client';
-  import { t } from '$lib/i18n';
-  import { formatBytes } from '$lib/utils/format';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import RingStat from '$lib/components/ui/RingStat.svelte';
-  import { coverageTone, percent } from '$lib/utils/ring';
-  import { DFS_LINK_STATES, STATE_META, capacityLine, topologyLevel, topologyHref, type TopologyPlace } from '$lib/utils/storage-topology';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import RingStat from '#lib/components/ui/RingStat.svelte';
+  import { coverageTone, percent } from '#lib/utils/ring.ts';
+  import { DFS_LINK_STATES, STATE_META, capacityLine, topologyLevel, topologyHref, type TopologyPlace } from '#lib/utils/storage-topology.ts';
 
   const PAGE = 50;
   let overview = $state<any>(null);
@@ -37,7 +37,7 @@
   let offset = $state(0);
   let selected = $state<any>(null);
 
-  let place = $derived<TopologyPlace>(topologyLevel($page.url.searchParams));
+  let place = $derived<TopologyPlace>(topologyLevel(page.url.searchParams));
   let zone = $derived(place.zone ? overview?.zones?.find((z: any) => z.id === place.zone) ?? null : null);
 
   const go = (next: TopologyPlace) => {
@@ -45,7 +45,7 @@
     rootState = 'all';
     rootQuery = '';
     applied = '';
-    void goto(topologyHref(next), { keepFocus: true, noScroll: true });
+    void goto(topologyHref(next), { reset: false });
   };
   const fail = (failure: unknown) => (error = failure instanceof Error ? failure.message : t('Unable to load the storage topology.'));
 

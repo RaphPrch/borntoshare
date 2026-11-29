@@ -1,19 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { apiGetData } from '$lib/api/client';
-  import { formatBytes } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
   import FolderHeader from '../../FolderHeader.svelte';
   import AccessPanel from '../../AccessPanel.svelte';
   import { goto } from '$app/navigation';
-  import { toast } from '$lib/stores/toast';
-  import { copyText } from '$lib/utils/clipboard';
-  import { readParam, writeParams } from '$lib/utils/url-state';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
 
   /**
    * Rights to review in the whole tree of a governed folder: every sub-folder with an orphan SID, the whole company
@@ -22,7 +22,7 @@
   type Row = { path: string; name: string; depth: number; bytes: number; files: number; codes: string[] };
   type Review = { folders: Row[]; total: number; counts: Record<string, number>; folders_read: number; folders_measured: number };
 
-  let rootId = $derived(Number($page.params.id));
+  let rootId = $derived(Number(page.params.id));
   let name = $state('');
   let rootPath = $state('');
   let data = $state<Review | null>(null);

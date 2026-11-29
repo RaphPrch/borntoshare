@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { bulkDecision } from '$lib/api/access-requests';
-  import { reportUiError } from '$lib/errors';
+  import { bulkDecision } from '#lib/api/access-requests.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
   import { goto } from '$app/navigation';
   import { onDestroy } from 'svelte';
-  import { t } from '$lib/i18n';
-  import { apiGetData, apiPost } from '$lib/api/client';
-  import { live, markNoticesRead } from '$lib/stores/live';
-  import { toast } from '$lib/stores/toast';
-  import { pulseOnIncrease } from '$lib/utils/motion';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiPost } from '#lib/api/client.ts';
+  import { live, markNoticesRead } from '#lib/stores/live.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { pulseOnIncrease } from '#lib/utils/motion.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
 
   /**
    * The bell of the top bar: what concerns the person (a request to decide, a decision on theirs, an access that ends,

@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { apiGetData } from '$lib/api/client';
-  import { formatBytes, formatDate } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { reportUiError } from '$lib/errors';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { formatBytes, formatDate } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
   import { onMount } from 'svelte';
-  import { toast } from '$lib/stores/toast';
-  import { copyText } from '$lib/utils/clipboard';
-  import { formatDateTime } from '$lib/utils/format';
-  import { readParam, writeParams } from '$lib/utils/url-state';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
 
   /**
    * Files of the inventory (last measure) by name, extension, owner, size and age: in one governed folder, or in

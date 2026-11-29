@@ -1,25 +1,25 @@
 <script lang="ts">
 
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import { ntfsLevelLabel } from '$lib/components/storage-roots/permissions/permissions-format';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import { ntfsLevelLabel } from '#lib/components/storage-roots/permissions/permissions-format.ts';
   import FolderHeader from '../../FolderHeader.svelte';
   import AccessPanel from '../../AccessPanel.svelte';
   import FileSearch from '../../FileSearch.svelte';
-  import { copyText } from '$lib/utils/clipboard';
+  import { copyText } from '#lib/utils/clipboard.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { apiGetData, apiGetList, apiPostData } from '$lib/api/client';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiGetList, apiPostData } from '#lib/api/client.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto } from '$app/navigation';
-  import { formatBytes, formatDate, formatDateTime, timeAgo } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import MeasureCompleteness, { type Completeness } from '$lib/components/storage-roots/MeasureCompleteness.svelte';
+  import { formatBytes, formatDate, formatDateTime, timeAgo } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import MeasureCompleteness, { type Completeness } from '#lib/components/storage-roots/MeasureCompleteness.svelte';
   import { inside } from '../explore-state.svelte';
 
   /**
@@ -58,10 +58,10 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
   // The tab of the sheet: content (explorer) or the 5S workshop, from the address so that the header links it
-  let view = $derived<'explorer' | 'workshop'>($page.url.searchParams.get('view') === 'workshop' ? 'workshop' : 'explorer');
+  let view = $derived<'explorer' | 'workshop'>(page.url.searchParams.get('view') === 'workshop' ? 'workshop' : 'explorer');
   let filter = $state<'all' | 'dormant' | 'dups' | 'broken'>('all');
 
-  let rootId = $derived(Number($page.params.id));
+  let rootId = $derived(Number(page.params.id));
   const NOW = Date.now();
   const YEAR = 365 * 86400000;
   const load = (path: string | null) =>
@@ -147,8 +147,8 @@
         selected = first.node;
       }
       // Opened on a folder found by the file search of the explorer entry page
-      const wanted = $page.url.searchParams.get('open');
-      wantedFile = $page.url.searchParams.get('file');
+      const wanted = page.url.searchParams.get('open');
+      wantedFile = page.url.searchParams.get('file');
       if (wanted && first?.node) void openFolder(wanted);
       // No tree yet (first measure) or a measure walking: follow the scanner until the tree is there
       if (!first?.node || scan?.running) watchScanner();
@@ -290,7 +290,7 @@
   type Card = { tag: string; tone: string; gain: string; title: string; detail: string; cta: string; href?: string; folder?: Folder; act?: 'archive' | 'inherit' };
 
   // ---- real actions: restore the inheritance (worker, administrators), archive a folder (scanner, reversible) ----
-  let isAdmin = $derived(Boolean(($page.data as any)?.me?.is_admin));
+  let isAdmin = $derived(Boolean((page.data as any)?.me?.is_admin));
   let acting = $state(false);
   let archiving = $state<Folder | null>(null);
   async function restoreInheritance(folder: Folder) {
@@ -393,7 +393,7 @@
   function runCard(card: Card) {
     if (card.act === 'archive' && card.folder) archiving = card.folder;
     else if (card.act === 'inherit' && card.folder) void restoreInheritance(card.folder);
-    else if (card.folder) { selected = card.folder; void goto(`/five-s/explore/${rootId}`, { keepFocus: true, noScroll: true }); }
+    else if (card.folder) { selected = card.folder; void goto(`/five-s/explore/${rootId}`, { reset: false }); }
   }
   let columns = $derived([
     { key: 'seiri', title: t('Sort (Seiri)'), cards: [

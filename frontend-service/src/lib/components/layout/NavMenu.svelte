@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fly, fade } from 'svelte/transition';
-  import { t } from '$lib/i18n';
-  import { dur, MOTION } from '$lib/utils/motion';
+  import { t } from '#lib/i18n/index.ts';
+  import { dur, MOTION } from '#lib/utils/motion.ts';
   import type { NavSection } from './nav';
 
   /**

@@ -5,10 +5,10 @@
  * was understood. The questions of the 5S module (files, duplicates, cold data, rights to review) are answered only
  * when the module is active.
  */
-import { apiGetData, apiGetList, apiPostData, type FetchLike } from '$lib/api/client';
-import { getStorageRootPermissions, type PermissionPerson } from '$lib/api/storage-root-permissions';
-import { accessRequestId, accessRequestRequesterName, accessRequestTargetLabel } from '$lib/mappers/access-requests.mapper';
-import { formatBytes, formatDate } from '$lib/utils/format';
+import { apiGetData, apiGetList, apiPostData, type FetchLike } from '#lib/api/client.ts';
+import { getStorageRootPermissions, type PermissionPerson } from '#lib/api/storage-root-permissions.ts';
+import { accessRequestId, accessRequestRequesterName, accessRequestTargetLabel } from '#lib/mappers/access-requests.mapper.ts';
+import { formatBytes, formatDate } from '#lib/utils/format.ts';
 
 export type PilotTone = 'ok' | 'warn' | 'bad' | 'mut' | 'info';
 export type PilotCell = { text: string; tone?: PilotTone; mono?: boolean };

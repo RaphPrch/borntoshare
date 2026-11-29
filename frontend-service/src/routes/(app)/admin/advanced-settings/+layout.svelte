@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { page } from '$app/stores';
-  import AdvancedSidebar, { type NavItem } from '$lib/components/settings/AdvancedSidebar.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { page } from '$app/state';
+  import AdvancedSidebar, { type NavItem } from '#lib/components/settings/AdvancedSidebar.svelte';
   interface Props {
     children?: import('svelte').Snippet;
   }
@@ -43,7 +43,7 @@
     }
   };
 
-  let current = $derived($page.url.pathname.split('/').pop() ?? 'naming-policies');
+  let current = $derived(page.url.pathname.split('/').pop() ?? 'naming-policies');
   let header = $derived(headersBySection[current] ?? defaultHeader);
 </script>
 

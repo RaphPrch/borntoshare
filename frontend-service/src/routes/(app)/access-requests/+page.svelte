@@ -1,46 +1,46 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-  import { copyText } from '$lib/utils/clipboard';
-  import SavedViews from '$lib/components/ui/SavedViews.svelte';
-  import ColumnPicker from '$lib/components/ui/ColumnPicker.svelte';
-  import { resizableColumns } from '$lib/utils/resizable-columns';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import { recall, remember } from '$lib/utils/remember';
-  import { pulseOnIncrease } from '$lib/utils/motion';
-  import QuotaRequestsStrip from '$lib/components/storage-roots/QuotaRequestsStrip.svelte';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { extendAccess } from '$lib/api/storage-root-permissions';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { riskSentence } from '$lib/utils/acl-preview';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { t } from '$lib/i18n';
-  import { goto, invalidateAll } from '$app/navigation';
-  import { browser } from '$app/environment';
-  import { page } from '$app/stores';
-  import { normalizeMe } from '$lib/types/me';
-  import { cancelAccessRequest, adoptAccessGroup, bulkDecision, changeRequestPermission, getAccessRequestDetails, getApprovalPreview, type ApprovalPreview } from '$lib/api/access-requests';
-  import ApprovalPlan from '$lib/components/access-requests/ApprovalPlan.svelte';
-  import { listActivityByTarget, type ActivityEvent } from '$lib/api/activity';
-  import { renderActivity } from '$lib/activity/formatter';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import SavedViews from '#lib/components/ui/SavedViews.svelte';
+  import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
+  import { resizableColumns } from '#lib/utils/resizable-columns.ts';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { pulseOnIncrease } from '#lib/utils/motion.ts';
+  import QuotaRequestsStrip from '#lib/components/storage-roots/QuotaRequestsStrip.svelte';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { extendAccess } from '#lib/api/storage-root-permissions.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { riskSentence } from '#lib/utils/acl-preview.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { goto, refreshAll } from '$app/navigation';
+  import { browser } from '$app/env';
+  import { page } from '$app/state';
+  import { normalizeMe } from '#lib/types/me.ts';
+  import { cancelAccessRequest, adoptAccessGroup, bulkDecision, changeRequestPermission, getAccessRequestDetails, getApprovalPreview, type ApprovalPreview } from '#lib/api/access-requests.ts';
+  import ApprovalPlan from '#lib/components/access-requests/ApprovalPlan.svelte';
+  import { listActivityByTarget, type ActivityEvent } from '#lib/api/activity.ts';
+  import { renderActivity } from '#lib/activity/formatter.ts';
   import { onDestroy, untrack } from 'svelte';
-  import { toast } from '$lib/stores/toast';
-  import { initials, formatDateTime, formatDate, timeAgo } from '$lib/utils/format';
-  import { getRequestStatusMeta, requestToneVariant } from '$lib/utils/access-request-status';
+  import { toast } from '#lib/stores/toast.ts';
+  import { initials, formatDateTime, formatDate, timeAgo } from '#lib/utils/format.ts';
+  import { getRequestStatusMeta, requestToneVariant } from '#lib/utils/access-request-status.ts';
   import {
     mapAccessRequestDecisionError,
     mapAccessRequestDecisionErrorFromBulk
-  } from '$lib/utils/request-decision-errors';
+  } from '#lib/utils/request-decision-errors.ts';
   import {
     accessRequestAccessLabel,
     accessRequestId,
     accessRequestRequesterName,
     accessRequestTargetLabel
-  } from '$lib/mappers/access-requests.mapper';
-  import { reportUiError } from '$lib/errors';
+  } from '#lib/mappers/access-requests.mapper.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
 
   type Segment = 'pending' | 'applied' | 'closed' | 'all';
   type AccessKind = 'read' | 'write' | 'other';
@@ -77,7 +77,7 @@
   let shown = $state(PAGE);
   // Two more views of the counters: accesses ending within 30 days, requests refused in the last 30 days
   // ?overdue=1 (the daily reminder of the guardians): the requests past their decision deadline
-  let extra = $state<'none' | 'ending' | 'refused' | 'overdue' | 'expired'>($page.url.searchParams.get('overdue') === '1' ? 'overdue' : 'none');
+  let extra = $state<'none' | 'ending' | 'refused' | 'overdue' | 'expired'>(page.url.searchParams.get('overdue') === '1' ? 'overdue' : 'none');
   // The level, the search and the extra filter back to « all » (the tab stays)
   function clearFilters() {
     accessFilter = 'all';
@@ -105,7 +105,7 @@
     try {
       await cancelAccessRequest(fetch, Number(id));
       toast.success(t('Request cancelled.'));
-      await invalidateAll();
+      await refreshAll();
       selectedRequestDetail = null;
     } catch (error) {
       reportUiError(error, t('Unable to cancel this request.'), 'access-requests.cancel');
@@ -275,10 +275,10 @@
       else if (failed.length > 0) toast[done > 0 ? 'warning' : 'error'](t('{ok} done, {failed} failed: open each failed request to see why.', { ok: done, failed: failed.length }));
       else toast.success(t('{count} requests processed.', { count: ids.length }));
       checkedIds = new SvelteSet([...failed, ...untouched]);
-      await invalidateAll();
+      await refreshAll();
     } catch (error) {
       reportUiError(error, bulkDecisionAsked === 'approve' ? t('Approval failed.') : t('Rejection failed.'), 'access-request.bulk-decision');
-      await invalidateAll();
+      await refreshAll();
     } finally {
       bulkRunning = false;
       bulkDone = 0;
@@ -287,10 +287,10 @@
   }
 
   function setUrl(update: (params: URLSearchParams) => void): void {
-    const params = new URLSearchParams($page.url.searchParams);
+    const params = new URLSearchParams(page.url.search);
     update(params);
     const qs = params.toString();
-    goto(`/access-requests${qs ? `?${qs}` : ''}`, { replaceState: true, noScroll: true, keepFocus: true });
+    goto(`/access-requests${qs ? `?${qs}` : ''}`, { replace: true, reset: false });
   }
 
   function selectSegment(key: Segment): void {
@@ -307,7 +307,7 @@
     try {
       const result = await extendAccess(fetch, Number(id), 30);
       toast.success(t('Access extended until {date}.', { date: formatDate(result.expires_at ?? '') }));
-      await invalidateAll();
+      await refreshAll();
       selectedRequestDetail = null;
     } catch (error) {
       reportUiError(error, t('Unable to extend this access.'), 'access-requests.extend');
@@ -401,7 +401,7 @@
       toast.success(target === 'read' ? t('The request now asks for read access.') : t('The request now asks for write access.'));
       levelEditing = false;
       levelReason = '';
-      await invalidateAll();
+      await refreshAll();
       void loadApprovalPreview(id);
       void loadRequestDetail(id);
     } catch (e: unknown) {
@@ -441,11 +441,11 @@
       if (decision === 'approve' && approvalPreview) {
         // The drawer stays open on the result: group, member, ACL, and what the requester has to do
         appliedPreview = approvalPreview;
-        await Promise.all([loadRequestDetail(id), loadProvisioningLog(id), invalidateAll()]);
+        await Promise.all([loadRequestDetail(id), loadProvisioningLog(id), refreshAll()]);
         return;
       }
       closeDetail();
-      await invalidateAll();
+      await refreshAll();
     } catch (error) {
       reportUiError(error, { approve: t('Approval failed.'), reject: t('Rejection failed.'), revoke: t('Revocation failed.') }[decision], `access-request.${decision}`);
     } finally {
@@ -524,7 +524,7 @@
       toast.success(decision === 'approve' ? t('Request approved.') : t('Request rejected.'));
       justDone.add(id);
       setTimeout(() => { justDone.delete(id); }, 4000);
-      await invalidateAll();
+      await refreshAll();
     } catch (error: unknown) {
       reportUiError(error, decision === 'approve' ? t('Approval failed.') : t('Rejection failed.'), 'access-requests.quick-decision');
     } finally {
@@ -665,12 +665,12 @@
     (!expiresMs(selectedRequest) || expiresMs(selectedRequest) > now));
   $effect.pre(() => {
     // Former links (?create=1&root=…&principal_dn=…) open the creation page with the same parameters
-    if (browser && ['1', 'true'].includes(norm($page.url.searchParams.get('create')))) {
-      const params = new URLSearchParams($page.url.searchParams);
+    if (browser && ['1', 'true'].includes(norm(page.url.searchParams.get('create')))) {
+      const params = new URLSearchParams(page.url.search);
       params.delete('create');
-      untrack(() => void goto(`/access-requests/new${params.toString() ? `?${params}` : ''}`, { replaceState: true }));
+      untrack(() => void goto(`/access-requests/new${params.toString() ? `?${params}` : ''}`, { replace: true }));
     }
-    const targetRequestId = Number($page.url.searchParams.get('request') ?? 0);
+    const targetRequestId = Number(page.url.searchParams.get('request') ?? 0);
     requestParamId = targetRequestId > 0 ? targetRequestId : null;
   });
   $effect.pre(() => {

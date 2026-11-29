@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import type { EntityAlertStripItem } from '$lib/components/entity/entity-alerts.types';
+  import { t } from '#lib/i18n/index.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import type { EntityAlertStripItem } from '#lib/components/entity/entity-alerts.types.ts';
 
   interface Props {
     open?: boolean;

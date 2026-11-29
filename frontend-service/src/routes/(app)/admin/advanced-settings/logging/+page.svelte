@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t } from '$lib/i18n';
-  import { clamp } from '$lib/utils/values';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import DangerZone from '$lib/components/settings/DangerZone.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import SettingRow from '$lib/components/settings/SettingRow.svelte';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { clamp } from '#lib/utils/values.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import DangerZone from '#lib/components/settings/DangerZone.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import SettingRow from '#lib/components/settings/SettingRow.svelte';
 
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import type { LogLevel } from '$lib/api/admin-advanced-settings';
-  import { saveLoggingConfig, purgeLogs } from '$lib/api/admin-advanced-settings';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import type { LogLevel } from '#lib/api/admin-advanced-settings.ts';
+  import { saveLoggingConfig, purgeLogs } from '#lib/api/admin-advanced-settings.ts';
 
   interface Props {
     data: any;

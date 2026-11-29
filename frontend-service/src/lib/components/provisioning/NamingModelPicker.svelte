@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { NAMING_MODELS, exampleGroupName } from '$lib/utils/naming-templates';
+  import { t } from '#lib/i18n/index.ts';
+  import { NAMING_MODELS, exampleGroupName } from '#lib/utils/naming-templates.ts';
 
   
   interface Props {

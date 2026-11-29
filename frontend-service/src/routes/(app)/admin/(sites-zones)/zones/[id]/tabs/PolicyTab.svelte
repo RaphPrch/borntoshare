@@ -1,10 +1,10 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n';
-  import type { ZoneProvisioningPolicy } from "$lib/api/zones";
-  import ProvisioningPolicyScreen from "$lib/components/provisioning/ProvisioningPolicyScreen.svelte";
-  import { buildZoneProvisioningViewModel } from "$lib/components/provisioning/provisioning-policy.adapter";
-  import type { ProvisioningPolicyViewModel } from "$lib/components/provisioning/provisioning-policy.types";
+  import { t } from '#lib/i18n/index.ts';
+  import type { ZoneProvisioningPolicy } from "#lib/api/zones.ts";
+  import ProvisioningPolicyScreen from "#lib/components/provisioning/ProvisioningPolicyScreen.svelte";
+  import { buildZoneProvisioningViewModel } from "#lib/components/provisioning/provisioning-policy.adapter.ts";
+  import type { ProvisioningPolicyViewModel } from "#lib/components/provisioning/provisioning-policy.types.ts";
 
 
   interface Props {

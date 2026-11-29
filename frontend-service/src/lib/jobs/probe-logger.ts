@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { ProbeRunRequest } from '$lib/api/probes';
+import type { ProbeRunRequest } from '#lib/api/probes.ts';
 
 type ProbeLogEntry = {
   id: string;

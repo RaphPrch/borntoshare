@@ -15,7 +15,7 @@
  */
 
 import { LOCALE_COOKIE, isLocale, localeFromAcceptLanguage, type Locale } from './lib/i18n';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { isPublicPath, shouldSkipHydration } from './lib/server/routing/public-paths';
 import { proxyApi } from './lib/server/bff/proxy';

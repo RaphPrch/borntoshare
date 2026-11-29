@@ -1,43 +1,43 @@
 <script lang="ts">
   
-  import { reportUiError } from '$lib/errors/report';
-  import { topologyHref } from '$lib/utils/storage-topology';
-  import ShareCreateModal from '$lib/components/storage-endpoints/ShareCreateModal.svelte';
-  import { alertTitle } from '$lib/mappers/storage-root-alerts.mapper';
-  import { t } from '$lib/i18n';
-  import { formatActivityItem } from '$lib/activity/format';
-  import { formatDateTime } from '$lib/utils/format';
-  import { page } from '$app/stores';
-  import { browser } from '$app/environment';
-  import { goto, invalidateAll } from '$app/navigation';
-  import type { EntityAlertStripItem } from '$lib/components/entity/entity-alerts.types';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import StorageEndpointsSidebar from '$lib/components/storage-endpoints/StorageEndpointsSidebar.svelte';
-  import EntityWorkspace from '$lib/components/entity/EntityWorkspace.svelte';
-  import StorageEndpointEditModal from '$lib/components/storage-endpoints/StorageEndpointEditModal.svelte';
-  import StorageEndpointContextMenu, { type EndpointMenuAction } from '$lib/components/storage-endpoints/StorageEndpointContextMenu.svelte';
-  import ProvisioningPolicyScreen from '$lib/components/provisioning/ProvisioningPolicyScreen.svelte';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { topologyHref } from '#lib/utils/storage-topology.ts';
+  import ShareCreateModal from '#lib/components/storage-endpoints/ShareCreateModal.svelte';
+  import { alertTitle } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatActivityItem } from '#lib/activity/format.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
+  import { page } from '$app/state';
+  import { browser } from '$app/env';
+  import { goto, refreshAll } from '$app/navigation';
+  import type { EntityAlertStripItem } from '#lib/components/entity/entity-alerts.types.ts';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import StorageEndpointsSidebar from '#lib/components/storage-endpoints/StorageEndpointsSidebar.svelte';
+  import EntityWorkspace from '#lib/components/entity/EntityWorkspace.svelte';
+  import StorageEndpointEditModal from '#lib/components/storage-endpoints/StorageEndpointEditModal.svelte';
+  import StorageEndpointContextMenu, { type EndpointMenuAction } from '#lib/components/storage-endpoints/StorageEndpointContextMenu.svelte';
+  import ProvisioningPolicyScreen from '#lib/components/provisioning/ProvisioningPolicyScreen.svelte';
   import {
     buildStorageEndpointProvisioningViewModel,
     type ProvisioningPolicyViewModel
-  } from '$lib/components/provisioning/provisioning-policy.adapter';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import EndpointTiles from '$lib/components/storage-endpoints/EndpointTiles.svelte';
-  import EndpointTodo from '$lib/components/storage-endpoints/EndpointTodo.svelte';
-  import { summarizeZone } from '$lib/components/zones/zone-summary';
-  import { apiPostData } from '$lib/api/client';
-  import { humanizeFileServerMessage } from '$lib/errors/file-server';
-  import { timeAgo } from '$lib/utils/format';
-  import { type EntityActionItem } from '$lib/components/entity/EntityActionGroup.svelte';
-  import ActivityTimeline from '$lib/components/activity/ActivityTimeline.svelte';
-  import EndpointFoldersTable from '$lib/components/storage-endpoints/EndpointFoldersTable.svelte';
-  import EndpointSharesPanel from '$lib/components/storage-endpoints/EndpointSharesPanel.svelte';
-  import DfsNamespacePanel from '$lib/components/storage-endpoints/DfsNamespacePanel.svelte';
-  import DfsTiles from '$lib/components/storage-endpoints/DfsTiles.svelte';
-  import DfsServerView from '$lib/components/storage-endpoints/DfsServerView.svelte';
-  import EntityTodoCard, { type EntityTodoStep } from '$lib/components/entity/EntityTodoCard.svelte';
+  } from '#lib/components/provisioning/provisioning-policy.adapter.ts';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import EndpointTiles from '#lib/components/storage-endpoints/EndpointTiles.svelte';
+  import EndpointTodo from '#lib/components/storage-endpoints/EndpointTodo.svelte';
+  import { summarizeZone } from '#lib/components/zones/zone-summary.ts';
+  import { apiPostData } from '#lib/api/client.ts';
+  import { humanizeFileServerMessage } from '#lib/errors/file-server.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import { type EntityActionItem } from '#lib/components/entity/EntityActionGroup.svelte';
+  import ActivityTimeline from '#lib/components/activity/ActivityTimeline.svelte';
+  import EndpointFoldersTable from '#lib/components/storage-endpoints/EndpointFoldersTable.svelte';
+  import EndpointSharesPanel from '#lib/components/storage-endpoints/EndpointSharesPanel.svelte';
+  import DfsNamespacePanel from '#lib/components/storage-endpoints/DfsNamespacePanel.svelte';
+  import DfsTiles from '#lib/components/storage-endpoints/DfsTiles.svelte';
+  import DfsServerView from '#lib/components/storage-endpoints/DfsServerView.svelte';
+  import EntityTodoCard, { type EntityTodoStep } from '#lib/components/entity/EntityTodoCard.svelte';
   import {
     dfsCounts,
     dfsReadAge,
@@ -46,8 +46,8 @@
     manageDfsLinks,
     readDfsAgain,
     type DfsInfo
-  } from '$lib/components/storage-endpoints/dfs-namespace';
-  import EntityConsoleShell from '$lib/components/entity/EntityConsoleShell.svelte';
+  } from '#lib/components/storage-endpoints/dfs-namespace.ts';
+  import EntityConsoleShell from '#lib/components/entity/EntityConsoleShell.svelte';
 
   import {
     deleteStorageEndpoint,
@@ -56,44 +56,44 @@
     recordStorageEndpointProbeResult,
     type StorageEndpointProvisioningPolicy,
     type StorageEndpointProvisioningUpdatePayload
-  } from '$lib/api/storage-endpoints';
+  } from '#lib/api/storage-endpoints.ts';
   import {
     buildProvisioningUpdatePayload,
     createProvisioningDraft
-  } from '$lib/mappers/storage-endpoint-provisioning.mapper';
+  } from '#lib/mappers/storage-endpoint-provisioning.mapper.ts';
   import {
     normalizeProbeStatus,
     reachabilityFromProbeStatus
-  } from '$lib/mappers/visual-state.mapper';
+  } from '#lib/mappers/visual-state.mapper.ts';
   import {
     buildStorageEndpointOperationalAttentionItems,
     endpointHealthToOperationalTone
-  } from '$lib/mappers/entity-operational.mapper';
-  import type { GovernanceAlert } from '$lib/api/governance-alerts';
+  } from '#lib/mappers/entity-operational.mapper.ts';
+  import type { GovernanceAlert } from '#lib/api/governance-alerts.ts';
   import {
     selectVisibleStorageRootAlertsForRootIds,
     storageRootAlertRootId,
     storageRootAlertSummarySubtitle,
     storageRootAlertTone
-  } from '$lib/mappers/storage-root-alerts.mapper';
+  } from '#lib/mappers/storage-root-alerts.mapper.ts';
   import {
     collectStorageRootsAvailabilityByEndpoint,
     type StorageRootAvailabilitySummary
-  } from '$lib/jobs/probe-runner';
+  } from '#lib/jobs/probe-runner.ts';
   import {
     buildStorageEndpointProbeRequestFromEndpoint,
     resolveStorageEndpointProbeConfig,
     validateStorageEndpointProbeConfig
-  } from '$lib/jobs/storage-endpoint-probe';
-  import { runProbeWithPolling } from '$lib/jobs/probe-runner';
-  import { notifyError, toAppError } from '$lib/errors';
-  import { logAppError, logInfo, logWarning } from '$lib/logging';
-  import { toast } from '$lib/stores/toast';
+  } from '#lib/jobs/storage-endpoint-probe.ts';
+  import { runProbeWithPolling } from '#lib/jobs/probe-runner.ts';
+  import { notifyError, toAppError } from '#lib/errors/index.ts';
+  import { logAppError, logInfo, logWarning } from '#lib/logging/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
   import {
     dependencyCountDeleteMessage,
     dependencyDeleteMessage,
     isDependencyDeleteError
-  } from '$lib/utils/delete-guard';
+  } from '#lib/utils/delete-guard.ts';
 
   const PROBE_SYNC_EVENT = 'b2s:storage-endpoint-probe-updated';
 
@@ -356,7 +356,7 @@
       await readDfsAgain(fetch, selected, dfsInfo.path, dfsInfo.type);
       await loadDfs(endpointId(selected));
       toast.success(t('Namespace read again.'));
-      void invalidateAll();
+      void refreshAll();
     } catch (e) {
       dfsError = reportUiError(e, t('Unable to read this namespace.'), 'dfs.read-again');
     } finally {
@@ -374,7 +374,7 @@
       if (answer.failed.length) toast.warning(t('{count} DFS folder(s) refused: {message}', { count: answer.failed.length, message: t(answer.failed[0].message) }));
       if (created) toast.success(t('{count} folder(s) now managed.', { count: created }));
       await loadDfs(endpointId(selected));
-      void invalidateAll();
+      void refreshAll();
     } catch (e) {
       reportUiError(e, t('Creation failed'), 'storage-endpoint.dfs-manage');
     } finally {
@@ -529,7 +529,7 @@
       endpointProvisioningPolicy = updated;
       resetEndpointProvisioningDraft(updated);
       toast.success(t('Endpoint provisioning policy updated.'));
-      await invalidateAll();
+      await refreshAll();
     } catch (e) {
       endpointProvisioningError = reportUiError(e, t('Unable to save endpoint provisioning policy.'), 'storage-endpoint.policy-save');
     } finally {
@@ -674,7 +674,7 @@
           endpointId: id
         });
         toast.success(t('Probe OK for {endpointName}.', { endpointName: endpointName(ep) }));
-        await invalidateAll();
+        await refreshAll();
       } else {
         await persistEndpointProbeSnapshot(id, {
           last_probe_status: 'failed',
@@ -688,7 +688,7 @@
           { probeOk: false }
         );
         toast.error(t('Probe failed for {endpointName}.', { endpointName: endpointName(ep) }));
-        await invalidateAll();
+        await refreshAll();
       }
     } catch (e) {
       const err = toAppError(e, { source: 'ui' });
@@ -710,7 +710,7 @@
         endpointId: id
       });
       notifyError(err);
-      await invalidateAll();
+      await refreshAll();
     } finally {
       probingEndpointId = null;
       setHealthLoading(id, null);
@@ -880,9 +880,9 @@
         queued += answer?.queued?.length ?? 0;
       }
       toast.success(t('{count} folder(s) queued for a test and an ACL read.', { count: queued }));
-      await invalidateAll();
+      await refreshAll();
       // The worker reads them in the background: the to-do is read again once it had time to answer
-      for (const delay of [20000, 60000]) setTimeout(() => void invalidateAll(), delay);
+      for (const delay of [20000, 60000]) setTimeout(() => void refreshAll(), delay);
     } catch (e) {
       reportUiError(e, t('The action failed.'), 'storage-endpoint.bulk-check');
     } finally {
@@ -1044,13 +1044,13 @@
     pendingRequests = Array.isArray(data.pendingRequests) ? data.pendingRequests : [];
   });
   let hasEndpoints = $derived(endpoints.length > 0);
-  let selectedId = $derived(Number($page.params.id));
+  let selectedId = $derived(Number(page.params.id));
   let selected = $derived(hasEndpoints
     ? endpoints.find((e) => Number(e?.id ?? e?.storage_endpoint_id) === selectedId) ?? null
     : null);
   $effect.pre(() => {
     if (browser && hasEndpoints && !selected) {
-      goto(`/admin/storage-endpoints/${endpointId(endpoints[0])}`, { replaceState: true });
+      goto(`/admin/storage-endpoints/${endpointId(endpoints[0])}`, { replace: true });
     }
   });
   $effect.pre(() => {
@@ -1058,13 +1058,13 @@
       browser &&
       selected &&
       openEditHandledFor !== selectedId &&
-      ['1', 'true'].includes(String($page.url.searchParams.get('openEdit') ?? '').toLowerCase())
+      ['1', 'true'].includes(String(page.url.searchParams.get('openEdit') ?? '').toLowerCase())
     ) {
       openEditHandledFor = selectedId;
       showEditModal = true;
-      const next = new URL($page.url);
+      const next = new URL(page.url.href);
       next.searchParams.delete('openEdit');
-      goto(`${next.pathname}${next.search}`, { replaceState: true, noScroll: true });
+      goto(`${next.pathname}${next.search}`, { replace: true, reset: false });
     }
   });
   $effect.pre(() => {
@@ -1072,13 +1072,13 @@
       browser &&
       selected &&
       openShareHandledFor !== selectedId &&
-      ['1', 'true'].includes(String($page.url.searchParams.get('openShare') ?? '').toLowerCase())
+      ['1', 'true'].includes(String(page.url.searchParams.get('openShare') ?? '').toLowerCase())
     ) {
       openShareHandledFor = selectedId;
       showShareModal = true;
-      const next = new URL($page.url);
+      const next = new URL(page.url.href);
       next.searchParams.delete('openShare');
-      goto(`${next.pathname}${next.search}`, { replaceState: true, noScroll: true });
+      goto(`${next.pathname}${next.search}`, { replace: true, reset: false });
     }
   });
   // The list pane searches by itself (name, host, roots) and highlights the matches
@@ -1104,7 +1104,7 @@
       a.zone_name.localeCompare(b.zone_name, 'en', { sensitivity: 'base' })
     );
   })());
-  let dfsServerParam = $derived(($page.url.searchParams.get('server') ?? '').toUpperCase());
+  let dfsServerParam = $derived((page.url.searchParams.get('server') ?? '').toUpperCase());
   let dfsServerNamespaces = $derived(dfsServerParam ? endpoints.filter((ep) => isDfsEndpoint(ep) && dfsServerOf(ep) === dfsServerParam) : []);
   // A file server that hosts DFS namespaces is the line of its DFS server
   let hostsNamespaces = $derived(Boolean(selected) && !isDfsEndpoint(selected) && endpoints.some((ep) => isDfsEndpoint(ep) && dfsServerOf(ep) === dfsServerOf(selected)));
@@ -1379,7 +1379,7 @@
   onClose={() => (menuEndpoint = null)}
   onAction={endpointMenuAction}
 />
-<ShareCreateModal open={showShareModal} endpointId={selectedEndpointId()} onClose={() => (showShareModal = false)} onCreated={() => { sharesVersion += 1; void invalidateAll(); }} />
+<ShareCreateModal open={showShareModal} endpointId={selectedEndpointId()} onClose={() => (showShareModal = false)} onCreated={() => { sharesVersion += 1; void refreshAll(); }} />
 <EntityWorkspace title={t('Storage endpoints')} contentKey={selectedId}>
   {#snippet list()}
       
@@ -1504,7 +1504,7 @@
           </div>
         {:else if activeEndpointTab === 'shares'}
           {#key `${endpointId(selected)}-${sharesVersion}`}
-            <EndpointSharesPanel endpoint={selected} discoveredAt={catalogEntry?.discovered_at ?? null} onChanged={() => void invalidateAll()} />
+            <EndpointSharesPanel endpoint={selected} discoveredAt={catalogEntry?.discovered_at ?? null} onChanged={() => void refreshAll()} />
           {/key}
         {:else if activeEndpointTab === 'activity'}
           <!-- The last 10: the rest is in Monitoring -->
@@ -1547,7 +1547,7 @@
   onClose={() => { showEditModal = false; suggestedHost = null; }}
   onSaved={async () => {
     showEditModal = false;
-    await invalidateAll();
+    await refreshAll();
     if (selected) {
       healthLoadedForEndpointId = null;
     }

@@ -53,10 +53,10 @@
 
 <script lang="ts">
 
-  import { slideIndicator } from '$lib/utils/motion';
+  import { slideIndicator } from '#lib/utils/motion.ts';
   import { onMount, tick } from 'svelte';
-  import { t } from '$lib/i18n';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
 
   type Row = { node: EntityTreeNode; depth: number; parent: string | null; hasChildren: boolean; expanded: boolean };
 

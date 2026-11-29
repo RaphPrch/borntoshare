@@ -30,7 +30,7 @@ Frontend:
 - Keep login and change-password pages in the frontend.
 - Respect existing UI components and CSS tokens.
 - Buttons: `b2s-btn` + one variant (`b2s-btn-primary|secondary|ghost|danger|danger-outline|warning`, sizes `b2s-btn-sm`, `b2s-btn-icon`) from `lib/styles/buttons.css`, or `EntityActionButton`. Modals on `AppModal`, side panels on `Drawer`, tabs on `Tabs`. No new Bootstrap classes (`bootstrap-subset.css` only keeps what is still used).
-- Texts go through `t()` from `$lib/i18n` (French and English): `t('Save changes')`, `t('{count} roots', { count })`. The English text is the key; add its French translation to `lib/i18n/locales/fr.json` (a source text written in French goes to `en.json` instead). Never translate data sent to the API (activity messages, codes) or values compared in code; translate labels at render time, not in module-level constants.
+- Texts go through `t()` from `#lib/i18n/index.ts` (French and English): `t('Save changes')`, `t('{count} roots', { count })`. The English text is the key; add its French translation to `lib/i18n/locales/fr.json` (a source text written in French goes to `en.json` instead). Never translate data sent to the API (activity messages, codes) or values compared in code; translate labels at render time, not in module-level constants.
 - Follow the `src/lib` layout and shared helpers described in `frontend-service/docs/structure.md`.
 - One shared component or class per element (fields `b2s-input`, `SegmentedFilter`, `StatusBadge`, `b2s-stat-tile`, `ShowMore`, `b2s-link-btn`, `EmptyStateInline`): see `frontend-service/docs/ui-conventions.md`. Report failures with `reportUiError`; every audited event needs a wording in `lib/activity/templates.ts`.
 - No glassmorphism.

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import { fade } from 'svelte/transition';
-  import { pop, dur, MOTION } from '$lib/utils/motion';
+  import { pop, dur, MOTION } from '#lib/utils/motion.ts';
 
   
   interface Props {

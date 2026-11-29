@@ -1,24 +1,24 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import ShowMore from '$lib/components/ui/ShowMore.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import ShowMore from '#lib/components/ui/ShowMore.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { formatDate } from '$lib/utils/format';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import IdentityBrowserModal from '$lib/components/identity/IdentityBrowserModal.svelte';
-  import { checkExistingAccess, createAccessRequest, listMyAccessRequests } from '$lib/api/access-requests';
-  import { parseRequestSentence } from '$lib/utils/request-sentence';
-  import { getPublicSettings } from '$lib/api/admin-advanced-settings';
-  import { apiGetData } from '$lib/api/client';
-  import { listRequestableStorageRoots, type StorageRootContext } from '$lib/api/storage-roots';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import IdentityBrowserModal from '#lib/components/identity/IdentityBrowserModal.svelte';
+  import { checkExistingAccess, createAccessRequest, listMyAccessRequests } from '#lib/api/access-requests.ts';
+  import { parseRequestSentence } from '#lib/utils/request-sentence.ts';
+  import { getPublicSettings } from '#lib/api/admin-advanced-settings.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { listRequestableStorageRoots, type StorageRootContext } from '#lib/api/storage-roots.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   /**
    * New access request in three steps: the folders (a cart, one level per folder, a tree by zone, file server
@@ -57,7 +57,7 @@
   let duration = $state('30');
   let customDate = $state('');
   // ?renew=<code> (« Renew » on an access ending or expired): the same folder and level, a guardian decides again
-  const renewOf = String($page.url.searchParams.get('renew') ?? '').trim().slice(0, 40) || null;
+  const renewOf = String(page.url.searchParams.get('renew') ?? '').trim().slice(0, 40) || null;
   let justification = $state('');
   let submitting = $state(false);
   // A request being written (a reason typed, or folders chosen and the next step reached) asks before it is left
@@ -86,17 +86,17 @@
     } finally {
       loading = false;
     }
-    const rootParam = Number($page.url.searchParams.get('root') ?? 0);
-    const level = String($page.url.searchParams.get('permission') ?? '').toUpperCase().includes('W') ? 'WRITE' : 'READ';
+    const rootParam = Number(page.url.searchParams.get('root') ?? 0);
+    const level = String(page.url.searchParams.get('permission') ?? '').toUpperCase().includes('W') ? 'WRITE' : 'READ';
     // ⌘K palette: ?principal_dn=…&principal_username=…&principal_name=…&principal_source=…
-    const dn = text($page.url.searchParams.get('principal_dn'));
+    const dn = text(page.url.searchParams.get('principal_dn'));
     if (dn) {
       forOther = true;
       principals = [{
         id: dn, type: 'user', dn, auth_source: 'ad',
-        username: $page.url.searchParams.get('principal_username'),
-        display_name: $page.url.searchParams.get('principal_name'),
-        identity_source_id: Number($page.url.searchParams.get('principal_source') ?? 0) || null
+        username: page.url.searchParams.get('principal_username'),
+        display_name: page.url.searchParams.get('principal_name'),
+        identity_source_id: Number(page.url.searchParams.get('principal_source') ?? 0) || null
       }];
     }
     if (rootParam > 0 && roots.some((root) => root.id === rootParam)) {
@@ -257,7 +257,7 @@
       return;
     }
     sent = true;
-    await goto('/access-requests?status=pending', { invalidateAll: true });
+    await goto('/access-requests?status=pending', { refreshAll: true });
   }
 
 

@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
 import type { RequestEvent } from '@sveltejs/kit';
 
-import { apiServerGetList } from '$lib/server/api-server';
-import { requireAuth } from '$lib/server/require-auth';
+import { apiServerGetList } from '#lib/server/api-server.ts';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 /** Segments of the page; `status` in the URL selects one (pending by default). */
 const SEGMENTS = ['pending', 'applied', 'closed', 'all'] as const;

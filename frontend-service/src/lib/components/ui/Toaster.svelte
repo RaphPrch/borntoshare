@@ -1,8 +1,8 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
   import { flip } from "svelte/animate";
-  import { dur, MOTION } from "$lib/utils/motion";
-  import { toast } from "$lib/stores/toast";
+  import { dur, MOTION } from "#lib/utils/motion.ts";
+  import { toast } from "#lib/stores/toast.ts";
 
   const icon = (type: string) => {
     switch (type) {

@@ -1,9 +1,9 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n';
-    import IdentityBrowserModal from '$lib/components/identity/IdentityBrowserModal.svelte';
-  import { importIdentityAdBatch, listIdentityOverview } from '$lib/api/identity';
-  import { sameOwnerIdSet } from '$lib/utils/storage-root-governance';
+  import { t } from '#lib/i18n/index.ts';
+    import IdentityBrowserModal from '#lib/components/identity/IdentityBrowserModal.svelte';
+  import { importIdentityAdBatch, listIdentityOverview } from '#lib/api/identity.ts';
+  import { sameOwnerIdSet } from '#lib/utils/storage-root-governance.ts';
   import {
     buildOwnersBrowserConfirmPayload,
     extractImportedIdentityId,
@@ -16,7 +16,7 @@
     type IdentityOverviewPayload,
     type OwnerBrowserPrincipal
   } from './storage-root-owners.browser';
-  import { toast } from '$lib/stores/toast';
+  import { toast } from '#lib/stores/toast.ts';
 
 
   type IdentityBrowserSelectionEvent = {

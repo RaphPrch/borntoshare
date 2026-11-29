@@ -1,15 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { page } from '$app/stores';
-  import { apiGetData } from '$lib/api/client';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import FivesOffNotice from '$lib/components/settings/FivesOffNotice.svelte';
-  import { t } from '$lib/i18n';
-  import { formatBytes, formatDate, formatDateTime } from '$lib/utils/format';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import { STATE_LABELS } from '$lib/components/storage-roots/folder-query';
+  import { page } from '$app/state';
+  import { apiGetData } from '#lib/api/client.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import FivesOffNotice from '#lib/components/settings/FivesOffNotice.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes, formatDate, formatDateTime } from '#lib/utils/format.ts';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import { STATE_LABELS } from '#lib/components/storage-roots/folder-query.ts';
 
   /**
    * One report, the same layout for all: key figures, then tables. Printed (or saved as PDF) without the
@@ -68,9 +68,9 @@
   // A « status » cell comes with its colour from the report ({ text, tone }): never guessed from its words
   const statusOf = (value: any): { text: string; tone: string } =>
     value && typeof value === 'object' ? { text: String(value.text ?? ''), tone: String(value.tone ?? '') } : { text: String(value ?? ''), tone: '' };
-  let kind = $derived($page.params.kind);
+  let kind = $derived(page.params.kind);
   // A report of the 5S module while the module is not usable: said, and the module is not called
-  let fivesOff = $derived(($page.data as { fivesOff?: { reason: string } | null }).fivesOff ?? null);
+  let fivesOff = $derived((page.data as { fivesOff?: { reason: string } | null }).fivesOff ?? null);
   let key = $derived(`${kind}:${zoneId}:${serverId}:${tag}:${search}:${days}`);
   let core = $derived(!kind.startsWith('fives-'));
   let filtered = $derived(Boolean(zoneId || serverId || tag || search));

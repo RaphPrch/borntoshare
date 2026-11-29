@@ -1,10 +1,10 @@
 <script lang="ts">
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { t } from '$lib/i18n';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { formatActivityItem } from '$lib/activity/format';
-  import { formatDateTime } from '$lib/utils/format';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { formatActivityItem } from '#lib/activity/format.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
 
   interface Props {
     data: { events: Record<string, any>[]; failed: boolean };

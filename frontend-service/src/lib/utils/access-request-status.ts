@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { StatusVariant } from '$lib/utils/status';
+import { t } from '#lib/i18n/index.ts';
+import type { StatusVariant } from '#lib/utils/status.ts';
 type AccessRequestTone = 'pending' | 'approved' | 'rejected' | 'revoked' | 'enforced' | 'neutral';
 
 type AccessRequestStatusMeta = {

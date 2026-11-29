@@ -1,22 +1,22 @@
 <script lang="ts">
-  import { copyText } from '$lib/utils/clipboard';
-  import { resizableColumns } from '$lib/utils/resizable-columns';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { resizableColumns } from '#lib/utils/resizable-columns.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { recall, remember } from '$lib/utils/remember';
-  import { apiPostData } from '$lib/api/client';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import Pagination from '$lib/components/ui/Pagination.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { apiPostData } from '#lib/api/client.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import Pagination from '#lib/components/ui/Pagination.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { formatDateTime, timeAgo } from '$lib/utils/format';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime, timeAgo } from '#lib/utils/format.ts';
   import {
     cancelAdminJob,
     flushAdminJobs,
@@ -25,10 +25,10 @@
     retryAdminJob,
     type AdminJobDetail,
     type AdminProvisioningJob
-  } from '$lib/api/admin-jobs';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { formatSeconds, isActiveJob, jobOriginLabel, jobStatusLabel, jobStatusVariant, jobTypeLabel, normalizeJobStatus } from '$lib/utils/jobs';
+  } from '#lib/api/admin-jobs.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { formatSeconds, isActiveJob, jobOriginLabel, jobStatusLabel, jobStatusVariant, jobTypeLabel, normalizeJobStatus } from '#lib/utils/jobs.ts';
 
   
   interface Props {

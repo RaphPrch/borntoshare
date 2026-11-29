@@ -1,12 +1,12 @@
 <script lang="ts">
 
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDateTime, initials, timeAgo } from '$lib/utils/format';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime, initials, timeAgo } from '#lib/utils/format.ts';
   import { onDestroy, untrack } from 'svelte';
   import TreeNode from './TreeNode.svelte';
   import IdentitySelectedPrincipalRow from './IdentitySelectedPrincipalRow.svelte';
@@ -23,7 +23,7 @@
   import { principalKey as sharedPrincipalKey, principalLabel, type PrincipalSearchItem } from '../../utils/principal-search';
   import { getIdentityJob } from '../../api/identity';
   import { getIdentitySourceInternal, runIdentitySnapshot } from '../../api/identity-sources';
-  import { toAppError } from '$lib/errors';
+  import { toAppError } from '#lib/errors/index.ts';
   import { toast } from '../../stores/toast';
 
   type DirectoryMode = 'single' | 'multiple';

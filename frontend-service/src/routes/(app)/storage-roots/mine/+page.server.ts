@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { apiServerGetData, apiServerGetList } from '$lib/server/api-server';
-import { requireAuth } from '$lib/server/require-auth';
+import { apiServerGetData, apiServerGetList } from '#lib/server/api-server.ts';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 /** Folders a user reaches through their requests: in force, waiting, and those of the people they asked for. */
 export const load: PageServerLoad = async (event) => {
