@@ -23,7 +23,7 @@ if command -v podman >/dev/null 2>&1 && [ "$(deploy_mode)" != native ]; then
   podman cp "$cid:/app/package.json" "$OUT/app/package.json"
 else
   command -v npm >/dev/null 2>&1 || { echo "npm introuvable : installer Node.js 26 (dnf module install nodejs:26)" >&2; exit 1; }
-  (cd frontend-service && npm ci --no-fund --no-audit >/dev/null && B2S_VERSION="${B2S_VERSION:-}" npm run build >/dev/null)
+  (cd frontend-service && npm ci --no-fund --no-audit >/dev/null && npm run build >/dev/null)
   cp -r frontend-service/build "$OUT/app/build"
   cp frontend-service/package.json "$OUT/app/package.json"
 fi
@@ -48,7 +48,6 @@ XFF_DEPTH=1
 B2S_AUTH_URL=http://$API:$(env_value B2S_AUTH_PORT 8101)
 B2S_CORE_URL=http://$API:$(env_value B2S_CORE_PORT 8102)/api
 B2S_FIVES_URL=$FIVES_URL
-B2S_VERSION=${B2S_VERSION:-}
 ENV
 # B2S_SERVICE_TOKEN: the token of the web interface, by which core-service knows its calls (H4)
 (umask 077; printf 'INTERNAL_TOKEN=%s\nPRINCIPAL_SIGNING_KEY=%s\nB2S_SERVICE_TOKEN=%s\n' "$(env_value INTERNAL_TOKEN)" \
