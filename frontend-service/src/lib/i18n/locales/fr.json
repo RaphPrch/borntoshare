@@ -5933,5 +5933,7 @@
   "What a user or a group reaches, and why (Access Management › Explorer).": "Ce qu'un utilisateur ou un groupe atteint, et pourquoi (Access Management › Explorateur).",
   "{count} governed folder(s) hidden": "{count} dossier(s) gouverné(s) masqué(s)",
   "Measure {count} folder(s)": "Mesurer {count} dossier(s)",
-  "{n} of {total} servers answer": "{n} serveur(s) sur {total} répondent"
+  "{n} of {total} servers answer": "{n} serveur(s) sur {total} répondent",
+  "A new version of BornToShare is available.": "Une nouvelle version de BornToShare est disponible.",
+  "Reload": "Recharger"
 }
