@@ -27,7 +27,7 @@
   // 4️⃣ v2 interface: shared pieces of the reworked screens, last so that they win
   import "#lib/styles/v2.css";
 
-  import { page } from "$app/state";
+  import { page, updated } from "$app/state";
   import { invalidate, onNavigate } from "$app/navigation";
   import { onDestroy, onMount } from "svelte";
   import { connectLive, live, onLiveChange } from "#lib/stores/live.ts";
@@ -37,6 +37,7 @@
   import { reducedMotion } from "#lib/utils/motion.ts";
   import { pageTitle } from "#lib/utils/page-title.ts";
   import { t } from "#lib/i18n/index.ts";
+  import { toast } from "#lib/stores/toast.ts";
 
   import Toaster from "#lib/components/ui/Toaster.svelte";
   import SessionIdleBanner from "#lib/components/layout/SessionIdleBanner.svelte";
@@ -89,6 +90,15 @@
     stops.push(onLiveChange((s) => s.alertsStamp, () => void invalidate("b2s:alerts")));
   });
   onDestroy(() => stops.splice(0).forEach((stop) => stop()));
+
+  // A new version was deployed (SvelteKit checks on navigation, on focus and every hour): said once, with a reload.
+  // The next navigation reloads the page anyway; this lets the user finish what they are typing first.
+  let newVersionSaid = false;
+  $effect(() => {
+    if (!updated.current || newVersionSaid) return;
+    newVersionSaid = true;
+    toast.info(t("A new version of BornToShare is available."), { duration: 60000, action: { label: t("Reload"), run: () => location.reload() } });
+  });
 
   // Page change between sections (Folders → Servers…): the main area cross-fades (View Transitions).
   // Within a section (another folder, ?selected=…) the workspace animates its own content instead.

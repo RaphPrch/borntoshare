@@ -15,7 +15,7 @@
  */
 
 import { LOCALE_COOKIE, isLocale, localeFromAcceptLanguage, type Locale } from './lib/i18n';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { redirect } from '@sveltejs/kit';
 import { isPublicPath, shouldSkipHydration } from './lib/server/routing/public-paths';
 import { proxyApi } from './lib/server/bff/proxy';
@@ -63,6 +63,27 @@ function withSecurityHeaders(response: Response): Response {
 }
 
 export const handle: Handle = async (input) => withSecurityHeaders(await handleRequest(input));
+
+// Every error of a page or endpoint comes here (SvelteKit 3), the expected ones too (error(403), 404): only the
+// unexpected ones (a bug, a 5xx) are logged. Nothing returned: the page keeps the default safe message, never details.
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+  try {
+    const status = kind === 'unknown' ? 500 : error.status;
+    if (status < 500) return;
+    logError('Server error while rendering', {
+      kind,
+      status,
+      method: event.request.method,
+      path: event.url.pathname,
+      route: event.route.id,
+      requestId: event.request.headers.get('x-request-id') ?? undefined,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : kind === 'unknown' ? String(error) : error.message,
+      stack: error instanceof Error ? error.stack?.split('\n').slice(0, 6).join('\n') : undefined
+    });
+  } catch {
+    // The hook must never throw
+  }
+};
 
 const handleRequest: Handle = async ({ event, resolve }) => {
   const { url } = event;
