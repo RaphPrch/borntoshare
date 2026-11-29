@@ -24,6 +24,7 @@
   </head>
 
   <body>
-    <div id="svelte">%sveltekit.body%</div>
+    <!-- The code of a page is fetched when its link is hovered (no data, no API call: load runs on click) -->
+    <div id="svelte" data-sveltekit-preload-code="hover">%sveltekit.body%</div>
   </body>
 </html>
