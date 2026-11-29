@@ -6,19 +6,19 @@
    * where it is handled. The recommendations are the platform's, not a task: Insights & Recommendations holds them.
    */
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { apiGetData, apiGetList } from '$lib/api/client';
-  // Types only: $lib/api/dashboard also serves the server (its functions cannot run in the browser)
-  import type { DashboardRequest, UserDashboardMePayload } from '$lib/api/dashboard';
-  import { listGovernanceAlerts, type GovernanceAlert } from '$lib/api/governance-alerts';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import RingStat from '$lib/components/ui/RingStat.svelte';
-  import { percent } from '$lib/utils/ring';
-  import { t } from '$lib/i18n';
-  import { accessRequestId, accessRequestRequesterName, accessRequestTargetLabel } from '$lib/mappers/access-requests.mapper';
-  import { governanceEnabled } from '$lib/utils/features';
-  import { formatDate } from '$lib/utils/format';
+  import { page } from '$app/state';
+  import { apiGetData, apiGetList } from '#lib/api/client.ts';
+  // Types only: #lib/api/dashboard.ts also serves the server (its functions cannot run in the browser)
+  import type { DashboardRequest, UserDashboardMePayload } from '#lib/api/dashboard.ts';
+  import { listGovernanceAlerts, type GovernanceAlert } from '#lib/api/governance-alerts.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import RingStat from '#lib/components/ui/RingStat.svelte';
+  import { percent } from '#lib/utils/ring.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { accessRequestId, accessRequestRequesterName, accessRequestTargetLabel } from '#lib/mappers/access-requests.mapper.ts';
+  import { governanceEnabled } from '#lib/utils/features.ts';
+  import { formatDate } from '#lib/utils/format.ts';
 
   type Review = { id: number; name: string; status: 'open' | 'closed'; due_at: string | null; total: number; decided: number };
   const SHOWN = 6;
@@ -27,7 +27,7 @@
   const ALERTS_LIMIT = 50;
   const countOf = (length: number, limit: number) => (length >= limit ? `${limit}+` : String(length));
 
-  let nav = $derived(($page.data as any)?.navigation ?? {});
+  let nav = $derived((page.data as any)?.navigation ?? {});
   let staff = $derived(Boolean(nav.canSeeStorageRoots));
 
   let loading = $state(true);

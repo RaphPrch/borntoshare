@@ -1,13 +1,13 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import { toast } from '$lib/stores/toast';
-  import { fivesEnabled } from '$lib/utils/features';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { t } from '$lib/i18n';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { fivesEnabled } from '#lib/utils/features.ts';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { t } from '#lib/i18n/index.ts';
 
   /**
    * Folders governed on a server, grouped by share: the folders that need something come first, the ones in order

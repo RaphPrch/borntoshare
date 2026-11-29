@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { ProbeRunRequest } from '$lib/api/probes';
+import { t } from '#lib/i18n/index.ts';
+import type { ProbeRunRequest } from '#lib/api/probes.ts';
 import { buildStorageEndpointProbeRequest } from './probe-runner';
 
 type StorageEndpointProbeInput = Record<string, any>;

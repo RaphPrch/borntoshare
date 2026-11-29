@@ -20,5 +20,6 @@ export const GET: RequestHandler = async ({ params, url, fetch }) => {
     const message = data?.error?.message ?? 'The sign-in with your organization is unavailable.';
     throw redirect(303, `/login?sso_error=${encodeURIComponent(message)}`);
   }
-  throw redirect(303, data.authorization_url);
+  // The Keycloak sign-in page is on another origin, given by auth-service: SvelteKit 3 needs the opt-in
+  throw redirect(303, data.authorization_url, { external: true });
 };

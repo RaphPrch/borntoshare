@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { describeCheck, knownChecks, sortChecks } from './diagnostics';
-import type { DiagnosticCheck } from '$lib/api/infrastructure';
+import type { DiagnosticCheck } from '#lib/api/infrastructure.ts';
 
 const check = (code: string, result: DiagnosticCheck['result'], severity: DiagnosticCheck['severity'], values = {}): DiagnosticCheck => ({
   code, area: 'x', result, severity, values

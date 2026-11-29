@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { timeAgo } from '$lib/utils/format';
-  import { formatActivityItem } from '$lib/activity/format';
+  import { t } from '#lib/i18n/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import { formatActivityItem } from '#lib/activity/format.ts';
 
   
   interface Props {

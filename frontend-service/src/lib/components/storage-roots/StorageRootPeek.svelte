@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import type { StorageRootPermissionsData } from '$lib/api/storage-root-permissions';
+  import type { StorageRootPermissionsData } from '#lib/api/storage-root-permissions.ts';
 
   // One read per storage root and per page visit: the preview is a glance, the detail is one click away
   const cache = new Map<number, Promise<StorageRootPermissionsData | null>>();
@@ -9,9 +9,9 @@
   
 
   import { onDestroy } from 'svelte';
-  import { t } from '$lib/i18n';
-  import { getStorageRootPermissions } from '$lib/api/storage-root-permissions';
-  import type { StorageRootRow } from '$lib/utils/storage-roots';
+  import { t } from '#lib/i18n/index.ts';
+  import { getStorageRootPermissions } from '#lib/api/storage-root-permissions.ts';
+  import type { StorageRootRow } from '#lib/utils/storage-roots.ts';
 
   
   interface Props {

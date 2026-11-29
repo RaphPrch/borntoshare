@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 export const endpointIdOf = (endpoint: any): number =>
   Number(endpoint?.storage_endpoint_id ?? endpoint?.id ?? 0);
 

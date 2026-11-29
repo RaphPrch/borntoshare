@@ -1,8 +1,8 @@
 import type { LayoutServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
 
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGetData } from '$lib/server/api-server';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGetData } from '#lib/server/api-server.ts';
 
 export const load: LayoutServerLoad = async (event) => {
   const me = await requireAuth(event);

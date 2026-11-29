@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { intlLocale, t } from '$lib/i18n';
-  import { apiGetData, apiGetList, apiPostData } from '$lib/api/client';
-  import { formatDate } from '$lib/utils/format';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import { readParam, writeParams } from '$lib/utils/url-state';
+  import { intlLocale, t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiGetList, apiPostData } from '#lib/api/client.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
 
   /**
    * Access review campaigns: each guardian keeps or removes, person by person, the accesses to their folders; the
@@ -22,7 +22,7 @@
     closed_at: string | null; total: number; decided: number; keep: number; revoke: number; revoked: number; manual: number; failed: number; folders: number };
   type Folder = { storage_root_id: number; storage_root_name: string; root_path: string; zone_name?: string | null; storage_endpoint_name?: string | null };
 
-  let isAdmin = $derived(Boolean(($page.data as any)?.me?.is_admin));
+  let isAdmin = $derived(Boolean((page.data as any)?.me?.is_admin));
   let reviews = $state<Review[] | null>(null);
   let error = $state('');
   let tab = $state<'open' | 'closed'>(readParam('tab', 'open', ['open', 'closed'] as const));

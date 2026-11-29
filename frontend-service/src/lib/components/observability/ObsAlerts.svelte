@@ -1,35 +1,35 @@
 <script lang="ts">
   
 
-  import { copyText } from '$lib/utils/clipboard';
-  import SavedViews from '$lib/components/ui/SavedViews.svelte';
-  import { resizableColumns } from '$lib/utils/resizable-columns';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { alertMessage, alertTitle } from '$lib/mappers/storage-root-alerts.mapper';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import Pagination from '$lib/components/ui/Pagination.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import { t } from '$lib/i18n';
-  import { normalizeText } from '$lib/utils/values';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import SavedViews from '#lib/components/ui/SavedViews.svelte';
+  import { resizableColumns } from '#lib/utils/resizable-columns.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { alertMessage, alertTitle } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import Pagination from '#lib/components/ui/Pagination.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { normalizeText } from '#lib/utils/values.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
   import {
     acknowledgeGovernanceAlert,
     listGovernanceAlerts,
     resolveGovernanceAlert,
     type GovernanceAlert
-  } from '$lib/api/governance-alerts';
-  import type { StatusVariant } from '$lib/utils/status';
+  } from '#lib/api/governance-alerts.ts';
+  import type { StatusVariant } from '#lib/utils/status.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { recall, remember } from '$lib/utils/remember';
-  import { onLiveChange } from '$lib/stores/live';
-  import { listZones } from '$lib/api/zones';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import { alertGuide } from '$lib/components/observability/alert-guides';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { onLiveChange } from '#lib/stores/live.ts';
+  import { listZones } from '#lib/api/zones.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import { alertGuide } from '#lib/components/observability/alert-guides.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto } from '$app/navigation';
 
   

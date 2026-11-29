@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 export type PrincipalSearchItem = {
   id: string | number;
   identity_id?: number | null;

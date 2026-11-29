@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { formatBytes, timeAgo } from '$lib/utils/format';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import { fivesEnabled } from '$lib/utils/features';
-  import type { StorageRootPermissionsData } from '$lib/api/storage-root-permissions';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes, timeAgo } from '#lib/utils/format.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import { fivesEnabled } from '#lib/utils/features.ts';
+  import type { StorageRootPermissionsData } from '#lib/api/storage-root-permissions.ts';
 
   
   

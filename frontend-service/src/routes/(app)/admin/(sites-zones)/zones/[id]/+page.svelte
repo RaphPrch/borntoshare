@@ -1,19 +1,19 @@
 <script lang="ts">
   
-  import { reportUiError } from '$lib/errors/report';
-  import { formatDateTime } from '$lib/utils/format';
-  import { t } from '$lib/i18n';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
+  import { t } from '#lib/i18n/index.ts';
   import { onDestroy, onMount } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { goto } from "$app/navigation";
-  import { page } from "$app/stores";
-  import { invalidateAll } from "$app/navigation";
+  import { page } from "$app/state";
+  import { refreshAll } from "$app/navigation";
 
-  import ZoneFormModal from "$lib/components/zones/ZoneFormModal.svelte";
-  import { listStorageEndpoints, updateStorageEndpoint } from "$lib/api/storage-endpoints";
-  import ConfirmActionModal from "$lib/components/ui/ConfirmActionModal.svelte";
+  import ZoneFormModal from "#lib/components/zones/ZoneFormModal.svelte";
+  import { listStorageEndpoints, updateStorageEndpoint } from "#lib/api/storage-endpoints.ts";
+  import ConfirmActionModal from "#lib/components/ui/ConfirmActionModal.svelte";
   import EndpointAttachChoiceModal from "./components/EndpointAttachChoiceModal.svelte";
-  import { putZoneNamingPolicy } from "$lib/api/naming-policies";
+  import { putZoneNamingPolicy } from "#lib/api/naming-policies.ts";
 
   import {
     createZone,
@@ -23,29 +23,29 @@
     type ZoneProvisioningPolicy,
     type ZoneOverview,
     updateZone,
-  } from "$lib/api/zones";
-  import { createActivityEvent } from "$lib/api/activity";
+  } from "#lib/api/zones.ts";
+  import { createActivityEvent } from "#lib/api/activity.ts";
   import {
     runProbeWithPolling,
-  } from "$lib/jobs/probe-runner";
+  } from "#lib/jobs/probe-runner.ts";
   import {
     buildStorageEndpointProbeRequestFromEndpoint,
     resolveStorageEndpointProbeConfig,
     validateStorageEndpointProbeConfig
-  } from "$lib/jobs/storage-endpoint-probe";
+  } from "#lib/jobs/storage-endpoint-probe.ts";
   import {
     normalizeProbeStatus,
-  } from "$lib/mappers/visual-state.mapper";
-  import { toast } from "$lib/stores/toast";
-  import { dependencyDeleteMessage, isDependencyDeleteError } from "$lib/utils/delete-guard";
+  } from "#lib/mappers/visual-state.mapper.ts";
+  import { toast } from "#lib/stores/toast.ts";
+  import { dependencyDeleteMessage, isDependencyDeleteError } from "#lib/utils/delete-guard.ts";
 
   import ZoneHero from "./components/ZoneHero.svelte";
-  import EntityConsoleShell from "$lib/components/entity/EntityConsoleShell.svelte";
-  import ZoneTiles from "$lib/components/zones/ZoneTiles.svelte";
-  import ZoneTodo from "$lib/components/zones/ZoneTodo.svelte";
-  import { summarizeZone } from "$lib/components/zones/zone-summary";
-  import { apiPostData } from "$lib/api/client";
-  import Tabs from "$lib/components/ui/Tabs.svelte";
+  import EntityConsoleShell from "#lib/components/entity/EntityConsoleShell.svelte";
+  import ZoneTiles from "#lib/components/zones/ZoneTiles.svelte";
+  import ZoneTodo from "#lib/components/zones/ZoneTodo.svelte";
+  import { summarizeZone } from "#lib/components/zones/zone-summary.ts";
+  import { apiPostData } from "#lib/api/client.ts";
+  import Tabs from "#lib/components/ui/Tabs.svelte";
 
   const PROBE_SYNC_EVENT = "b2s:storage-endpoint-probe-updated";
 
@@ -282,7 +282,7 @@
 
       if (probeSyncRefreshTimer) clearTimeout(probeSyncRefreshTimer);
       probeSyncRefreshTimer = setTimeout(() => {
-        invalidateAll();
+        refreshAll();
       }, 180);
     };
 
@@ -410,9 +410,9 @@
         queued += answer?.queued?.length ?? 0;
       }
       toast.success(t('{count} folder(s) queued for a test and an ACL read.', { count: queued }));
-      await invalidateAll();
+      await refreshAll();
       // The worker reads them in the background: the to-do is read again once it had time to answer
-      for (const delay of [20000, 60000]) setTimeout(() => void invalidateAll(), delay);
+      for (const delay of [20000, 60000]) setTimeout(() => void refreshAll(), delay);
     } catch (e) {
       reportUiError(e, t('The action failed.'), 'zone.bulk-check');
     } finally {
@@ -438,17 +438,13 @@
   }
 
   function navigateToTab(tab: ZoneTabKey) {
-    const url = new URL($page.url);
+    const url = new URL(page.url.href);
     if (tab === "overview") {
       url.searchParams.delete("tab");
     } else {
       url.searchParams.set("tab", tab);
     }
-    goto(`${url.pathname}${url.search}`, {
-      replaceState: true,
-      noScroll: true,
-      keepFocus: true,
-    });
+    goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
   }
 
   function setTab(tab: ZoneTabKey) {
@@ -546,7 +542,7 @@
         toast.error(t('Probe failed for {epName}.', { epName }));
       }
 
-      if (browser) await invalidateAll();
+      if (browser) await refreshAll();
     } catch (e) {
       const persistedProbeAt = new Date().toISOString();
       const message = String(e?.message ?? t('Probe failed'));
@@ -691,7 +687,7 @@
         await updateZone(fetch, editingZone.id, payload);
         toast.success(t('Zone updated'));
         zoneModalOpen = false;
-        if (browser && currentZoneId) goto(`/admin/zones/${currentZoneId}`, { invalidateAll: true });
+        if (browser && currentZoneId) goto(`/admin/zones/${currentZoneId}`, { refreshAll: true });
         return;
       }
 
@@ -711,7 +707,7 @@
         const { id } = await createZone(fetch, payloadWithName);
         toast.success(t('Zone created'));
         zoneModalOpen = false;
-        if (browser) goto(`/admin/zones/${id}`, { invalidateAll: true });
+        if (browser) goto(`/admin/zones/${id}`, { refreshAll: true });
       }
     } catch (e) {
       reportUiError(e, t('Zone operation failed'), 'zone.operation');
@@ -780,7 +776,7 @@
       await updateStorageEndpoint(fetch, endpointId, { zone_id: currentZoneId });
       toast.success(t('Endpoint attached to this zone.'));
       showEndpointAttachChoice = false;
-      await invalidateAll();
+      await refreshAll();
     } catch (e) {
       reportUiError(e, t('Unable to attach endpoint.'), 'zone.attach-endpoint');
     } finally {
@@ -789,26 +785,26 @@
   }
 
   $effect.pre(() => {
-    activeTab = normalizeTab($page.url.searchParams.get("tab"));
+    activeTab = normalizeTab(page.url.searchParams.get("tab"));
   });
   // ?action=edit|add-server|delete: from the right-click menu of the zones list
   let handledAction = $state("");
   $effect.pre(() => {
-    const action = $page.url.searchParams.get("action") ?? "";
+    const action = page.url.searchParams.get("action") ?? "";
     const key = `${currentZoneId}:${action}`;
     if (browser && action && data.zone && handledAction !== key) {
       handledAction = key;
       if (action === "edit") openEditZone();
       else if (action === "add-server") void openEndpointAttachChoice();
       else if (action === "delete") openDeleteZone();
-      const next = new URL($page.url);
+      const next = new URL(page.url.href);
       next.searchParams.delete("action");
-      void goto(`${next.pathname}${next.search}`, { replaceState: true, noScroll: true, keepFocus: true });
+      void goto(`${next.pathname}${next.search}`, { replace: true, reset: false });
     }
     if (!action) handledAction = "";
   });
   $effect.pre(() => {
-    const shouldOpenCreate = $page.url.searchParams.get("create") === "1";
+    const shouldOpenCreate = page.url.searchParams.get("create") === "1";
     if (shouldOpenCreate && !handledCreateQuery) {
       handledCreateQuery = true;
       void goto('/admin/zones/new');

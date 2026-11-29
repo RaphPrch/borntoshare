@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors/report';
-  import { formatDate } from '$lib/utils/format';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { runProbeWithPolling } from '$lib/jobs/probe-runner';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { runProbeWithPolling } from '#lib/jobs/probe-runner.ts';
 
   
   

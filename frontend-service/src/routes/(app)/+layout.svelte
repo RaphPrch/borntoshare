@@ -11,39 +11,39 @@
   // 1️⃣ Design tokens (single source of truth)
   import "@fontsource-variable/geist";
   import "@fontsource-variable/geist-mono";
-  import "$lib/styles/tokens.css";
+  import "#lib/styles/tokens.css";
 
   // 2️⃣ Bootstrap (kept for grid/utilities only)
-  import "$lib/styles/bootstrap-subset.css";
-  import "$lib/styles/bootstrap-icons.min.css";
-  import "$lib/styles/modals.css";
+  import "#lib/styles/bootstrap-subset.css";
+  import "#lib/styles/bootstrap-icons.min.css";
+  import "#lib/styles/modals.css";
 
   // 3️⃣ BornToShare global stylesheet (merged)
-  import "$lib/styles/layout.css";
-  import "$lib/styles/app.css";
-  import "$lib/styles/signal.css";
-  import "$lib/styles/buttons.css";
-  import "$lib/styles/storage-roots.css";
+  import "#lib/styles/layout.css";
+  import "#lib/styles/app.css";
+  import "#lib/styles/signal.css";
+  import "#lib/styles/buttons.css";
+  import "#lib/styles/storage-roots.css";
   // 4️⃣ v2 interface: shared pieces of the reworked screens, last so that they win
-  import "$lib/styles/v2.css";
+  import "#lib/styles/v2.css";
 
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { invalidate, onNavigate } from "$app/navigation";
   import { onDestroy, onMount } from "svelte";
-  import { connectLive, live, onLiveChange } from "$lib/stores/live";
-  import UnsavedChangesDialog from "$lib/components/ui/UnsavedChangesDialog.svelte";
-  import { unsavedPrompt } from "$lib/utils/unsaved";
-  import { installCopyOnClick } from "$lib/utils/copy-on-click";
-  import { reducedMotion } from "$lib/utils/motion";
-  import { pageTitle } from "$lib/utils/page-title";
-  import { t } from "$lib/i18n";
+  import { connectLive, live, onLiveChange } from "#lib/stores/live.ts";
+  import UnsavedChangesDialog from "#lib/components/ui/UnsavedChangesDialog.svelte";
+  import { unsavedPrompt } from "#lib/utils/unsaved.ts";
+  import { installCopyOnClick } from "#lib/utils/copy-on-click.ts";
+  import { reducedMotion } from "#lib/utils/motion.ts";
+  import { pageTitle } from "#lib/utils/page-title.ts";
+  import { t } from "#lib/i18n/index.ts";
 
-  import Toaster from "$lib/components/ui/Toaster.svelte";
-  import SessionIdleBanner from "$lib/components/layout/SessionIdleBanner.svelte";
-  import TopProgress from "$lib/components/ui/TopProgress.svelte";
-  import AppHeader from "$lib/components/layout/AppHeader.svelte";
-  import ContextBar from "$lib/components/layout/ContextBar.svelte";
-  import { bootstrapFrontendCore } from "$lib/bootstrap.client";
+  import Toaster from "#lib/components/ui/Toaster.svelte";
+  import SessionIdleBanner from "#lib/components/layout/SessionIdleBanner.svelte";
+  import TopProgress from "#lib/components/ui/TopProgress.svelte";
+  import AppHeader from "#lib/components/layout/AppHeader.svelte";
+  import ContextBar from "#lib/components/layout/ContextBar.svelte";
+  import { bootstrapFrontendCore } from "#lib/bootstrap.client.ts";
 
   // ---------------------------------------------------------
   // Data from layout.server.ts
@@ -111,7 +111,7 @@
 </script>
 
 <svelte:head>
-  <title>{pageTitle($page.url.pathname, $live.pending ?? Number(data.topbarAlertsCount ?? 0))}</title>
+  <title>{pageTitle(page.url.pathname, $live.pending ?? Number(data.topbarAlertsCount ?? 0))}</title>
 </svelte:head>
 
 <div class="b2s-app-root">
@@ -120,9 +120,9 @@
     permissions={data.navigation}
     alertsCount={Number(data.topbarAlertsCount ?? 0)}
     criticalAlertsCount={Number(data.topbarCriticalAlerts ?? 0)}
-    currentPath={$page.url.pathname}
+    currentPath={page.url.pathname}
   />
-  <ContextBar currentPath={$page.url.pathname} {admin} {staff} features={data.navigation?.features ?? []} />
+  <ContextBar currentPath={page.url.pathname} {admin} {staff} features={data.navigation?.features ?? []} />
   <main class="b2s-app-main">
     {#if data.banner}
       <div class="b2s-banner is-{data.banner.tone ?? 'info'}" role="status"><i class="bi bi-megaphone" aria-hidden="true"></i>{data.banner.message}</div>

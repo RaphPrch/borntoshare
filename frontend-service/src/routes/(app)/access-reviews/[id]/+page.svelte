@@ -1,18 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { formatDate, formatDateTime, initials } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import { readParam, writeParams } from '$lib/utils/url-state';
-  import { setCrumbs } from '$lib/stores/crumbs';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { formatDate, formatDateTime, initials } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
+  import { setCrumbs } from '#lib/stores/crumbs.ts';
 
   /**
    * One access review, folder by folder: on the left the folders of the review and what is left to decide in each,
@@ -28,9 +28,9 @@
   type Data = { review: { id: number; name: string; status: 'open' | 'closed'; due_at: string | null; created_at: string; created_by: string | null; closed_at: string | null }; items: Item[] };
   type Folder = { id: number; name: string; path: string; items: Item[]; left: number };
 
-  let reviewId = $derived(Number($page.params.id));
-  let isAdmin = $derived(Boolean(($page.data as any)?.me?.is_admin));
-  let me = $derived(String(($page.data as any)?.me?.display_name ?? ($page.data as any)?.me?.username ?? ''));
+  let reviewId = $derived(Number(page.params.id));
+  let isAdmin = $derived(Boolean((page.data as any)?.me?.is_admin));
+  let me = $derived(String((page.data as any)?.me?.display_name ?? (page.data as any)?.me?.username ?? ''));
   let data = $state<Data | null>(null);
   let error = $state('');
   let view = $state<'decide' | 'summary'>(readParam('view', 'decide', ['decide', 'summary'] as const));

@@ -1,17 +1,17 @@
 <script lang="ts">
 
-  import { recall, remember } from '$lib/utils/remember';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
   import { onMount } from 'svelte';
-  import { t } from '$lib/i18n';
-  import { apiGetData } from '$lib/api/client';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto } from '$app/navigation';
-  import { copyText } from '$lib/utils/clipboard';
-  import { toast } from '$lib/stores/toast';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   /**
    * Access Explorer (the exposure map): every governed folder by zone, server and share, coloured by how widely its last ACL read opens it.

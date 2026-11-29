@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { apiServerGetData, apiServerGetList } from '$lib/server/api-server';
-import { requireAuth } from '$lib/server/require-auth';
+import { apiServerGetData, apiServerGetList } from '#lib/server/api-server.ts';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 export const load: PageServerLoad = async (event) => {
   const me = await requireAuth(event);

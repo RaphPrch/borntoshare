@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import { t } from '$lib/i18n';
+  import { page } from '$app/state';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import { t } from '#lib/i18n/index.ts';
 
   /**
    * A 5S screen while the module is not usable: why (known on the server for an administrator), and for an
@@ -10,7 +10,7 @@
    */
   let { reason = 'unknown' }: { reason?: 'license' | 'switched_off' | 'unreachable' | 'unknown' | string } = $props();
 
-  let admin = $derived(($page.data as { me?: { is_admin?: boolean } }).me?.is_admin === true);
+  let admin = $derived((page.data as { me?: { is_admin?: boolean } }).me?.is_admin === true);
   const REASONS: Record<string, () => string> = {
     license: () => t('No valid license opens it: add a license key, or renew the one that expired.'),
     switched_off: () => t('It is licensed but switched off.'),

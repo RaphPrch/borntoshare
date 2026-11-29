@@ -1,29 +1,29 @@
 <script lang="ts">
   import FileSearch from '../FileSearch.svelte';
   import { onMount, untrack } from 'svelte';
-  import Pagination from '$lib/components/ui/Pagination.svelte';
+  import Pagination from '#lib/components/ui/Pagination.svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { formatBytes, formatDate, timeAgo } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { recall, remember } from '$lib/utils/remember';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import Sparkline from '$lib/components/ui/Sparkline.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { page } from '$app/state';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { formatBytes, formatDate, timeAgo } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import Sparkline from '#lib/components/ui/Sparkline.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { park, placeOf, toneOf, type ParkFolder } from './explore-state.svelte';
 
   /**
    * Explorer, entry: the measured folders of the scope chosen in the tree (all, a zone, a server), with their trend,
    * the room their duplicates take, their sensitive files and their 5S score. A folder opens its content.
    */
-  let zone = $derived($page.url.searchParams.get('zone'));
-  let server = $derived($page.url.searchParams.get('server'));
-  let isAdmin = $derived(Boolean(($page.data as any)?.me?.is_admin));
+  let zone = $derived(page.url.searchParams.get('zone'));
+  let server = $derived(page.url.searchParams.get('server'));
+  let isAdmin = $derived(Boolean((page.data as any)?.me?.is_admin));
 
   let trends = $state<Record<string, number[]>>({});
   onMount(() => {

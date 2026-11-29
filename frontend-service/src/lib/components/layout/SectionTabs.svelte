@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
 
   interface Props {
     /** Underlined tabs at the top of a menu entry gathering several pages (Access Management: requests, exposure…). */
@@ -19,7 +19,7 @@
     let best = { href: '', length: -1 };
     for (const tab of tabs) {
       for (const prefix of [tab.href, ...(tab.also ?? [])]) {
-        if (covers(prefix, $page.url.pathname) && prefix.length > best.length) best = { href: tab.href, length: prefix.length };
+        if (covers(prefix, page.url.pathname) && prefix.length > best.length) best = { href: tab.href, length: prefix.length };
       }
     }
     return best.href;

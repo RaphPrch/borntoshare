@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { setLocale, type Locale } from '$lib/i18n';
+  import { setLocale, type Locale } from '#lib/i18n/index.ts';
 
   interface Props {
     data: { locale: Locale };

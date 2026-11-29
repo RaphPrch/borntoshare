@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import { get, writable } from 'svelte/store';
 
 export type JobStatus = 'idle' | 'running' | 'success' | 'error';

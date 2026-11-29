@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { FetchLike } from '../api/client';
 import type { ProbeRunRequest } from '../api/probes';
 import type { ProbeSnapshot } from './probe-runner';

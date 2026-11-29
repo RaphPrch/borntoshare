@@ -1,22 +1,22 @@
 <script lang="ts">
   
-  import { browser } from '$app/environment';
-  import { goto, invalidateAll } from '$app/navigation';
-  import { page } from '$app/stores';
-  import { deleteIdentity, updateIdentity } from '$lib/api/identity';
-  import EntityWorkspace from '$lib/components/entity/EntityWorkspace.svelte';
-  import IdentitiesSidebar from '$lib/components/identity/IdentitiesSidebar.svelte';
-  import IdentityAddModal from '$lib/components/identity/IdentityAddModal.svelte';
-  import IdentityGroupWorkspace from '$lib/components/identity/IdentityGroupWorkspace.svelte';
-  import IdentityLeaveDialog from '$lib/components/identity/IdentityLeaveDialog.svelte';
-  import IdentityWorkspace from '$lib/components/identity/IdentityWorkspace.svelte';
-  import ConfirmDeleteDialog from '$lib/components/ui/ConfirmDeleteDialog.svelte';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { normalizeText } from '$lib/utils/values';
+  import { browser } from '$app/env';
+  import { goto, refreshAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { deleteIdentity, updateIdentity } from '#lib/api/identity.ts';
+  import EntityWorkspace from '#lib/components/entity/EntityWorkspace.svelte';
+  import IdentitiesSidebar from '#lib/components/identity/IdentitiesSidebar.svelte';
+  import IdentityAddModal from '#lib/components/identity/IdentityAddModal.svelte';
+  import IdentityGroupWorkspace from '#lib/components/identity/IdentityGroupWorkspace.svelte';
+  import IdentityLeaveDialog from '#lib/components/identity/IdentityLeaveDialog.svelte';
+  import IdentityWorkspace from '#lib/components/identity/IdentityWorkspace.svelte';
+  import ConfirmDeleteDialog from '#lib/components/ui/ConfirmDeleteDialog.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { normalizeText } from '#lib/utils/values.ts';
 
   
   interface Props {
@@ -47,20 +47,20 @@
   // The page opens on ?selected=, else on the first guardian who needs a look, else the first person
   $effect.pre(() => {
     if (browser && items.length && (!selectedKey || !items.some((item) => keyOf(item) === selectedKey))) {
-      const wanted = $page.url.searchParams.get('selected');
+      const wanted = page.url.searchParams.get('selected');
       const toReview = items.find((item) => !isGroup(item) && (guardians[Number(item.id)]?.folders ?? 0) > 0 && !String(item.email ?? '').trim());
       // ?q=<login>: the person named elsewhere (an access review, a request)
-      const login = String($page.url.searchParams.get('q') ?? '').trim().toLowerCase();
+      const login = String(page.url.searchParams.get('q') ?? '').trim().toLowerCase();
       const named = login ? items.find((item) => String(item.username ?? '').toLowerCase() === login || String(item.email ?? '').toLowerCase() === login) : undefined;
       const first = named ?? items.find((item) => keyOf(item) === wanted) ?? toReview ?? items[0];
       selectedKey = keyOf(first);
     }
   });
   $effect.pre(() => {
-    if (browser && selectedKey && $page.url.searchParams.get('selected') !== selectedKey) {
-      const next = new URL($page.url);
+    if (browser && selectedKey && page.url.searchParams.get('selected') !== selectedKey) {
+      const next = new URL(page.url.href);
       next.searchParams.set('selected', selectedKey);
-      goto(`${next.pathname}${next.search}`, { replaceState: true, noScroll: true, keepFocus: true });
+      goto(`${next.pathname}${next.search}`, { replace: true, reset: false });
     }
   });
   let selected = $derived(items.find((item) => keyOf(item) === selectedKey) ?? null);
@@ -73,7 +73,7 @@
     busy = true;
     try {
       await updateIdentity(fetch, item.id, { identity_type: isGroup(item) ? 'group' : 'user', application_role: role });
-      await invalidateAll();
+      await refreshAll();
       return true;
     } catch (error: unknown) {
       reportUiError(error, 'Unable to change the role.', 'identity.role');
@@ -101,7 +101,7 @@
       const who = item.display_name || item.username;
       if (next) toast.success(t('{name} enabled.', { name: who }));
       else toast.success(t('{name} disabled.', { name: who }), { action: { label: t('Undo'), run: () => setActive(item, true) } });
-      await invalidateAll();
+      await refreshAll();
       workspace?.reload();
     } catch (error: unknown) {
       reportUiError(error, 'Unable to update the identity.', 'identity.toggle');
@@ -118,7 +118,7 @@
       toast.success(t('Identity deleted.'));
       deleteTarget = null;
       selectedKey = null;
-      await invalidateAll();
+      await refreshAll();
     } catch (error: unknown) {
       reportUiError(error, 'Unable to delete identity.', 'identity.delete');
     } finally {
@@ -160,7 +160,7 @@
 {/if}
 
 <IdentityAddModal open={showAdd} existing={items} onClose={() => (showAdd = false)}
-  onDone={async (id) => { await invalidateAll(); if (id) selectedKey = `user:${id}`; }} />
+  onDone={async (id) => { await refreshAll(); if (id) selectedKey = `user:${id}`; }} />
 
 <IdentityLeaveDialog open={leave !== null} identity={leave?.item ?? null} mode={leave?.mode ?? 'delete'} candidates={items}
   onClose={() => (leave = null)}

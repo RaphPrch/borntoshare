@@ -1,17 +1,17 @@
 <script lang="ts">
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import { goto, invalidateAll } from '$app/navigation';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { goto, refreshAll } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { deleteStorageEndpoint } from '$lib/api/storage-endpoints';
-  import { dfsCounts, dfsReadIsStale, loadDfsInfo, readDfsAgain, type DfsInfo } from '$lib/components/storage-endpoints/dfs-namespace';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { deleteStorageEndpoint } from '#lib/api/storage-endpoints.ts';
+  import { dfsCounts, dfsReadIsStale, loadDfsInfo, readDfsAgain, type DfsInfo } from '#lib/components/storage-endpoints/dfs-namespace.ts';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
 
   
   interface Props {
@@ -115,11 +115,11 @@
     askDelete = false;
     if (refused.length) {
       toast.error(t('{count} namespace(s) not removed: {list}', { count: refused.length, list: refused.slice(0, 3).join(' · ') }));
-      await invalidateAll();
+      await refreshAll();
       return;
     }
     toast.success(t('{server} removed from BornToShare.', { server }));
-    await goto('/admin/storage-endpoints', { invalidateAll: true });
+    await goto('/admin/storage-endpoints', { refreshAll: true });
   }
 </script>
 

@@ -1,23 +1,23 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
 
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto as gotoPage } from '$app/navigation';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import { invalidateAll } from '$app/navigation';
-  import { reportUiError } from '$lib/errors/report';
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import ConfirmDeleteDialog from '$lib/components/ui/ConfirmDeleteDialog.svelte';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import { attachTagToStorageRoot, createTag, deleteTag, mergeTag, updateTag } from '$lib/api/tags';
-  import { listStorageRootsContext } from '$lib/api/storage-roots';
-  import { toast } from '$lib/stores/toast';
-  import { familyShades, fold, nameClash } from '$lib/utils/tag-colors';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import { refreshAll } from '$app/navigation';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import ConfirmDeleteDialog from '#lib/components/ui/ConfirmDeleteDialog.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import { attachTagToStorageRoot, createTag, deleteTag, mergeTag, updateTag } from '#lib/api/tags.ts';
+  import { listStorageRootsContext } from '#lib/api/storage-roots.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { familyShades, fold, nameClash } from '#lib/utils/tag-colors.ts';
 
   /**
    * Tags: how much of the governed folders they cover, the tags by family (one hue per family, its tags are shades),
@@ -133,7 +133,7 @@
         selectedId = id || null;
       }
       formOpen = false;
-      await invalidateAll();
+      await refreshAll();
     } catch (error) {
       reportUiError(error, t('Unable to save tag.'), 'tag.save');
     } finally {
@@ -154,7 +154,7 @@
       toast.success(t('Tags merged.'));
       mergeOpen = false;
       selectedId = mergeTarget.id;
-      await invalidateAll();
+      await refreshAll();
     } catch (error) {
       reportUiError(error, t('Unable to merge tags.'), 'tag.merge');
     } finally {
@@ -172,7 +172,7 @@
       toast.success(t('Tag deleted.'));
       deleteOpen = false;
       selectedId = null;
-      await invalidateAll();
+      await refreshAll();
     } catch (error) {
       reportUiError(error, t('Unable to delete tag.'), 'tag.delete');
     } finally {

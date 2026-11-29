@@ -1,23 +1,23 @@
 <script lang="ts">
   
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { apiGetList } from '$lib/api/client';
-  import { adminChangePassword, getIdentityOverview, type IdentityOverview } from '$lib/api/identity';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import { reportUiError } from '$lib/errors';
-  import ActivityTimeline from '$lib/components/activity/ActivityTimeline.svelte';
-  import type { EntityActionItem } from '$lib/components/entity/EntityActionGroup.svelte';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import EntityTodoCard, { type EntityTodoStep } from '$lib/components/entity/EntityTodoCard.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import IdentitySubstitutes from '$lib/components/identity/IdentitySubstitutes.svelte';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { timeAgo } from '$lib/utils/format';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { apiGetList } from '#lib/api/client.ts';
+  import { adminChangePassword, getIdentityOverview, type IdentityOverview } from '#lib/api/identity.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import ActivityTimeline from '#lib/components/activity/ActivityTimeline.svelte';
+  import type { EntityActionItem } from '#lib/components/entity/EntityActionGroup.svelte';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import EntityTodoCard, { type EntityTodoStep } from '#lib/components/entity/EntityTodoCard.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import IdentitySubstitutes from '#lib/components/identity/IdentitySubstitutes.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
 
   
   

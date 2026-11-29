@@ -1,7 +1,7 @@
 <script lang="ts">
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t } from '$lib/i18n';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import StorageRootDrawerShell from './StorageRootDrawerShell.svelte';
   import StorageRootAssignedPrincipalCard from './StorageRootAssignedPrincipalCard.svelte';
   import SectionHeaderRow from '../ui/SectionHeaderRow.svelte';

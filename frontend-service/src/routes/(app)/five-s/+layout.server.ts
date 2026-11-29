@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { fivesOff } from '$lib/server/fives-off';
+import { fivesOff } from '#lib/server/fives-off.ts';
 
 /**
  * The 5S screens exist only while the module is usable: licensed, switched on and answering. Otherwise none of them

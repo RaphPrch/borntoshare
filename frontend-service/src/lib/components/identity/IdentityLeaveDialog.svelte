@@ -1,12 +1,12 @@
 <script lang="ts">
   
 
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
 
   
   interface Props {

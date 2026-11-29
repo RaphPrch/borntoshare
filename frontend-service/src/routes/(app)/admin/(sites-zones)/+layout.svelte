@@ -1,11 +1,11 @@
 <script lang="ts">
   
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import { goto } from "$app/navigation";
-  import { page } from "$app/stores";
-  import EntityWorkspace from "$lib/components/entity/EntityWorkspace.svelte";
-  import ZonesSidebar, { type ZonesSidebarZone } from "$lib/components/zones/ZonesSidebar.svelte";
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from "$lib/components/ui/ContextMenu.svelte";
+  import { page } from "$app/state";
+  import EntityWorkspace from "#lib/components/entity/EntityWorkspace.svelte";
+  import ZonesSidebar, { type ZonesSidebarZone } from "#lib/components/zones/ZonesSidebar.svelte";
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from "#lib/components/ui/ContextMenu.svelte";
 
   interface Props {
     data: { zones: any[]; selectedZoneId?: number | null };
@@ -53,7 +53,7 @@
   });
   let menuItems = $derived(menuZone ? zoneMenuItems(menuZone) : []);
   // The add page stands alone, like the one of the servers
-  let addPage = $derived(/\/admin\/zones\/new\/?$/.test($page.url.pathname));
+  let addPage = $derived(/\/admin\/zones\/new\/?$/.test(page.url.pathname));
 </script>
 
 <ContextMenu open={Boolean(menuZone)} title={String(menuZone?.name ?? "")} subtitle={String(menuZone?.code ?? "")}

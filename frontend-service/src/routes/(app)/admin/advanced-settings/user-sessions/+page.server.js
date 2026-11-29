@@ -1,5 +1,5 @@
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGet } from '$lib/server/api-server';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGet } from '#lib/server/api-server.ts';
 
 export const load = async (event) => {
   await requireAuth(event);

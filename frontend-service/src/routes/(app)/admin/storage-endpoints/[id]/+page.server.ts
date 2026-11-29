@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
-import type { StorageEndpointContext, StorageEndpointOverview } from '$lib/api/storage-endpoints';
-import { apiServerGetList } from '$lib/server/api-server';
+import type { StorageEndpointContext, StorageEndpointOverview } from '#lib/api/storage-endpoints.ts';
+import { apiServerGetList } from '#lib/server/api-server.ts';
 import { redirect, error } from '@sveltejs/kit';
-import { requireAuth } from '$lib/server/require-auth';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 export const load: PageServerLoad = async (event) => {
   await requireAuth(event);

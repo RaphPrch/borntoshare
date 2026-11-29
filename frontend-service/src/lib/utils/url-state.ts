@@ -4,7 +4,7 @@
  *   let filter = $state(readParam('filter', 'todo'));
  *   $effect(() => writeParams({ filter: filter === 'todo' ? null : filter }));
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { goto } from '$app/navigation';
 
 /** The value of a parameter of the current address (on the server and before hydration: the fallback). */
@@ -25,6 +25,6 @@ export function writeParams(values: Record<string, string | number | null | unde
   }
   const next = `${url.pathname}${url.search}${url.hash}`;
   if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-    void goto(next, { replaceState: true, keepFocus: true, noScroll: true });
+    void goto(next, { replace: true, reset: false });
   }
 }

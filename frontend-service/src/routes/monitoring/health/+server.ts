@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
 
-import { buildInternalHeaders } from '$lib/server/internal-token';
+import { buildInternalHeaders } from '#lib/server/internal-token.ts';
 
 /**
  * Platform state for a supervision tool (Advanced Settings › Extensions › Centreon), with its read-only token

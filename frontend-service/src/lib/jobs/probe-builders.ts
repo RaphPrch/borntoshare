@@ -1,4 +1,4 @@
-import type { ProbeRunRequest } from '$lib/api/probes';
+import type { ProbeRunRequest } from '#lib/api/probes.ts';
 import {
   buildIdentitySourceProbeRequest
 } from './probe-runner';

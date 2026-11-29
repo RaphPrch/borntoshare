@@ -1,10 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import EntitySidebarTree, {
     type EntityTreeBadge,
     type EntityTreeNode
-  } from '$lib/components/entity/EntitySidebarTree.svelte';
+  } from '#lib/components/entity/EntitySidebarTree.svelte';
 
   type EndpointRow = Record<string, unknown>;
   type RootRow = Record<string, unknown>;

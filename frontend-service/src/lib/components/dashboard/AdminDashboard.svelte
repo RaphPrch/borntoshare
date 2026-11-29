@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { formatBytes, formatLongDay, initials, timeAgo } from '$lib/utils/format';
-  import { t } from '$lib/i18n';
-  import { page } from '$app/stores';
+  import { formatBytes, formatLongDay, initials, timeAgo } from '#lib/utils/format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { page } from '$app/state';
   import ThreadOfTheDay from './ThreadOfTheDay.svelte';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
   import { onMount } from 'svelte';
-  import { apiGetData, apiGetList, apiPostData } from '$lib/api/client';
-  import { foldersMatching } from '$lib/components/storage-roots/folder-query';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
+  import { apiGetData, apiGetList, apiPostData } from '#lib/api/client.ts';
+  import { foldersMatching } from '#lib/components/storage-roots/folder-query.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
 
   /**
    * Administrator dashboard (v2): a greeting with the day in one line, the figures, what is left to handle and the
@@ -89,7 +89,7 @@
   let quotaWaiting = $derived(roots.reduce((sum, row) => sum + num(row.quota_pending_requests), 0));
   let noGuardian = $derived($governanceEnabled ? foldersMatching(roots, 'est:sans-gardien') : []);
 
-  let name = $derived(String(($page.data as any)?.me?.display_name || ($page.data as any)?.me?.username || '').trim());
+  let name = $derived(String((page.data as any)?.me?.display_name || (page.data as any)?.me?.username || '').trim());
   // ---- Journal: the day told in one headline and one paragraph, from the figures below ----
   const todayText = formatLongDay();
   const today = todayText.charAt(0).toUpperCase() + todayText.slice(1);

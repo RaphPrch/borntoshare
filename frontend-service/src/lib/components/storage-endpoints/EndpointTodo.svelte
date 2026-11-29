@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
+  import { governanceEnabled } from '#lib/utils/features.ts';
   
 
-  import { t } from '$lib/i18n';
-  import EntityTodoCard, { type EntityTodoStep } from '$lib/components/entity/EntityTodoCard.svelte';
-  import type { ZoneSummary } from '$lib/components/zones/zone-summary';
+  import { t } from '#lib/i18n/index.ts';
+  import EntityTodoCard, { type EntityTodoStep } from '#lib/components/entity/EntityTodoCard.svelte';
+  import type { ZoneSummary } from '#lib/components/zones/zone-summary.ts';
 
   
   

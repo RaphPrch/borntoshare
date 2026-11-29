@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import {
     resolveStatusVariant,
     type StatusVariant,
-  } from '$lib/utils/status';
+  } from '#lib/utils/status.ts';
 
   interface Props {
     status?: string | null | undefined;

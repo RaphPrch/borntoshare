@@ -1,6 +1,6 @@
 // Sentences of the dry run of an approval on the NTFS permissions (ApprovalPlan): what changes, what is there, the risks.
-import { t } from '$lib/i18n';
-import type { AclPreview, AclRights } from '$lib/api/access-requests';
+import { t } from '#lib/i18n/index.ts';
+import type { AclPreview, AclRights } from '#lib/api/access-requests.ts';
 
 export function rightsLabel(rights: AclRights | 'read' | 'modify' | null | undefined): string {
   return { full: t('Full control'), modify: t('Modify'), read: t('Read and execute'), special: t('Special permissions'), deny: t('Deny') }[rights ?? 'special'] ?? String(rights);

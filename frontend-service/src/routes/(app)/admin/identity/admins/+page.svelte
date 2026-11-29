@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
-  import { initials } from '$lib/utils/format';
-  import { updateIdentity, type PlatformAdmins } from '$lib/api/identity';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import { t } from '$lib/i18n';
+  import { refreshAll } from '$app/navigation';
+  import { initials } from '#lib/utils/format.ts';
+  import { updateIdentity, type PlatformAdmins } from '#lib/api/identity.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { t } from '#lib/i18n/index.ts';
 
   
   interface Props {
@@ -41,8 +41,8 @@
     busy = true;
     try {
       await change();
-      await invalidateAll();
-      toast.success(text, { action: { label: t('Undo'), run: async () => { await revert(); await invalidateAll(); } } });
+      await refreshAll();
+      toast.success(text, { action: { label: t('Undo'), run: async () => { await revert(); await refreshAll(); } } });
     } catch (error: unknown) {
       reportUiError(error, 'The change failed.', 'identity.admins.fix');
     } finally {

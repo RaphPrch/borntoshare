@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { t } from '$lib/i18n';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { saveDnsDomains, type DnsDomain } from '$lib/api/admin-advanced-settings';
-  import { runProbeWithPolling } from '$lib/jobs/probe-runner';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { saveDnsDomains, type DnsDomain } from '#lib/api/admin-advanced-settings.ts';
+  import { runProbeWithPolling } from '#lib/jobs/probe-runner.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   interface Props {
     data: { configured: DnsDomain[]; proposed: DnsDomain[]; failed: boolean };

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import type { DatabaseInfo } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import type { DatabaseInfo } from '#lib/api/infrastructure.ts';
 
   
   interface Props {

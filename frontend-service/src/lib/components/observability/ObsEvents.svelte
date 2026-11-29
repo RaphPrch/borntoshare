@@ -1,26 +1,26 @@
 <script lang="ts">
   
 
-  import { recall, remember } from '$lib/utils/remember';
+  import { recall, remember } from '#lib/utils/remember.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import Pagination from '$lib/components/ui/Pagination.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDateTime } from '$lib/utils/format';
-  import { toast } from '$lib/stores/toast';
-  import { copyText } from '$lib/utils/clipboard';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { formatActivityItem } from '$lib/activity/format';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import Pagination from '#lib/components/ui/Pagination.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { formatActivityItem } from '#lib/activity/format.ts';
   import EvidencePackDialog from './EvidencePackDialog.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { searchEvents, type EventSearch, type ObsPeriod } from '$lib/api/observability';
-  import type { StatusVariant } from '$lib/utils/status';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { searchEvents, type EventSearch, type ObsPeriod } from '#lib/api/observability.ts';
+  import type { StatusVariant } from '#lib/utils/status.ts';
 
   
   interface Props {

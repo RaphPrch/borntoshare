@@ -1,7 +1,7 @@
 <script lang="ts">
-  import EntitySidebarTree, { type EntityTreeNode } from '$lib/components/entity/EntitySidebarTree.svelte';
-  import { t } from '$lib/i18n';
-  import type { IdentitySourceCardVM } from '$lib/mappers/identity-sources.mapper';
+  import EntitySidebarTree, { type EntityTreeNode } from '#lib/components/entity/EntitySidebarTree.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import type { IdentitySourceCardVM } from '#lib/mappers/identity-sources.mapper.ts';
 
   
   interface Props {

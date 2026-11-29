@@ -4,16 +4,16 @@
    * each counted by the express search of Storage Roots that lists its folders (one click away).
    */
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { apiGetList } from '$lib/api/client';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InsightCards from '$lib/components/insights/InsightCards.svelte';
-  import { t } from '$lib/i18n';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
-  import { INSIGHT_FIELDS, buildInsights, licenseGroups } from '$lib/utils/insights';
+  import { page } from '$app/state';
+  import { apiGetList } from '#lib/api/client.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InsightCards from '#lib/components/insights/InsightCards.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
+  import { INSIGHT_FIELDS, buildInsights, licenseGroups } from '#lib/utils/insights.ts';
 
   let roots = $state<Record<string, any>[] | null>(null);
-  let isAdmin = $derived(($page.data as any)?.navigation?.canSeeAdmin === true);
+  let isAdmin = $derived((page.data as any)?.navigation?.canSeeAdmin === true);
   onMount(async () => {
     // Only the columns the recommendations read: the whole folder list weighs megabytes
     roots = await apiGetList<Record<string, any>>(fetch, '/storage-roots/context', { fields: INSIGHT_FIELDS }).catch(() => []);

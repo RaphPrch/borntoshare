@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { ZoneProvisioningPolicy } from '../../api/zones';
 import type { StorageEndpointProvisioningPolicy } from '../../api/storage-endpoints';
 import type {

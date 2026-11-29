@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
 
-import { apiServerGetData, apiServerGetList } from '$lib/server/api-server';
-import { requireAuth } from '$lib/server/require-auth';
+import { apiServerGetData, apiServerGetList } from '#lib/server/api-server.ts';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 /** Smart policies, the tags they can set, and the folders (suggestions of the condition field). Administrators only. */
 export const load: PageServerLoad = async (event) => {

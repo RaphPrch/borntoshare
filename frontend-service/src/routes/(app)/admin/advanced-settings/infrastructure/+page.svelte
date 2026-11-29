@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import InfraDatabase from '$lib/components/infrastructure/InfraDatabase.svelte';
-  import InfraWorkers from '$lib/components/infrastructure/InfraWorkers.svelte';
-  import InfraSchedules from '$lib/components/infrastructure/InfraSchedules.svelte';
-  import InfraServices from '$lib/components/infrastructure/InfraServices.svelte';
-  import InfraKeycloak from '$lib/components/infrastructure/InfraKeycloak.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { getInfraOverview, type InfraOverview as Overview, type InfraService } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import InfraDatabase from '#lib/components/infrastructure/InfraDatabase.svelte';
+  import InfraWorkers from '#lib/components/infrastructure/InfraWorkers.svelte';
+  import InfraSchedules from '#lib/components/infrastructure/InfraSchedules.svelte';
+  import InfraServices from '#lib/components/infrastructure/InfraServices.svelte';
+  import InfraKeycloak from '#lib/components/infrastructure/InfraKeycloak.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { getInfraOverview, type InfraOverview as Overview, type InfraService } from '#lib/api/infrastructure.ts';
 
   interface Props {
     data: { overview: Overview | null; services: InfraService[] };
@@ -27,7 +27,7 @@
   type TabKey = 'database' | 'workers' | 'keycloak' | 'schedules' | 'components';
   const TAB_KEYS: TabKey[] = ['database', 'workers', 'keycloak', 'schedules', 'components'];
 
-  let active = $derived((TAB_KEYS.includes($page.url.searchParams.get('tab') as TabKey) ? $page.url.searchParams.get('tab') : 'database') as TabKey);
+  let active = $derived((TAB_KEYS.includes(page.url.searchParams.get('tab') as TabKey) ? page.url.searchParams.get('tab') : 'database') as TabKey);
   let tabs = $derived([
     { key: 'database', label: t('Database'), icon: 'bi-database' },
     { key: 'workers', label: t('Workers'), icon: 'bi-cpu', count: overview?.workers.length ?? null },
@@ -37,9 +37,9 @@
   ]);
 
   function setTab(key: string) {
-    const url = new URL($page.url);
+    const url = new URL(page.url.href);
     url.searchParams.set('tab', key);
-    goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+    goto(url, { replace: true, reset: false });
   }
 
   async function refresh() {

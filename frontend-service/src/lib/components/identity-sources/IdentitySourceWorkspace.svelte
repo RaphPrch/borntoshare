@@ -1,21 +1,21 @@
 <script lang="ts">
   
 
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { apiGetData, apiGetList } from '$lib/api/client';
-  import { getHealthSummary, type HealthSummaryDay } from '$lib/api/health';
-  import ActivityTimeline from '$lib/components/activity/ActivityTimeline.svelte';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import EntityTodoCard, { type EntityTodoStep } from '$lib/components/entity/EntityTodoCard.svelte';
-  import type { EntityActionItem } from '$lib/components/entity/EntityActionGroup.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import { t } from '$lib/i18n';
-  import type { IdentitySourceCardVM } from '$lib/mappers/identity-sources.mapper';
-  import { timeAgo, initials } from '$lib/utils/format';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { apiGetData, apiGetList } from '#lib/api/client.ts';
+  import { getHealthSummary, type HealthSummaryDay } from '#lib/api/health.ts';
+  import ActivityTimeline from '#lib/components/activity/ActivityTimeline.svelte';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import EntityTodoCard, { type EntityTodoStep } from '#lib/components/entity/EntityTodoCard.svelte';
+  import type { EntityActionItem } from '#lib/components/entity/EntityActionGroup.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import type { IdentitySourceCardVM } from '#lib/mappers/identity-sources.mapper.ts';
+  import { timeAgo, initials } from '#lib/utils/format.ts';
 
   
   interface Props {

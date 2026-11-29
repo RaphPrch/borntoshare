@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { applySuggestion, folderQueryExamples, folderSuggestions, parseFolderQuery, removeFilter } from '$lib/components/storage-roots/folder-query';
+  import { t } from '#lib/i18n/index.ts';
+  import { applySuggestion, folderQueryExamples, folderSuggestions, parseFolderQuery, removeFilter } from '#lib/components/storage-roots/folder-query.ts';
 
   
   

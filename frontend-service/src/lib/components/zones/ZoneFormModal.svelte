@@ -1,14 +1,14 @@
 <script lang="ts">
   
 
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t } from '$lib/i18n';
-  import Drawer from "$lib/components/ui/Drawer.svelte";
-  import UnsavedChangesDialog from '$lib/components/ui/UnsavedChangesDialog.svelte';
-  import EntityActionButton from "$lib/components/entity/EntityActionButton.svelte";
-  import ZoneFormFields from "$lib/components/zones/ZoneFormFields.svelte";
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import Drawer from "#lib/components/ui/Drawer.svelte";
+  import UnsavedChangesDialog from '#lib/components/ui/UnsavedChangesDialog.svelte';
+  import EntityActionButton from "#lib/components/entity/EntityActionButton.svelte";
+  import ZoneFormFields from "#lib/components/zones/ZoneFormFields.svelte";
 
-  import type { ZoneOverview } from "$lib/api/zones";
+  import type { ZoneOverview } from "#lib/api/zones.ts";
 
 
   interface Props {

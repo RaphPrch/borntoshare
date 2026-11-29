@@ -2,7 +2,7 @@
   // Warns before the session closes for inactivity, and closes it at the end of the countdown.
   // Only the user's own actions count: the polling of open pages does not.
   import { onDestroy, onMount } from 'svelte';
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   const WARNING_SECONDS = 120;
   const PING_EVERY_SECONDS = 60;

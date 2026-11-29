@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import { writable } from 'svelte/store';
 
 // Keep aligned with [`Toaster.svelte`](src/lib/components/ui/Toaster.svelte:1)

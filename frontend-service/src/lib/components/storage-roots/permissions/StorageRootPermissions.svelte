@@ -1,19 +1,19 @@
 <script lang="ts">
 
   import { onDestroy, untrack } from 'svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import RingStat from '$lib/components/ui/RingStat.svelte';
-  import { percent, type RingTone } from '$lib/utils/ring';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDate, formatDateTime, timeAgo, initials } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import RingStat from '#lib/components/ui/RingStat.svelte';
+  import { percent, type RingTone } from '#lib/utils/ring.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDate, formatDateTime, timeAgo, initials } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
   import { goto } from '$app/navigation';
-  import { bulkDecision } from '$lib/api/access-requests';
-  import { repairStorageRootAcl } from '$lib/api/storage-root-permissions';
+  import { bulkDecision } from '#lib/api/access-requests.ts';
+  import { repairStorageRootAcl } from '#lib/api/storage-root-permissions.ts';
   import {
     acceptAclGap,
     extendAccess,
@@ -21,9 +21,9 @@
     type AclEntry,
     type PermissionPerson,
     type StorageRootPermissionsData
-  } from '$lib/api/storage-root-permissions';
+  } from '#lib/api/storage-root-permissions.ts';
   import AccessExplainDrawer from './AccessExplainDrawer.svelte';
-  import Pagination from '$lib/components/ui/Pagination.svelte';
+  import Pagination from '#lib/components/ui/Pagination.svelte';
   import { expiryProgress, levelLabel, viaLabel } from './permissions-format';
 
   

@@ -2,9 +2,9 @@
 // Insights & Recommendations (Overview, Recommendations). Each one is the express search of Storage Roots that lists its
 // folders, and says what brings it: always there, the access governance, or the 5S module (its measures of the content
 // and its sensitivity scan).
-import { t } from '$lib/i18n';
-import { formatBytes } from '$lib/utils/format';
-import { foldersMatching } from '$lib/components/storage-roots/folder-query';
+import { t } from '#lib/i18n/index.ts';
+import { formatBytes } from '#lib/utils/format.ts';
+import { foldersMatching } from '#lib/components/storage-roots/folder-query.ts';
 
 type Root = Record<string, any>;
 export type InsightLicense = 'core' | 'governance' | 'fives';

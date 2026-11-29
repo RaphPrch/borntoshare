@@ -1,7 +1,6 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { toAppError } from '$lib/errors';
-import { logAppError } from '$lib/logging';
+import { toAppError } from '#lib/errors/index.ts';
+import { logAppError } from '#lib/logging/index.ts';
 
 export const POST: RequestHandler = async ({ fetch }) => {
   let res: Response;
@@ -17,19 +16,19 @@ export const POST: RequestHandler = async ({ fetch }) => {
       action: 'auth.logout.upstream_unreachable',
       route: '/logout'
     });
-    return json(
+    return Response.json(
       { message: 'Authentication service unreachable' },
       { status: 503 }
     );
   }
 
   if (!res.ok) {
-    return json(
+    return Response.json(
       { message: 'Logout failed' },
       { status: res.status }
     );
   }
 
   // Auth-service renvoie Set-Cookie (session expirée)
-  return json({ ok: true });
+  return Response.json({ ok: true });
 };

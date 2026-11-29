@@ -1,20 +1,20 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import ObsOverview from '$lib/components/observability/ObsOverview.svelte';
-  import ObsAlerts from '$lib/components/observability/ObsAlerts.svelte';
-  import ObsEvents from '$lib/components/observability/ObsEvents.svelte';
-  import ObsJobs from '$lib/components/observability/ObsJobs.svelte';
-  import InfraOverview from '$lib/components/infrastructure/InfraOverview.svelte';
-  import InfraDiagnostics from '$lib/components/infrastructure/InfraDiagnostics.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { getObservabilityOverview, type ObsOverview as Overview, type ObsPeriod } from '$lib/api/observability';
-  import { getInfraOverview, runSchedule, type InfraOverview as InfraData } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import ObsOverview from '#lib/components/observability/ObsOverview.svelte';
+  import ObsAlerts from '#lib/components/observability/ObsAlerts.svelte';
+  import ObsEvents from '#lib/components/observability/ObsEvents.svelte';
+  import ObsJobs from '#lib/components/observability/ObsJobs.svelte';
+  import InfraOverview from '#lib/components/infrastructure/InfraOverview.svelte';
+  import InfraDiagnostics from '#lib/components/infrastructure/InfraDiagnostics.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { getObservabilityOverview, type ObsOverview as Overview, type ObsPeriod } from '#lib/api/observability.ts';
+  import { getInfraOverview, runSchedule, type InfraOverview as InfraData } from '#lib/api/infrastructure.ts';
 
   interface Props {
     data: { period: ObsPeriod; overview: Overview | null; infra: InfraData | null };
@@ -35,7 +35,7 @@
   let checking = $state(false);
   let timer: ReturnType<typeof setInterval> | null = null;
 
-  let params = $derived($page.url.searchParams);
+  let params = $derived(page.url.searchParams);
   let active = $derived((TAB_KEYS.includes(params.get('tab') as TabKey) ? params.get('tab') : 'overview') as TabKey);
   let tabs = $derived([
     { key: 'overview', label: t('Overview'), icon: 'bi-speedometer2' },
@@ -52,15 +52,15 @@
   }
 
   function setTab(key: string) {
-    goto(tabHref(key), { noScroll: true, keepFocus: true });
+    goto(tabHref(key), { reset: false });
   }
 
   async function setPeriod(value: ObsPeriod) {
     period = value;
-    const url = new URL($page.url);
+    const url = new URL(page.url.href);
     if (value === '24h') url.searchParams.delete('period');
     else url.searchParams.set('period', value);
-    await goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+    await goto(url, { replace: true, reset: false });
     await refresh();
   }
 

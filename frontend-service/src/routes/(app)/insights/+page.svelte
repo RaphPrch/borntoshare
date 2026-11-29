@@ -5,25 +5,25 @@
    * behind it; the details live in the other tabs (Recommendations, Topology, Exposure, Reports).
    */
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { apiGetData, apiGetList } from '$lib/api/client';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import RingStat from '$lib/components/ui/RingStat.svelte';
-  import InsightCards from '$lib/components/insights/InsightCards.svelte';
-  import { t } from '$lib/i18n';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
-  import { formatBytes } from '$lib/utils/format';
-  import { foldersMatching } from '$lib/components/storage-roots/folder-query';
-  import { INSIGHT_FIELDS, buildInsights } from '$lib/utils/insights';
-  import { coverageRings, type ExposureSummary, type TopologySummary } from '$lib/utils/coverage';
-  import { coverageTone } from '$lib/utils/ring';
-  import Sparkline from '$lib/components/ui/Sparkline.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { formatDate } from '$lib/utils/format';
-  import { buildTrends, trendVerdict, type HistoryPoint, type Trend } from '$lib/utils/trends';
+  import { page } from '$app/state';
+  import { apiGetData, apiGetList } from '#lib/api/client.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import RingStat from '#lib/components/ui/RingStat.svelte';
+  import InsightCards from '#lib/components/insights/InsightCards.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
+  import { foldersMatching } from '#lib/components/storage-roots/folder-query.ts';
+  import { INSIGHT_FIELDS, buildInsights } from '#lib/utils/insights.ts';
+  import { coverageRings, type ExposureSummary, type TopologySummary } from '#lib/utils/coverage.ts';
+  import { coverageTone } from '#lib/utils/ring.ts';
+  import Sparkline from '#lib/components/ui/Sparkline.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { formatDate } from '#lib/utils/format.ts';
+  import { buildTrends, trendVerdict, type HistoryPoint, type Trend } from '#lib/utils/trends.ts';
 
   const FIRST = 4;
-  let isAdmin = $derived(($page.data as any)?.navigation?.canSeeAdmin === true);
+  let isAdmin = $derived((page.data as any)?.navigation?.canSeeAdmin === true);
   let roots = $state<Record<string, any>[] | null>(null);
   let exposure = $state<ExposureSummary | null>(null);
   let topology = $state<TopologySummary | null>(null);

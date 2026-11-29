@@ -1,4 +1,4 @@
-import { type StatusVariant } from '$lib/utils/status';
+import { type StatusVariant } from '#lib/utils/status.ts';
 
 const asKey = (value: unknown): string =>
   String(value ?? '')

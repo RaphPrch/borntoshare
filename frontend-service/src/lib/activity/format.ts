@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '$lib/api/activity';
+import type { ActivityEvent } from '#lib/api/activity.ts';
 import { renderActivity } from './formatter';
 import { badgeClass } from './severity';
 

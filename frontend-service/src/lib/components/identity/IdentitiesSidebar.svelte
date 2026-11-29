@@ -1,11 +1,11 @@
 <script lang="ts">
-  import EntitySidebarTree, { type EntityTreeNode } from '$lib/components/entity/EntitySidebarTree.svelte';
-  import { t } from '$lib/i18n';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import { toast } from '$lib/stores/toast';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { recall, remember } from '$lib/utils/remember';
+  import EntitySidebarTree, { type EntityTreeNode } from '#lib/components/entity/EntitySidebarTree.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { recall, remember } from '#lib/utils/remember.ts';
 
   /**
    * List pane of the Identities page, grouped by what people do: administrators, guardians, users, directory groups.

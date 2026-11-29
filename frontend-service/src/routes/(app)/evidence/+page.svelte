@@ -7,12 +7,12 @@
    * - the reports to print or save as PDF: listed once, by Insights & Recommendations (a link here).
    */
   import { onMount } from 'svelte';
-  import { apiGetData } from '$lib/api/client';
-  import EvidencePackDialog from '$lib/components/observability/EvidencePackDialog.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { t } from '$lib/i18n';
-  import { governanceEnabled } from '$lib/utils/features';
+  import { apiGetData } from '#lib/api/client.ts';
+  import EvidencePackDialog from '#lib/components/observability/EvidencePackDialog.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { governanceEnabled } from '#lib/utils/features.ts';
 
   type Review = { id: number; name: string; status: 'open' | 'closed'; closed_at: string | null; created_at: string; total: number; decided: number };
 

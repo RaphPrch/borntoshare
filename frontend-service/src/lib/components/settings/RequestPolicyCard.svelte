@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import { t } from '$lib/i18n';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import SettingRow from '$lib/components/settings/SettingRow.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { saveAdvancedSections } from '$lib/api/admin-advanced-settings';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import SettingRow from '#lib/components/settings/SettingRow.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { saveAdvancedSections } from '#lib/api/admin-advanced-settings.ts';
 
   
   interface Props {
