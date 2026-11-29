@@ -1,7 +1,7 @@
 <script lang="ts">
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import { listZones } from '$lib/api/zones';
-  import { t } from '$lib/i18n';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import { listZones } from '#lib/api/zones.ts';
+  import { t } from '#lib/i18n/index.ts';
 
   /**
    * Audit evidence pack (administrators): a ZIP of CSV files for a period and a scope, built by core-service with the

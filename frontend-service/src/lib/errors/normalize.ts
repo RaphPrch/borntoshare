@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { AppError, ErrorKind, LogLevel } from './types';
 import { asRecord } from '../utils/values';
 

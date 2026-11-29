@@ -1,8 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { StorageEndpointContext } from '$lib/api/storage-endpoints';
-import { apiServerGetList } from '$lib/server/api-server';
-import { requireAuth } from '$lib/server/require-auth';
+import type { StorageEndpointContext } from '#lib/api/storage-endpoints.ts';
+import { apiServerGetList } from '#lib/server/api-server.ts';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 /** No home of its own: the list and the page of a server, opened on the one to look at first. */
 export const load: PageServerLoad = async (event) => {

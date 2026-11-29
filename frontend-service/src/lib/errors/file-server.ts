@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /** What the SMB codes of the worker mean for an administrator, and what to do about them. */
 const NT_STATUS_MESSAGES: Array<[RegExp, () => string]> = [

@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { fivesOff } from '$lib/server/fives-off';
+import { fivesOff } from '#lib/server/fives-off.ts';
 
 /** A report of the 5S module (fives-…) while the module is not usable: the page says why instead of calling it */
 export const load: PageServerLoad = async (event) => {

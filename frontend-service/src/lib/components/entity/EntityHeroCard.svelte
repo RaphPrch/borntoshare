@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { copyText } from '$lib/utils/clipboard';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
   import EntityActionGroup, { type EntityActionItem } from './EntityActionGroup.svelte';
 
   /**

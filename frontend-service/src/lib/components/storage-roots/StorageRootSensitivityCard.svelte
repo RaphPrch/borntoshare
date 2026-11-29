@@ -1,17 +1,17 @@
 <script lang="ts">
 
-  import { copyText } from '$lib/utils/clipboard';
+  import { copyText } from '#lib/utils/clipboard.ts';
   import { flip } from 'svelte/animate';
-  import { dur, flashOn, MOTION, pop } from '$lib/utils/motion';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import StorageRootRemediation from '$lib/components/storage-roots/StorageRootRemediation.svelte';
+  import { dur, flashOn, MOTION, pop } from '#lib/utils/motion.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import StorageRootRemediation from '#lib/components/storage-roots/StorageRootRemediation.svelte';
   import { onDestroy, untrack } from 'svelte';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import { t } from '$lib/i18n';
-  import { formatDateTime, timeAgo } from '$lib/utils/format';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime, timeAgo } from '#lib/utils/format.ts';
 
   /**
    * Sensitivity of the folder: passwords, keys and password vaults the capsule runner found stored in it.

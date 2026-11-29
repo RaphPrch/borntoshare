@@ -1,18 +1,18 @@
 <script lang="ts">
-  import Sparkline from '$lib/components/ui/Sparkline.svelte';
-  import RingStat from '$lib/components/ui/RingStat.svelte';
-  import type { RingTone } from '$lib/utils/ring';
-  import { recall, remember } from '$lib/utils/remember';
+  import Sparkline from '#lib/components/ui/Sparkline.svelte';
+  import RingStat from '#lib/components/ui/RingStat.svelte';
+  import type { RingTone } from '#lib/utils/ring.ts';
+  import { recall, remember } from '#lib/utils/remember.ts';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { apiGetData } from '$lib/api/client';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { t } from '$lib/i18n';
-  import { formatBytes } from '$lib/utils/format';
+  import { apiGetData } from '#lib/api/client.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
 
   /**
    * Analytics (v2): the 5S of the file shares, for the scope chosen in the tree on the left (all, a zone, a server,

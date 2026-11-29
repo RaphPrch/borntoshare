@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AdminDashboard from '$lib/components/dashboard/AdminDashboard.svelte';
-  import UserDashboard from '$lib/components/dashboard/UserDashboard.svelte';
+  import AdminDashboard from '#lib/components/dashboard/AdminDashboard.svelte';
+  import UserDashboard from '#lib/components/dashboard/UserDashboard.svelte';
 
   interface Props {
     data: {

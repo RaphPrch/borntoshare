@@ -1,11 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { t } from '$lib/i18n';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { timeAgo } from '$lib/utils/format';
-  import { previewRootGroups } from '$lib/api/naming-policies';
-  import type { ZoneSummary } from '$lib/components/zones/zone-summary';
+  import { t } from '#lib/i18n/index.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import { previewRootGroups } from '#lib/api/naming-policies.ts';
+  import type { ZoneSummary } from '#lib/components/zones/zone-summary.ts';
 
   
   interface Props {

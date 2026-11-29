@@ -1,14 +1,14 @@
 <script lang="ts">
-  import UnsavedChangesDialog from '$lib/components/ui/UnsavedChangesDialog.svelte';
-  import { t } from '$lib/i18n';
-  import { timeAgo } from '$lib/utils/format';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { STATUS_VARIANT, formatDuration, statusLabel } from '$lib/utils/infrastructure';
+  import UnsavedChangesDialog from '#lib/components/ui/UnsavedChangesDialog.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { STATUS_VARIANT, formatDuration, statusLabel } from '#lib/utils/infrastructure.ts';
   import {
     checkWorker,
     createWorker,
@@ -18,7 +18,7 @@
     type AgentCheck,
     type InfraWorker,
     type WorkerInput
-  } from '$lib/api/infrastructure';
+  } from '#lib/api/infrastructure.ts';
 
   interface Props {
     workers?: InfraWorker[];

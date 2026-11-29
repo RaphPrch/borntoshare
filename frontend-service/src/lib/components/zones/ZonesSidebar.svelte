@@ -12,10 +12,10 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import EntitySidebarTree, {
     type EntityTreeNode
-  } from "$lib/components/entity/EntitySidebarTree.svelte";
+  } from "#lib/components/entity/EntitySidebarTree.svelte";
 
   
   

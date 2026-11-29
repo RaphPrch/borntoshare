@@ -1,20 +1,20 @@
 <script lang="ts">
 
   import { onMount, untrack } from 'svelte';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { formatBytes, formatDateTime } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { formatBytes, formatDateTime } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
   import { onDestroy } from 'svelte';
   import FolderHeader from '../../FolderHeader.svelte';
-  import { readParam, writeParams } from '$lib/utils/url-state';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
 
   /** The identical files of a folder, group by group: which copy to keep (recorded; nothing is deleted from here). */
   type Copy = { path: string; modified: string | null };
@@ -113,9 +113,9 @@
       fingerprint: group.fingerprint, size: group.size, keep: group.decision?.keep_path,
       drop: group.copies.filter((copy) => copy.path !== group.decision?.keep_path).map((copy) => copy.path).join(' | '), by: group.decision?.decided_by ?? ''
     })));
-  let rootId = $derived(Number($page.params.id));
+  let rootId = $derived(Number(page.params.id));
   // ?path=…: only the duplicates with a copy in this sub-folder (opened from the explorer)
-  let folderPath = $derived($page.url.searchParams.get('path') || '');
+  let folderPath = $derived(page.url.searchParams.get('path') || '');
   $effect.pre(() => {
     if (!confirming) confirmLarge = false;
   });

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   /** What the 5S scanner says of a measure: complete, partial (the inventory misses something) or sampled (the duplicates are an estimate). */
   export type Completeness = {

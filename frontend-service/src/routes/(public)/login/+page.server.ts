@@ -1,6 +1,6 @@
 import { fail, redirect, isRedirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { safeInternalPath } from '$lib/utils/safe-redirect';
+import { safeInternalPath } from '#lib/utils/safe-redirect.ts';
 /* -----------------------------------------
  * LOAD
  * --------------------------------------- */

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import { t } from '$lib/i18n';
-  import { timeAgo } from '$lib/utils/format';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
   import type { DfsCounts, DfsInfo } from './dfs-namespace';
 
   

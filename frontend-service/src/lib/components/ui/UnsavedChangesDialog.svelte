@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
 
   
   interface Props {

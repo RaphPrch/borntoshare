@@ -1,22 +1,22 @@
 <script lang="ts">
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { t } from '$lib/i18n';
-  import { normalizeText } from '$lib/utils/values';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { notifyError, reportUiError, toAppError } from '$lib/errors';
-  import { logAppError } from '$lib/logging';
-  import { timeAgo } from '$lib/utils/format';
-  import type { UserSession } from '$lib/api/admin-advanced-settings';
-  import { listUserSessions, revokeUserSession, saveAdvancedSections, saveSessionLimits } from '$lib/api/admin-advanced-settings';
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import SettingRow from '$lib/components/settings/SettingRow.svelte';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { normalizeText } from '#lib/utils/values.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { notifyError, reportUiError, toAppError } from '#lib/errors/index.ts';
+  import { logAppError } from '#lib/logging/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import type { UserSession } from '#lib/api/admin-advanced-settings.ts';
+  import { listUserSessions, revokeUserSession, saveAdvancedSections, saveSessionLimits } from '#lib/api/admin-advanced-settings.ts';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import SettingRow from '#lib/components/settings/SettingRow.svelte';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
 
 
   interface Props {

@@ -1,15 +1,15 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { normalizeMe } from '$lib/types/me';
-  import { initials } from '$lib/utils/format';
-  import { live } from '$lib/stores/live';
-  import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { normalizeMe } from '#lib/types/me.ts';
+  import { initials } from '#lib/utils/format.ts';
+  import { live } from '#lib/stores/live.ts';
+  import LanguageSwitcher from '#lib/components/ui/LanguageSwitcher.svelte';
   import GlobalSearch from './GlobalSearch.svelte';
   import NotificationCenter from './NotificationCenter.svelte';
   import NavMenu from './NavMenu.svelte';
   import { fade } from 'svelte/transition';
-  import { pop, dur, MOTION } from '$lib/utils/motion';
+  import { pop, dur, MOTION } from '#lib/utils/motion.ts';
   import { activeItem, buildNav } from './nav';
 
   /**

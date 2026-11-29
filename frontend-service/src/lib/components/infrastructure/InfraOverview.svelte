@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { timeAgo, timeUntil } from '$lib/utils/format';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { timeAgo, timeUntil } from '#lib/utils/format.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
   import AvailabilityBar from './AvailabilityBar.svelte';
-  import { STATUS_VARIANT, groupComponents, statusLabel, worstStatus } from '$lib/utils/infrastructure';
-  import type { HealthStatus, InfraOverview } from '$lib/api/infrastructure';
+  import { STATUS_VARIANT, groupComponents, statusLabel, worstStatus } from '#lib/utils/infrastructure.ts';
+  import type { HealthStatus, InfraOverview } from '#lib/api/infrastructure.ts';
 
   interface Props {
     overview: InfraOverview;

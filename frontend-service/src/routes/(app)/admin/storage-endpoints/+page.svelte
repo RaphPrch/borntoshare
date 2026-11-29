@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import { goto } from '$app/navigation';
 </script>
 

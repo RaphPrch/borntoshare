@@ -44,12 +44,9 @@
     "test:coverage": "npx tsx ./src/lib/utils/coverage.test.ts",
     "test:trends": "npx tsx ./src/lib/utils/trends.test.ts"
   },
-  "overrides": {
-    "cookie": "0.7.2"
-  },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^5.5.8",
-    "@sveltejs/kit": "^2.70.4",
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "^3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.6",
     "simple-icons": "^16.38.1",
@@ -64,5 +61,9 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0"
+  },
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
   }
 }

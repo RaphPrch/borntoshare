@@ -1,6 +1,6 @@
-import { t } from '$lib/i18n';
-import type { IdentitySourceRow } from '$lib/types/identity-sources';
-import { formatRelativeTimestamp, type IdentitySourceCardVM } from '$lib/mappers/identity-sources.mapper';
+import { t } from '#lib/i18n/index.ts';
+import type { IdentitySourceRow } from '#lib/types/identity-sources.ts';
+import { formatRelativeTimestamp, type IdentitySourceCardVM } from '#lib/mappers/identity-sources.mapper.ts';
 
 export type IdentitySourceInternalMeta = {
   id?: number;

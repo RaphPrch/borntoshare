@@ -1,8 +1,8 @@
-import { t } from '$lib/i18n';
-import type { IdentitySourcePayload } from '$lib/api/identity-sources';
-import { resolveCredentials } from '$lib/api/credentials';
-import { notifyError, toUiAppError } from '$lib/errors';
-import { toast } from '$lib/stores/toast';
+import { t } from '#lib/i18n/index.ts';
+import type { IdentitySourcePayload } from '#lib/api/identity-sources.ts';
+import { resolveCredentials } from '#lib/api/credentials.ts';
+import { notifyError, toUiAppError } from '#lib/errors/index.ts';
+import { toast } from '#lib/stores/toast.ts';
 import { buildIdentitySourceProbeRequest } from './probe-runner';
 import { runProbeWithUi } from './probe-ui';
 

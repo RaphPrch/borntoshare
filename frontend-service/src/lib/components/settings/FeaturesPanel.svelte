@@ -1,14 +1,14 @@
 <script lang="ts">
 
   import { onMount } from 'svelte';
-  import { invalidateAll } from '$app/navigation';
-  import FivesModuleSetup from '$lib/components/settings/FivesModuleSetup.svelte';
-  import { apiDeleteData, apiGetData, apiPostData, apiPutData } from '$lib/api/client';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatDate } from '$lib/utils/format';
+  import { refreshAll } from '$app/navigation';
+  import FivesModuleSetup from '#lib/components/settings/FivesModuleSetup.svelte';
+  import { apiDeleteData, apiGetData, apiPostData, apiPutData } from '#lib/api/client.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatDate } from '#lib/utils/format.ts';
 
   /**
    * Advanced settings › Features: the optional modules of BornToShare (5S…). A signed license key opens them
@@ -43,7 +43,7 @@
     try {
       catalog = await work();
       if (done) toast.success(done);
-      await invalidateAll(); // the menu follows
+      await refreshAll(); // the menu follows
     } catch (error: unknown) {
       reportUiError(error, 'Unable to change the features.', context);
     } finally {

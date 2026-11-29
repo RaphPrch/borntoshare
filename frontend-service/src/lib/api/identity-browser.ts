@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { FetchLike } from './client';
 import { apiGetData, apiPostData } from './client';
 import type {

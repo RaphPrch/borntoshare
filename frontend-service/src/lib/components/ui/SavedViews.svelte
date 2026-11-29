@@ -1,8 +1,8 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n';
-  import { recall, remember } from '$lib/utils/remember';
-  import { toast } from '$lib/stores/toast';
+  import { t } from '#lib/i18n/index.ts';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   /**
    * Named views of a list (« My folders without guardian », « Critical alerts in Paris »): the filters of the moment,

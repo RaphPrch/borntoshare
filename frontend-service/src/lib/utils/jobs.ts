@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { StatusVariant } from '$lib/utils/status';
+import { t } from '#lib/i18n/index.ts';
+import type { StatusVariant } from '#lib/utils/status.ts';
 
 /** Readable names of the worker jobs (job_type), translated when read */
 const JOB_TYPE_LABELS: Record<string, () => string> = {

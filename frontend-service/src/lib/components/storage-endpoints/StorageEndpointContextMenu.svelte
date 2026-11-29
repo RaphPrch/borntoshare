@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import ContextMenu, { type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import ContextMenu, { type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
 
   interface Props {
     /** Right-click menu of a file server in the list: test it, edit it, add folders or a share, delete it. */

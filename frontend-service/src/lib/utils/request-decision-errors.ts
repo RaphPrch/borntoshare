@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { BulkDecisionResponse } from '../api/access-requests';
 
 type DecisionErrorSeverity = 'warning' | 'error';

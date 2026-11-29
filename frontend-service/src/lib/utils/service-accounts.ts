@@ -1,11 +1,11 @@
-import type { FetchLike } from '$lib/api/client';
-import { resolveCredentials } from '$lib/api/credentials';
-import { testIdentitySourceConnection, type IdentitySourceTestPayload } from '$lib/jobs/identity-source-test';
+import type { FetchLike } from '#lib/api/client.ts';
+import { resolveCredentials } from '#lib/api/credentials.ts';
+import { testIdentitySourceConnection, type IdentitySourceTestPayload } from '#lib/jobs/identity-source-test.ts';
 import type {
   ServiceAccountInput,
   ServiceAccountPublic,
   ServiceAccountPurpose
-} from '$lib/api/identity-sources';
+} from '#lib/api/identity-sources.ts';
 
 export type { ServiceAccountPurpose };
 

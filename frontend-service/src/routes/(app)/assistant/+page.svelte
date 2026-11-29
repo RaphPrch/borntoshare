@@ -1,23 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { fly } from 'svelte/transition';
-  import { t } from '$lib/i18n';
-  import { recall, remember } from '$lib/utils/remember';
-  import { downloadCsv } from '$lib/utils/csv';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors/report';
-  import { copyText } from '$lib/utils/clipboard';
-  import { dur, MOTION } from '$lib/utils/motion';
-  import { applyPilotAction, askPilot, pilotExamples, type PilotAnswer, type PilotCell } from '$lib/components/pilot/pilot-engine';
-  import { fivesEnabled } from '$lib/utils/features';
+  import { t } from '#lib/i18n/index.ts';
+  import { recall, remember } from '#lib/utils/remember.ts';
+  import { downloadCsv } from '#lib/utils/csv.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import { dur, MOTION } from '#lib/utils/motion.ts';
+  import { applyPilotAction, askPilot, pilotExamples, type PilotAnswer, type PilotCell } from '#lib/components/pilot/pilot-engine.ts';
+  import { fivesEnabled } from '#lib/utils/features.ts';
 
   /**
    * Assistant: ask a question on the folders in plain French, get the answer as a list ready to export.
    * The answers are read from the data BornToShare already holds. A change (« ajoute le tag … ») is listed first and
    * applied only on « Appliquer », by an administrator.
    */
-  const isAdmin = $derived(Boolean(($page.data as { me?: { is_admin?: boolean } }).me?.is_admin));
+  const isAdmin = $derived(Boolean((page.data as { me?: { is_admin?: boolean } }).me?.is_admin));
   // Per answer: the result of its action once applied
   let applied = $state<Record<number, { done: number; failed: string[] } | 'busy'>>({});
   let draft = $state('');
@@ -72,7 +72,7 @@
 
   // /assistant?q=… (from the dashboard, the search, Access Explorer; /pilot?q=… redirects here): asked at once
   onMount(() => {
-    const q = $page.url.searchParams.get('q');
+    const q = page.url.searchParams.get('q');
     if (q) void ask(q);
   });
   const grid = (count: number) => `minmax(180px, 1.5fr) repeat(${Math.max(1, count - 1)}, minmax(0, 1fr))`;

@@ -7,12 +7,12 @@
 <script lang="ts">
 
   import { tick } from 'svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { t } from '$lib/i18n';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import { createSubfolder, deleteStorageRootFolder, setFolderInheritance } from '$lib/api/storage-root-permissions';
-  import { apiGetData } from '$lib/api/client';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { createSubfolder, deleteStorageRootFolder, setFolderInheritance } from '#lib/api/storage-root-permissions.ts';
+  import { apiGetData } from '#lib/api/client.ts';
 
   
   

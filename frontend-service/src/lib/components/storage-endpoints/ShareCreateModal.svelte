@@ -1,11 +1,11 @@
 <script lang="ts">
   
 
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { createStorageEndpointShare } from '$lib/api/storage-endpoints';
-  import { toast } from '$lib/stores/toast';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { createStorageEndpointShare } from '#lib/api/storage-endpoints.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   
   interface Props {

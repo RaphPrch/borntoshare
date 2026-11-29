@@ -1,9 +1,9 @@
 <script lang="ts">
   // Errors of the signed-in pages keep the navigation: a forbidden page says so, with the way back
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
 
-  let status = $derived($page.status);
+  let status = $derived(page.status);
   let forbidden = $derived(status === 403);
   let title = $derived(forbidden ? t('Access denied') : status === 404 ? t('Page not found') : t('Something went wrong'));
   let text = $derived(forbidden

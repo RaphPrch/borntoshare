@@ -1,13 +1,13 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
-  import { dur, MOTION, pop } from '$lib/utils/motion';
+  import { dur, MOTION, pop } from '#lib/utils/motion.ts';
   import { onMount } from 'svelte';
-  import { decideQuotaRequest, listQuotaRequests, type QuotaRequest } from '$lib/api/quotas';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatBytes } from '$lib/utils/format';
+  import { decideQuotaRequest, listQuotaRequests, type QuotaRequest } from '#lib/api/quotas.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
 
   
   interface Props {

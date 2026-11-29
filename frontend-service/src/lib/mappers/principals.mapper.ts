@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import { principalLabel, principalSubtitle } from '../utils/principal-search';
 
 type PrincipalLike = Record<string, unknown>;

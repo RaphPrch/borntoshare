@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
 
-import { buildInternalHeaders } from '$lib/server/internal-token';
+import { buildInternalHeaders } from '#lib/server/internal-token.ts';
 
 /**
  * Figures of the platform in the Prometheus text format, for Prometheus / Grafana (Advanced Settings › Extensions ›

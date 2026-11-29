@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { formatActivityItem } from '$lib/activity/format';
-  import { formatTime, timeAgo } from '$lib/utils/format';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatActivityItem } from '#lib/activity/format.ts';
+  import { formatTime, timeAgo } from '#lib/utils/format.ts';
 
   /**
    * « Thread of the day » of a dashboard: the latest events already chosen for the profile (administrator: the

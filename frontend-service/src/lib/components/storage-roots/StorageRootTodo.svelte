@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
+  import { governanceEnabled } from '#lib/utils/features.ts';
   
 
-  import AppModal from '$lib/components/ui/AppModal.svelte';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { initials } from '$lib/utils/format';
-  import { listPendingRequestsForRoot, type PendingRootRequest } from '$lib/api/access-requests';
+  import { t } from '#lib/i18n/index.ts';
+  import { initials } from '#lib/utils/format.ts';
+  import { listPendingRequestsForRoot, type PendingRootRequest } from '#lib/api/access-requests.ts';
 
   type AlertItem = { key: string; type?: string; title: string; subtitle?: string | null; tone?: 'warning' | 'error'; message?: string | null; group?: string | null; people?: string[] };
   type Step = { key: string; type: string; tone: 'bad' | 'warn'; icon: string; title: string; detail: string; group: string; people: string[] };

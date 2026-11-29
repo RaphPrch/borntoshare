@@ -1,10 +1,10 @@
-import type { GovernanceAlert } from '$lib/api/governance-alerts';
+import type { GovernanceAlert } from '#lib/api/governance-alerts.ts';
 import {
   alertTitle,
   storageRootAlertRootId,
   storageRootAlertTone,
   visibleStorageRootAlerts
-} from '$lib/mappers/storage-root-alerts.mapper';
+} from '#lib/mappers/storage-root-alerts.mapper.ts';
 
 /**
  * What a zone needs: its servers reachable or not, and its folders to review, read from the open alerts

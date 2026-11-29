@@ -1,18 +1,18 @@
 <script lang="ts">
 
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { goto as gotoPage } from '$app/navigation';
-  import { parseFolderQuery } from '$lib/components/storage-roots/folder-query';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { invalidateAll } from '$app/navigation';
-  import { apiDeleteData, apiPostData, apiPutData } from '$lib/api/client';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import ConfirmDeleteDialog from '$lib/components/ui/ConfirmDeleteDialog.svelte';
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import FolderQueryAssist from '$lib/components/storage-roots/FolderQueryAssist.svelte';
-  import { toast } from '$lib/stores/toast';
+  import { parseFolderQuery } from '#lib/components/storage-roots/folder-query.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { refreshAll } from '$app/navigation';
+  import { apiDeleteData, apiPostData, apiPutData } from '#lib/api/client.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import ConfirmDeleteDialog from '#lib/components/ui/ConfirmDeleteDialog.svelte';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import FolderQueryAssist from '#lib/components/storage-roots/FolderQueryAssist.svelte';
+  import { toast } from '#lib/stores/toast.ts';
 
   /**
    * Smart policies: « if the folders match this condition, then do this ». The condition is the express search
@@ -146,7 +146,7 @@
       const run = result?.run?.results?.[0];
       toast.success(run ? t('Policy saved: {count} folder(s) match.', { count: run.matched }) + (run.jobs ? ' ' + t('{count} task(s) sent to the workers.', { count: run.jobs }) : '') : t('Policy saved.'));
       draft = null;
-      await invalidateAll();
+      await refreshAll();
     } catch (error: unknown) {
       reportUiError(error, 'Unable to save the policy.', 'policies.save');
     } finally {
@@ -160,7 +160,7 @@
       const result: any = await apiPostData(fetch, `/policies/${policy.id}/run`, {});
       const outcome = result?.run?.results?.[0];
       toast.success(t('{matched} folder(s) match, {new} new.', { matched: outcome?.matched ?? 0, new: outcome?.new ?? 0 }) + (outcome?.jobs ? ' ' + t('{count} task(s) sent to the workers.', { count: outcome.jobs }) : ''));
-      await invalidateAll();
+      await refreshAll();
     } catch (error: unknown) {
       reportUiError(error, 'Unable to run the policy.', 'policies.run');
     } finally {
@@ -173,9 +173,9 @@
     try {
       const body = { name: policy.name, description: policy.description, condition: policy.condition, actions: policy.actions };
       await apiPutData(fetch, `/policies/${policy.id}`, { ...body, enabled: !policy.enabled });
-      await invalidateAll();
+      await refreshAll();
       toast.success(policy.enabled ? t('Policy « {name} » disabled.', { name: policy.name }) : t('Policy « {name} » enabled.', { name: policy.name }), {
-        action: { label: t('Undo'), run: async () => { await apiPutData(fetch, `/policies/${policy.id}`, { ...body, enabled: policy.enabled }); await invalidateAll(); } }
+        action: { label: t('Undo'), run: async () => { await apiPutData(fetch, `/policies/${policy.id}`, { ...body, enabled: policy.enabled }); await refreshAll(); } }
       });
     } catch (error: unknown) {
       reportUiError(error, 'Unable to update the policy.', 'policies.toggle');
@@ -192,7 +192,7 @@
       await apiDeleteData(fetch, `/policies/${policy.id}`);
       toast.success(t('Policy deleted.'));
       toDelete = null;
-      await invalidateAll();
+      await refreshAll();
     } catch (error: unknown) {
       reportUiError(error, 'Unable to delete the policy.', 'policies.delete');
     } finally {

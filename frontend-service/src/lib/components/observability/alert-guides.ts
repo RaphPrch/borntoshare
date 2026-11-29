@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 
 /**
  * How to resolve each kind of governance alert: why it is raised, the steps, where to act.

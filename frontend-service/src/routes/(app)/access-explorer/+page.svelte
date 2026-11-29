@@ -7,19 +7,19 @@
    * path, and what is not known (share permissions, sub-folders, account state…) is always said.
    */
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { apiGetData } from '$lib/api/client';
-  import { t } from '$lib/i18n';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import { LIMITS, RIGHTS_LABEL, explainGrant, grantChain, type Grant } from '$lib/utils/access-explain';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import { LIMITS, RIGHTS_LABEL, explainGrant, grantChain, type Grant } from '#lib/utils/access-explain.ts';
 
   type Mode = 'user' | 'group';
   type Suggestion = { id: number; label: string; detail: string | null; source: string | null };
@@ -64,8 +64,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   // The selection lives in the address: a link to an explanation can be shared
-  let target = $derived({ mode: ($page.url.searchParams.get('mode') === 'group' ? 'group' : 'user') as Mode,
-    id: Number($page.url.searchParams.get('id') || 0) });
+  let target = $derived({ mode: (page.url.searchParams.get('mode') === 'group' ? 'group' : 'user') as Mode,
+    id: Number(page.url.searchParams.get('id') || 0) });
 
   onMount(() => {
     mode = target.mode;
@@ -99,7 +99,7 @@
     filter = '';
     suggestions = [];
     mode = m;
-    void goto(`/access-explorer?mode=${m}&id=${id}`, { keepFocus: true, noScroll: true });
+    void goto(`/access-explorer?mode=${m}&id=${id}`, { reset: false });
   }
 
   function onType(value: string) {

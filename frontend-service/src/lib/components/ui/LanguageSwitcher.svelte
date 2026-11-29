@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALES, LOCALE_COOKIE, getLocale, t, type Locale } from '$lib/i18n';
+  import { LOCALES, LOCALE_COOKIE, getLocale, t, type Locale } from '#lib/i18n/index.ts';
 
   
   interface Props {

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { formatDateTime, timeAgo, timeUntil } from '$lib/utils/format';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { HEALTH_INTERVALS, SYNC_INTERVALS, intervalLabel } from '$lib/utils/infrastructure';
-  import { runSchedule, updateSchedule, type InfraSchedule, type ScheduleTask } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime, timeAgo, timeUntil } from '#lib/utils/format.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { HEALTH_INTERVALS, SYNC_INTERVALS, intervalLabel } from '#lib/utils/infrastructure.ts';
+  import { runSchedule, updateSchedule, type InfraSchedule, type ScheduleTask } from '#lib/api/infrastructure.ts';
 
   interface Props {
     schedules?: InfraSchedule[];

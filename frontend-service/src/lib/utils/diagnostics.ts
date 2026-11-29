@@ -1,8 +1,8 @@
 // Sentences of the diagnostic (Observability › Health): the core gives a code, a result and values; what it means
 // and what to do are written here, in the languages of the interface.
-import { t } from '$lib/i18n';
-import type { DiagnosticCheck, DiagnosticResult, DiagnosticSeverity } from '$lib/api/infrastructure';
-import type { StatusVariant } from '$lib/utils/status';
+import { t } from '#lib/i18n/index.ts';
+import type { DiagnosticCheck, DiagnosticResult, DiagnosticSeverity } from '#lib/api/infrastructure.ts';
+import type { StatusVariant } from '#lib/utils/status.ts';
 
 type Values = Record<string, unknown>;
 type Texts = { title: () => string; ok: (v: Values) => string; problem: (v: Values) => string; action: (v: Values) => string };

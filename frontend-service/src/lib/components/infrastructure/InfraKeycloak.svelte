@@ -1,20 +1,20 @@
 <script lang="ts">
   
 
-  import { copyText } from '$lib/utils/clipboard';
-  import UnsavedChangesDialog from '$lib/components/ui/UnsavedChangesDialog.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import UnsavedChangesDialog from '#lib/components/ui/UnsavedChangesDialog.svelte';
   import { onMount } from 'svelte';
-  import { t } from '$lib/i18n';
-  import { timeAgo } from '$lib/utils/format';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { resolveCredentials } from '$lib/api/credentials';
-  import { STATUS_VARIANT, statusLabel } from '$lib/utils/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { resolveCredentials } from '#lib/api/credentials.ts';
+  import { STATUS_VARIANT, statusLabel } from '#lib/utils/infrastructure.ts';
   import {
     createSsoProvider,
     deleteSsoProvider,
@@ -26,7 +26,7 @@
     type SsoProvider,
     type SsoProviderInput,
     type SsoTestResult
-  } from '$lib/api/infrastructure';
+  } from '#lib/api/infrastructure.ts';
 
   let providers: SsoProvider[] = $state([]);
   let roles: { code: string; label: string }[] = $state([]);

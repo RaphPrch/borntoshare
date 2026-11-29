@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGetData, apiServerGetList } from '$lib/server/api-server';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGetData, apiServerGetList } from '#lib/server/api-server.ts';
 
 /** People and directory groups with a place in BornToShare, and the folders each one guards. */
 export const load: PageServerLoad = async (event) => {

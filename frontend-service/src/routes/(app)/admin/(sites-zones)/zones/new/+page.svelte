@@ -1,15 +1,15 @@
 <script lang="ts">
 
-  import NamingModelPicker from '$lib/components/provisioning/NamingModelPicker.svelte';
-  import { NAMING_TOKENS, checkNamingTemplate, exampleGroupName } from '$lib/utils/naming-templates';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { t } from '$lib/i18n';
+  import NamingModelPicker from '#lib/components/provisioning/NamingModelPicker.svelte';
+  import { NAMING_TOKENS, checkNamingTemplate, exampleGroupName } from '#lib/utils/naming-templates.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import { goto } from '$app/navigation';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { createZone, putZoneProvisioningPolicy } from '$lib/api/zones';
-  import { putZoneNamingPolicy } from '$lib/api/naming-policies';
-  import { toUiAppError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { createZone, putZoneProvisioningPolicy } from '#lib/api/zones.ts';
+  import { putZoneNamingPolicy } from '#lib/api/naming-policies.ts';
+  import { toUiAppError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
 
   
   interface Props {
@@ -112,10 +112,10 @@
       const custom = template.trim() !== data.globalTemplate;
       if (custom) await putZoneNamingPolicy(fetch, id, { override_enabled: true, template: template.trim() });
       toast.success(t('Zone created'));
-      await goto(`/admin/zones/${id}`, { invalidateAll: true });
+      await goto(`/admin/zones/${id}`, { refreshAll: true });
     } catch (error) {
       toast.error(t('Zone created, but its rule was not saved: {message}', { message: toUiAppError(error, t('Unknown error'), 'ui').message }));
-      await goto(`/admin/zones/${id}?tab=provisioning`, { invalidateAll: true });
+      await goto(`/admin/zones/${id}?tab=provisioning`, { refreshAll: true });
     }
   }
 </script>

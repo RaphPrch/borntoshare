@@ -1,27 +1,27 @@
 <script lang="ts">
   
-  import { reportUiError } from '$lib/errors/report';
-  import { alertTitle } from '$lib/mappers/storage-root-alerts.mapper';
-  import { t } from '$lib/i18n';
-  import type { StorageRootEndpointSummary } from '$lib/types/storage-roots';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { alertTitle } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import type { StorageRootEndpointSummary } from '#lib/types/storage-roots.ts';
   import { onDestroy, onMount, tick } from 'svelte';
-  import { browser } from '$app/environment';
-  import { page } from '$app/stores';
+  import { browser } from '$app/env';
+  import { page } from '$app/state';
   import { goto, invalidate } from '$app/navigation';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import DualListPicker from '$lib/components/ui/DualListPicker.svelte';
-  import EntityActionButton from '$lib/components/entity/EntityActionButton.svelte';
-  import EntityAlertDrawer from '$lib/components/entity/EntityAlertDrawer.svelte';
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import { createActivityEvent, listActivityByTarget } from '$lib/api/activity';
-  import { listStorageRootGovernanceAlerts, type GovernanceAlert } from '$lib/api/governance-alerts';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import DualListPicker from '#lib/components/ui/DualListPicker.svelte';
+  import EntityActionButton from '#lib/components/entity/EntityActionButton.svelte';
+  import EntityAlertDrawer from '#lib/components/entity/EntityAlertDrawer.svelte';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import { createActivityEvent, listActivityByTarget } from '#lib/api/activity.ts';
+  import { listStorageRootGovernanceAlerts, type GovernanceAlert } from '#lib/api/governance-alerts.ts';
   import {
     deleteStorageRoot,
     getStorageRootOwners,
     recordStorageRootProbeResult,
     updateStorageRootOwners,
     type StorageRootOwner
-  } from '$lib/api/storage-roots';
+  } from '#lib/api/storage-roots.ts';
   import {
     buildGovernanceDraftFromOwners,
     buildOwnersUpdatePayload,
@@ -33,31 +33,31 @@
     removeOwnerFromDraft,
     shouldResetGovernanceDraftFromOwners,
     type GovernanceOwnerDraft
-  } from '$lib/utils/storage-root-governance';
+  } from '#lib/utils/storage-root-governance.ts';
   import {
     applyOwnersBrowserSelectionToDraft,
     type OwnersBrowserSelectionEvent
-  } from '$lib/components/storage-roots/storage-root-owners.browser';
-  import { tagColor, tagId, tagLabel } from '$lib/utils/tags';
-  import { normalizeStorageRootDetailModel, type StorageRootDetailModel } from '$lib/types/storage-roots';
+  } from '#lib/components/storage-roots/storage-root-owners.browser.ts';
+  import { tagColor, tagId, tagLabel } from '#lib/utils/tags.ts';
+  import { normalizeStorageRootDetailModel, type StorageRootDetailModel } from '#lib/types/storage-roots.ts';
   import {
     normalizeStorageRootRow,
     type StorageRootRow,
     type StorageRootTagLike,
-  } from '$lib/utils/storage-roots';
+  } from '#lib/utils/storage-roots.ts';
   import {
-  } from '$lib/mappers/storage-roots.mapper';
+  } from '#lib/mappers/storage-roots.mapper.ts';
   import {
     displayStorageRootTags,
     ownerDisplayName,
     storageRootEndpointLabel
-  } from '$lib/mappers/storage-root-detail.mapper';
+  } from '#lib/mappers/storage-root-detail.mapper.ts';
   import {
     normalizeStorageRootAvailability,
     rootAvailabilityLabel,
     rootAvailabilityVariant,
     type RootAvailability
-  } from '$lib/mappers/entity-status.mapper';
+  } from '#lib/mappers/entity-status.mapper.ts';
   import {
     visibleStorageRootAlerts,
     selectOpenStorageRootAlerts,
@@ -65,43 +65,43 @@
     storageRootAlertRootId,
     storageRootAlertTone,
     storageRootOpenAlertSummary
-  } from '$lib/mappers/storage-root-alerts.mapper';
-  import { toast } from '$lib/stores/toast';
-  import { apiPostData } from '$lib/api/client';
-  import ShareCreateModal from '$lib/components/storage-endpoints/ShareCreateModal.svelte';
-  import { dependencyDeleteMessage, isDependencyDeleteError } from '$lib/utils/delete-guard';
-  import { apiGetData } from '$lib/api/client';
-  import { selectionStore } from '$lib/stores/selection.store';
+  } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { apiPostData } from '#lib/api/client.ts';
+  import ShareCreateModal from '#lib/components/storage-endpoints/ShareCreateModal.svelte';
+  import { dependencyDeleteMessage, isDependencyDeleteError } from '#lib/utils/delete-guard.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { selectionStore } from '#lib/stores/selection.store.ts';
   import {
     storageRootsUiStore,
     type StorageRootsDetailTab
-  } from '$lib/stores/storage-roots-ui.store';
-  import StorageRootOwnersAdModal from '$lib/components/storage-roots/StorageRootOwnersAdModal.svelte';
-  import { syncStorageRootDiscoveryForEndpoint } from '$lib/jobs/probe-runner';
-  import { humanizeFileServerMessage } from '$lib/errors/file-server';
+  } from '#lib/stores/storage-roots-ui.store.ts';
+  import StorageRootOwnersAdModal from '#lib/components/storage-roots/StorageRootOwnersAdModal.svelte';
+  import { syncStorageRootDiscoveryForEndpoint } from '#lib/jobs/probe-runner.ts';
+  import { humanizeFileServerMessage } from '#lib/errors/file-server.ts';
   import {
     buildStorageEndpointProbeRequestFromEndpoint,
     buildStorageRootProbeRequest,
     resolveStorageEndpointProbeConfig,
     validateStorageEndpointProbeConfig
-  } from '$lib/jobs/storage-endpoint-probe';
-  import { runProbeWithUi } from '$lib/jobs/probe-ui';
-  import StorageRootDrawerShell from '$lib/components/storage-roots/StorageRootDrawerShell.svelte';
-  import StorageRootTagsDrawer from '$lib/components/storage-roots/StorageRootTagsDrawer.svelte';
-  import StorageRootGovernanceDrawer from '$lib/components/storage-roots/StorageRootGovernanceDrawer.svelte';
-  import StorageRootTreePanel from '$lib/components/storage-roots/StorageRootTreePanel.svelte';
-  import StorageRootTable from '$lib/components/storage-roots/StorageRootTable.svelte';
-  import type { FolderMenuExtra } from '$lib/components/storage-roots/StorageRootContextMenu.svelte';
-  import EntityWorkspace from '$lib/components/entity/EntityWorkspace.svelte';
-  import StorageRootDetailView from '$lib/components/storage-roots/StorageRootDetailView.svelte';
+  } from '#lib/jobs/storage-endpoint-probe.ts';
+  import { runProbeWithUi } from '#lib/jobs/probe-ui.ts';
+  import StorageRootDrawerShell from '#lib/components/storage-roots/StorageRootDrawerShell.svelte';
+  import StorageRootTagsDrawer from '#lib/components/storage-roots/StorageRootTagsDrawer.svelte';
+  import StorageRootGovernanceDrawer from '#lib/components/storage-roots/StorageRootGovernanceDrawer.svelte';
+  import StorageRootTreePanel from '#lib/components/storage-roots/StorageRootTreePanel.svelte';
+  import StorageRootTable from '#lib/components/storage-roots/StorageRootTable.svelte';
+  import type { FolderMenuExtra } from '#lib/components/storage-roots/StorageRootContextMenu.svelte';
+  import EntityWorkspace from '#lib/components/entity/EntityWorkspace.svelte';
+  import StorageRootDetailView from '#lib/components/storage-roots/StorageRootDetailView.svelte';
   import StorageRootFolderActions, {
     type FolderActionKind,
     type FolderActionTarget
-  } from '$lib/components/storage-roots/StorageRootFolderActions.svelte';
-  import StorageRootLoadingState from '$lib/components/storage-roots/StorageRootLoadingState.svelte';
-  import StorageRootEmptyState from '$lib/components/storage-roots/StorageRootEmptyState.svelte';
-  import ConfirmDeleteDialog from '$lib/components/ui/ConfirmDeleteDialog.svelte';
-  import { canDeleteManagedObject } from '$lib/utils/permissions';
+  } from '#lib/components/storage-roots/StorageRootFolderActions.svelte';
+  import StorageRootLoadingState from '#lib/components/storage-roots/StorageRootLoadingState.svelte';
+  import StorageRootEmptyState from '#lib/components/storage-roots/StorageRootEmptyState.svelte';
+  import ConfirmDeleteDialog from '#lib/components/ui/ConfirmDeleteDialog.svelte';
+  import { canDeleteManagedObject } from '#lib/utils/permissions.ts';
 
   interface Props {
     data: {
@@ -228,9 +228,9 @@
   onMount(() => {
     if (!browser) return;
     // ?q=est:sensible (from a policy, a link…): the search opens filled in
-    const initialQuery = $page.url.searchParams.get('q');
+    const initialQuery = page.url.searchParams.get('q');
     // Links from other pages (?zone=, ?endpoint=, ?filter=) become a search of the tree
-    const params = $page.url.searchParams;
+    const params = page.url.searchParams;
     const quoted = (value: string) => (/\s/.test(value) ? `"${value}"` : value);
     const terms: string[] = [];
     const zoneId = params.get('zone');
@@ -300,7 +300,7 @@
   let ctxRows = $derived((data.storageRoots ?? []).map(normalizeStorageRootRow));
 
   // No folder in the URL: the tiles / list home; a folder opens on the detail page
-  let browsing = $derived(!(Number($page.url.searchParams.get('selected') ?? 0) > 0));
+  let browsing = $derived(!(Number(page.url.searchParams.get('selected') ?? 0) > 0));
   $effect.pre(() => {
     if (browsing) lastAppliedSelectedParam = null;
   });
@@ -312,16 +312,16 @@
 
   $effect.pre(() => {
     if (browser && ctxRows.length > 0) {
-      const selectedParam = Number($page.url.searchParams.get('selected') ?? 0);
+      const selectedParam = Number(page.url.searchParams.get('selected') ?? 0);
       if (Number.isFinite(selectedParam) && selectedParam > 0 && selectedParam !== lastAppliedSelectedParam) {
         const exists = ctxRows.some((r) => Number(r.storage_root_id) === selectedParam);
         if (exists && selectedStorageRootId !== selectedParam) {
           selectedStorageRootId = selectedParam;
         }
         // ?tab=permissions (exposure map): open the folder on its Permissions tab
-        if (exists && $page.url.searchParams.get('tab') === 'permissions') storageRootsUiStore.setDetailTab('effective-access');
-        else if (exists && ['activity', 'storage', 'sensitivity', 'quota'].includes(String($page.url.searchParams.get('tab'))))
-          storageRootsUiStore.setDetailTab($page.url.searchParams.get('tab') as StorageRootsDetailTab);
+        if (exists && page.url.searchParams.get('tab') === 'permissions') storageRootsUiStore.setDetailTab('effective-access');
+        else if (exists && ['activity', 'storage', 'sensitivity', 'quota'].includes(String(page.url.searchParams.get('tab'))))
+          storageRootsUiStore.setDetailTab(page.url.searchParams.get('tab') as StorageRootsDetailTab);
         // Another folder chosen (tree, list, link): it opens on its overview, not on the tab of the previous one
         else if (exists) storageRootsUiStore.setDetailTab('overview');
         lastAppliedSelectedParam = selectedParam;
@@ -330,7 +330,7 @@
   });
 
   // ?explain=<login> (⌘K palette): open Permissions on « why does this person reach the folder »
-  let explainParam = $derived(String($page.url.searchParams.get('explain') ?? '').trim() || null);
+  let explainParam = $derived(String(page.url.searchParams.get('explain') ?? '').trim() || null);
   let explainApplied = $state<string | null>(null);
   $effect.pre(() => {
     if (explainParam && explainParam !== explainApplied) {
@@ -741,7 +741,7 @@
     await refreshStorageRootsLoad();
     if (!newRootId) return;
     // The core already queued its check (access and ACL): no second probe from here
-    await goto(`/storage-roots?selected=${newRootId}`, { replaceState: true });
+    await goto(`/storage-roots?selected=${newRootId}`, { replace: true });
   }
 
   /** The storage root is gone (removed from BornToShare, or its folder deleted from the server): drop it from the page */
@@ -761,7 +761,7 @@
     selectedStorageRootId = null;
     selectionStore.setSelectedStorageRootId(null);
     storageRootsUiStore.setSelectedStorageRootId(null);
-    await goto('/storage-roots', { replaceState: true });
+    await goto('/storage-roots', { replace: true });
     await refreshStorageRootsLoad();
   }
 
@@ -1788,17 +1788,17 @@
     onCreateRoot={openCreateRoot}
     onCreateEndpoint={() => goto('/admin/storage-endpoints/new')}
   />
-{:else if browsing && $page.url.searchParams.get('bulk')}
+{:else if browsing && page.url.searchParams.get('bulk')}
   <!-- Only for « ?bulk=… » (guardians given to many folders at once, from another page) -->
   <StorageRootTable
     rows={ctxRows}
     accessRequests={data.accessRequests ?? []}
     tags={(data.tags ?? []) as Array<Record<string, any>>}
     isAdmin={data.user?.is_admin === true}
-    initialFilter={$page.url.searchParams.get('filter')}
-    initialZone={$page.url.searchParams.get('zone')}
-    initialEndpoint={$page.url.searchParams.get('endpoint')}
-    initialBulk={$page.url.searchParams.get('bulk')}
+    initialFilter={page.url.searchParams.get('filter')}
+    initialZone={page.url.searchParams.get('zone')}
+    initialEndpoint={page.url.searchParams.get('endpoint')}
+    initialBulk={page.url.searchParams.get('bulk')}
     query={$storageRootsUiStore.query}
     {rootAlertSummary}
     onQueryChange={(value) => storageRootsUiStore.setQuery(value)}

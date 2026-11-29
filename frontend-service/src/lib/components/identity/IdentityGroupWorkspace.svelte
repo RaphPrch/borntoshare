@@ -1,13 +1,13 @@
 <script lang="ts">
   
 
-  import { listIdentityGroupMembers, type IdentityGroupMember } from '$lib/api/identity';
-  import type { EntityActionItem } from '$lib/components/entity/EntityActionGroup.svelte';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { t } from '$lib/i18n';
+  import { listIdentityGroupMembers, type IdentityGroupMember } from '#lib/api/identity.ts';
+  import type { EntityActionItem } from '#lib/components/entity/EntityActionGroup.svelte';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
 
   
   interface Props {

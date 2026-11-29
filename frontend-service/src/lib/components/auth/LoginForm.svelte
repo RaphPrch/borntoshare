@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import { enhance } from '$app/forms';
-  import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
+  import LanguageSwitcher from '#lib/components/ui/LanguageSwitcher.svelte';
 
   interface Props {
     form?: { error?: string } | null;

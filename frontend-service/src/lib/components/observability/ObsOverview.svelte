@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { formatDateTime, formatTime, timeAgo, timeUntil } from '$lib/utils/format';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { formatActivityItem } from '$lib/activity/format';
-  import { CATEGORIES } from '$lib/utils/infrastructure';
-  import { jobStatusLabel, jobStatusVariant, jobTypeLabel } from '$lib/utils/jobs';
-  import type { ObsOverview } from '$lib/api/observability';
-  import { alertMessage } from '$lib/mappers/storage-root-alerts.mapper';
-  import type { StatusVariant } from '$lib/utils/status';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDateTime, formatTime, timeAgo, timeUntil } from '#lib/utils/format.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { formatActivityItem } from '#lib/activity/format.ts';
+  import { CATEGORIES } from '#lib/utils/infrastructure.ts';
+  import { jobStatusLabel, jobStatusVariant, jobTypeLabel } from '#lib/utils/jobs.ts';
+  import type { ObsOverview } from '#lib/api/observability.ts';
+  import { alertMessage } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import type { StatusVariant } from '#lib/utils/status.ts';
 
   
   interface Props {

@@ -1,4 +1,4 @@
-import { recall, remember } from '$lib/utils/remember';
+import { recall, remember } from '#lib/utils/remember.ts';
 
 /**
  * `use:resizableColumns={'requests'}` on a <table>: each column title gets a handle on its right edge; dragging it

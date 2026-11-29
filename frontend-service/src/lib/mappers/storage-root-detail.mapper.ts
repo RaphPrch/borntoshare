@@ -1,7 +1,7 @@
-import { formatDateTime } from '$lib/utils/format';
-import { t } from '$lib/i18n';
-import type { StorageRootDetailModel } from '$lib/types/storage-roots';
-import type { StorageRootRow, StorageRootTagLike } from '$lib/utils/storage-roots';
+import { formatDateTime } from '#lib/utils/format.ts';
+import { t } from '#lib/i18n/index.ts';
+import type { StorageRootDetailModel } from '#lib/types/storage-roots.ts';
+import type { StorageRootRow, StorageRootTagLike } from '#lib/utils/storage-roots.ts';
 
 type StorageRootAccessModelRow = {
   level: 'read' | 'write';

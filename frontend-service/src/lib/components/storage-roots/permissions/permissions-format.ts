@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import type { AccessLevel, PermissionVia } from '$lib/api/storage-root-permissions';
+import { t } from '#lib/i18n/index.ts';
+import type { AccessLevel, PermissionVia } from '#lib/api/storage-root-permissions.ts';
 
 export const levelLabel = (level: AccessLevel | null | undefined): string =>
   level === 'write' ? t('Modify') : level === 'read' ? t('Read') : t('No access');

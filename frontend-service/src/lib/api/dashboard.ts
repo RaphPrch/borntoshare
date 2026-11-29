@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 
-import { apiGetData, type FetchLike } from "$lib/api/client";
-import { apiServerGetData } from '$lib/server/api-server';
+import { apiGetData, type FetchLike } from "#lib/api/client.ts";
+import { apiServerGetData } from '#lib/server/api-server.ts';
 
 export type DashboardRequest = {
   request_id?: number;

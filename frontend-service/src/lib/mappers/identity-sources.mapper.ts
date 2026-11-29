@@ -1,5 +1,5 @@
-import { formatDateTime } from '$lib/utils/format';
-import { t } from '$lib/i18n';
+import { formatDateTime } from '#lib/utils/format.ts';
+import { t } from '#lib/i18n/index.ts';
 import { resolveStatusVariant, type StatusVariant } from '../utils/status';
 
 export type IdentitySourceRowLike = {

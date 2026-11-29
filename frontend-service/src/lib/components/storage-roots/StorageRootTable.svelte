@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { recall, remember } from '$lib/utils/remember';
+  import { recall, remember } from '#lib/utils/remember.ts';
   // Kept across visits (and sessions, in this browser): the list reopens with the same filter, zone and sort
   const memory = recall('storage-roots', { filter: 'all' as Filter, zone: '', sort: 'state' as SortKey, desc: false });
   type Filter = 'all' | 'review' | 'no-guardian' | 'ending' | 'blocking';
@@ -8,27 +8,27 @@
 
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
   
 
-  import { page as pageStore } from '$app/stores';
-  import { pulseOnIncrease } from '$lib/utils/motion';
+  import { page as pageStore } from '$app/state';
+  import { pulseOnIncrease } from '#lib/utils/motion.ts';
   import { invalidate } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { formatBytes, timeAgo } from '$lib/utils/format';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import EntityActionButton from '$lib/components/entity/EntityActionButton.svelte';
-  import GovernancePicker from '$lib/components/storage-roots/GovernancePicker.svelte';
-  import StorageRootContextMenu from '$lib/components/storage-roots/StorageRootContextMenu.svelte';
-  import type { FolderActionKind } from '$lib/components/storage-roots/StorageRootFolderActions.svelte';
-  import type { StorageRootRow } from '$lib/utils/storage-roots';
-  import { matchesFolderQuery, parseFolderQuery } from '$lib/components/storage-roots/folder-query';
-  import FolderQueryAssist from '$lib/components/storage-roots/FolderQueryAssist.svelte';
-  import { accessRequestAccessLabel } from '$lib/mappers/access-requests.mapper';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes, timeAgo } from '#lib/utils/format.ts';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import EntityActionButton from '#lib/components/entity/EntityActionButton.svelte';
+  import GovernancePicker from '#lib/components/storage-roots/GovernancePicker.svelte';
+  import StorageRootContextMenu from '#lib/components/storage-roots/StorageRootContextMenu.svelte';
+  import type { FolderActionKind } from '#lib/components/storage-roots/StorageRootFolderActions.svelte';
+  import type { StorageRootRow } from '#lib/utils/storage-roots.ts';
+  import { matchesFolderQuery, parseFolderQuery } from '#lib/components/storage-roots/folder-query.ts';
+  import FolderQueryAssist from '#lib/components/storage-roots/FolderQueryAssist.svelte';
+  import { accessRequestAccessLabel } from '#lib/mappers/access-requests.mapper.ts';
 
   type Alert = { count: number; tone: 'warning' | 'error'; label?: string } | null;
   type Tone = 'ok' | 'warn' | 'bad' | 'read';
@@ -384,7 +384,7 @@
   $effect.pre(() => {
     if (!bulkStarted && isAdmin && initialBulk === 'select' && visible.length) {
       bulkStarted = true;
-      const ids = new Set(String($pageStore.url.searchParams.get('ids') ?? '').split(',').map(Number).filter((id) => id > 0));
+      const ids = new Set(String(pageStore.url.searchParams.get('ids') ?? '').split(',').map(Number).filter((id) => id > 0));
       checked = new SvelteSet(visible.map((line) => line.id).filter((id) => ids.has(id)));
     }
   });

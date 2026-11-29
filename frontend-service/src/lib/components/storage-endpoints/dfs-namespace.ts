@@ -1,7 +1,7 @@
-import { t } from '$lib/i18n';
-import { apiDeleteData, apiGetData, apiPostData } from '$lib/api/client';
-import { humanizeFileServerMessage } from '$lib/errors/file-server';
-import { runProbeWithPolling } from '$lib/jobs/probe-runner';
+import { t } from '#lib/i18n/index.ts';
+import { apiDeleteData, apiGetData, apiPostData } from '#lib/api/client.ts';
+import { humanizeFileServerMessage } from '#lib/errors/file-server.ts';
+import { runProbeWithPolling } from '#lib/jobs/probe-runner.ts';
 
 /** A DFS namespace as read by BornToShare: its DFS folders and the file server folders they lead to. */
 export type DfsTarget = {
