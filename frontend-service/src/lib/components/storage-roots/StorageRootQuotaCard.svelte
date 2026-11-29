@@ -1,11 +1,11 @@
 <script lang="ts">
 
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import { flip } from 'svelte/animate';
-  import { dur, flashOn, MOTION, pop } from '$lib/utils/motion';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
+  import { dur, flashOn, MOTION, pop } from '#lib/utils/motion.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
   import { onDestroy, untrack } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import {
     decideQuotaRequest,
     getFolderQuota,
@@ -14,12 +14,12 @@
     requestMoreQuota,
     setFolderQuota,
     type FolderQuotaState
-  } from '$lib/api/quotas';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatBytes } from '$lib/utils/format';
+  } from '#lib/api/quotas.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
 
   
   
@@ -151,7 +151,7 @@
   });
   let percent = $derived(quota?.used_percent ?? null);
   let tone = $derived(percent == null ? 'neutral' : percent >= 100 ? 'danger' : percent >= (quota?.warn_percent ?? 85) ? 'warning' : 'ok');
-  let myId = $derived(Number($page.data?.user?.id ?? 0));
+  let myId = $derived(Number(page.data?.user?.id ?? 0));
   let bytes = $derived(Math.round(Number(amount || 0) * (UNITS.find(([name]) => name === unit)?.[1] ?? 1024 ** 3)));
 </script>
 

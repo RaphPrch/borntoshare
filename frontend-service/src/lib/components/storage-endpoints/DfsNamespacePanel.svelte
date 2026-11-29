@@ -1,22 +1,22 @@
 <script lang="ts">
   
 
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { DFS_LINK_STATES } from '$lib/utils/storage-topology';
-  import ShowMore from '$lib/components/ui/ShowMore.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { DFS_LINK_STATES } from '#lib/utils/storage-topology.ts';
+  import ShowMore from '#lib/components/ui/ShowMore.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
   // Tones of the states, as StatusBadge variants
   const TONE_VARIANT: Record<string, 'success' | 'warning' | 'error' | 'muted'> = { ok: 'success', warn: 'warning', bad: 'error', n: 'muted' };
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { t } from '$lib/i18n';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { reportUiError } from '$lib/errors/report';
-  import { toast } from '$lib/stores/toast';
-  import { apiGetData } from '$lib/api/client';
-  import { listStorageEndpoints } from '$lib/api/storage-endpoints';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { listStorageEndpoints } from '#lib/api/storage-endpoints.ts';
   import { createDfsFolder, deleteDfsFolder, type DfsInfo, type DfsLink } from './dfs-namespace';
 
   

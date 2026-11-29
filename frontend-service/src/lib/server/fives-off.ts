@@ -1,5 +1,5 @@
 import type { ServerLoadEvent } from '@sveltejs/kit';
-import { apiServerGetData } from '$lib/server/api-server';
+import { apiServerGetData } from '#lib/server/api-server.ts';
 
 export type FivesOffReason = 'license' | 'switched_off' | 'unreachable' | 'unknown';
 type Feature = { key: string; enabled: boolean; licensed?: boolean; switched_on?: boolean; installed?: boolean };

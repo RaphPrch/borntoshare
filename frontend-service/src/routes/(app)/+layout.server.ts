@@ -2,10 +2,10 @@
 
 import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGetData, apiServerGetList } from '$lib/server/api-server';
-import { normalizeMe } from '$lib/types/me';
-import { redirectFor } from '$lib/utils/route-access';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGetData, apiServerGetList } from '#lib/server/api-server.ts';
+import { normalizeMe } from '#lib/types/me.ts';
+import { redirectFor } from '#lib/utils/route-access.ts';
 
 export const load: LayoutServerLoad = async (event) => {
   const rawMe = await requireAuth(event);
@@ -40,7 +40,7 @@ export const load: LayoutServerLoad = async (event) => {
 
   const path = event.url.pathname;
   // A user who neither administers nor guards a folder: his requests and his folders only, not the screens about
-  // the folders (monitoring, reports, 5S, exposure); an installation for the 5S only: rules of $lib/utils/route-access
+  // the folders (monitoring, reports, 5S, exposure); an installation for the 5S only: rules of #lib/utils/route-access.ts
   const staff = me.is_admin || guardianRootIds.length > 0;
   const target = redirectFor(path, { admin: me.is_admin, staff, features });
   if (target) throw redirect(302, target);

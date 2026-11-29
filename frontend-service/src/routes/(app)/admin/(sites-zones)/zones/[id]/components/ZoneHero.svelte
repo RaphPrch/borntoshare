@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import EntityHeroCard from '$lib/components/entity/EntityHeroCard.svelte';
-  import type { EntityActionItem } from '$lib/components/entity/EntityActionGroup.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import EntityHeroCard from '#lib/components/entity/EntityHeroCard.svelte';
+  import type { EntityActionItem } from '#lib/components/entity/EntityActionGroup.svelte';
 
   
   interface Props {

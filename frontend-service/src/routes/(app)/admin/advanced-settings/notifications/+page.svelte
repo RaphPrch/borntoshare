@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import { t } from '$lib/i18n';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import SettingRow from '$lib/components/settings/SettingRow.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { saveAdvancedSections, sendTestEmail } from '$lib/api/admin-advanced-settings';
-  import { apiGetData, apiPostData } from '$lib/api/client';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import SettingRow from '#lib/components/settings/SettingRow.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { saveAdvancedSections, sendTestEmail } from '#lib/api/admin-advanced-settings.ts';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
 
   
   interface Props {

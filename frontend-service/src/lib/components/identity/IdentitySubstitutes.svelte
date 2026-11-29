@@ -2,12 +2,12 @@
   
 
   import { flip } from 'svelte/animate';
-  import { dur, MOTION, pop } from '$lib/utils/motion';
-  import { apiDeleteData, apiGetData, apiPostData } from '$lib/api/client';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatDate } from '$lib/utils/format';
+  import { dur, MOTION, pop } from '#lib/utils/motion.ts';
+  import { apiDeleteData, apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatDate } from '#lib/utils/format.ts';
 
   
   interface Props {

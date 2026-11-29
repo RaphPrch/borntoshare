@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import { provisioningErrorMessage } from '$lib/utils/request-decision-errors';
+import { t } from '#lib/i18n/index.ts';
+import { provisioningErrorMessage } from '#lib/utils/request-decision-errors.ts';
 import { readableReason } from './reason';
 import { activityTemplates } from './templates';
 import { badgeFromEvent, resolveBadgeLabel } from './severity';

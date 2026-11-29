@@ -1,17 +1,17 @@
 <script lang="ts">
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { copyText } from '$lib/utils/clipboard';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { copyText } from '#lib/utils/clipboard.ts';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
-  import { formatBytes, formatDateTime } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { formatBytes, formatDateTime } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
   import FolderHeader from '../../FolderHeader.svelte';
 
   /** Report of the last measure of one folder: duplicates, types, heaviest folders, old files, clutter. */
@@ -82,7 +82,7 @@
   let ageValue = $state(12);
   let ageUnit = $state<'months' | 'years'>('months');
 
-  let rootId = $derived(Number($page.params.id));
+  let rootId = $derived(Number(page.params.id));
   // The measures kept for the folder: the current one and up to 3 previous ones (a bad one can be undone)
   type MeasureLine = { at: string | null; bytes: number | null; files: number | null; wasted: number | null; mode: string | null };
   let measures: { current: MeasureLine | null; previous: MeasureLine[] } = $state({ current: null, previous: [] });

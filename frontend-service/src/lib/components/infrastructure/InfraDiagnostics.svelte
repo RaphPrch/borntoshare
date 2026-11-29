@@ -1,14 +1,14 @@
 <script lang="ts">
   // Diagnostic of the installation (Observability › Health): run by the core on demand, problems first, each with
   // what it means and what to do; exported as CSV for a support request. Read only, never a secret.
-  import { t } from '$lib/i18n';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { timeAgo } from '$lib/utils/format';
-  import { csvFilename, downloadCsv } from '$lib/utils/csv';
-  import { RESULT_VARIANT, describeCheck, resultLabel, severityLabel, sortChecks } from '$lib/utils/diagnostics';
-  import { getDiagnostics, type DiagnosticCheck, type DiagnosticReport } from '$lib/api/infrastructure';
+  import { t } from '#lib/i18n/index.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
+  import { RESULT_VARIANT, describeCheck, resultLabel, severityLabel, sortChecks } from '#lib/utils/diagnostics.ts';
+  import { getDiagnostics, type DiagnosticCheck, type DiagnosticReport } from '#lib/api/infrastructure.ts';
 
   let report = $state<DiagnosticReport | null>(null);
   let running = $state(false);

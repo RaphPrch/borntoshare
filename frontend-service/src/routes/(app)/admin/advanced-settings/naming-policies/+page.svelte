@@ -1,20 +1,20 @@
 <script lang="ts">
-  import NamingModelPicker from '$lib/components/provisioning/NamingModelPicker.svelte';
-  import { checkNamingTemplate, exampleGroupName } from '$lib/utils/naming-templates';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t } from '$lib/i18n';
-  import { clamp } from '$lib/utils/values';
-  import ConfigCard from '$lib/components/settings/ConfigCard.svelte';
-  import SettingRow from '$lib/components/settings/SettingRow.svelte';
+  import NamingModelPicker from '#lib/components/provisioning/NamingModelPicker.svelte';
+  import { checkNamingTemplate, exampleGroupName } from '#lib/utils/naming-templates.ts';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { clamp } from '#lib/utils/values.ts';
+  import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
+  import SettingRow from '#lib/components/settings/SettingRow.svelte';
 
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
   import {
     putGlobalNamingPolicy,
     type GlobalNamingPolicy,
     type RootcodeStrategy
-  } from '$lib/api/naming-policies';
+  } from '#lib/api/naming-policies.ts';
 
   interface Props {
     data: {

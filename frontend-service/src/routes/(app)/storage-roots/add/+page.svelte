@@ -1,26 +1,26 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-  import { governanceEnabled } from '$lib/utils/features';
+  import { governanceEnabled } from '#lib/utils/features.ts';
 
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { beforeNavigate, invalidate } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import GovernancePicker from '$lib/components/storage-roots/GovernancePicker.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import GovernancePicker from '#lib/components/storage-roots/GovernancePicker.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
   import {
     buildStorageEndpointProbeRequestFromEndpoint,
     parseStorageEndpointProbeRoots,
     resolveStorageEndpointProbeConfig,
     validateStorageEndpointProbeConfig
-  } from '$lib/jobs/storage-endpoint-probe';
-  import { runProbeWithPolling, syncStorageRootDiscoveryForEndpoint } from '$lib/jobs/probe-runner';
-  import { endpointIdOf, endpointNameOf, endpointZoneIdOf } from '$lib/mappers/storage-roots.mapper';
-  import { humanizeFileServerMessage } from '$lib/errors/file-server';
-  import { formatDateTime } from '$lib/utils/format';
+  } from '#lib/jobs/storage-endpoint-probe.ts';
+  import { runProbeWithPolling, syncStorageRootDiscoveryForEndpoint } from '#lib/jobs/probe-runner.ts';
+  import { endpointIdOf, endpointNameOf, endpointZoneIdOf } from '#lib/mappers/storage-roots.mapper.ts';
+  import { humanizeFileServerMessage } from '#lib/errors/file-server.ts';
+  import { formatDateTime } from '#lib/utils/format.ts';
 
   type Option = { id: number; label: string; hint?: string };
   interface Props {

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { apiGetData, apiPostData } from '$lib/api/client';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatDate } from '$lib/utils/format';
-  import { pop } from '$lib/utils/motion';
+  import { apiGetData, apiPostData } from '#lib/api/client.ts';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatDate } from '#lib/utils/format.ts';
+  import { pop } from '#lib/utils/motion.ts';
 
   
   

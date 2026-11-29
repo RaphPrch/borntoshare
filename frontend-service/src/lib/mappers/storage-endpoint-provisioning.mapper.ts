@@ -1,8 +1,8 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type {
   StorageEndpointProvisioningPolicy,
   StorageEndpointProvisioningUpdatePayload
-} from '$lib/api/storage-endpoints';
+} from '#lib/api/storage-endpoints.ts';
 
 type EndpointProvisioningDraft = {
   policyMode: 'inherit' | 'override';

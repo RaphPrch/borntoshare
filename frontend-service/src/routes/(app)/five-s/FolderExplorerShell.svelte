@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import ParkTree from './explore/ParkTree.svelte';
   import { loadPark, park } from './explore/explore-state.svelte';
 

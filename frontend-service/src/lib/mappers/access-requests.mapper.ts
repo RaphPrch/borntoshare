@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 const firstNonEmpty = (values: any[]) => {
   for (const value of values) {
     if (value === null || value === undefined) continue;

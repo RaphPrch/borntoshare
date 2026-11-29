@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
-import { normalizeMe } from '$lib/types/me';
-import { apiServerGet } from '$lib/server/api-server';
+import { normalizeMe } from '#lib/types/me.ts';
+import { apiServerGet } from '#lib/server/api-server.ts';
 
 /**
  * Live updates of the app (Server-Sent Events): the browser keeps one connection open, the server reads the pulse of

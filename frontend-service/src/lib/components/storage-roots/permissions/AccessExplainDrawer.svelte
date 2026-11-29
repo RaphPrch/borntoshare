@@ -1,17 +1,17 @@
 <script lang="ts">
   
 
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDate, formatDateTime, timeAgo } from '$lib/utils/format';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import { bulkDecision } from '$lib/api/access-requests';
-  import { explainStorageRootAccess, extendAccess, notFound, type AccessExplanation } from '$lib/api/storage-root-permissions';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDate, formatDateTime, timeAgo } from '#lib/utils/format.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { bulkDecision } from '#lib/api/access-requests.ts';
+  import { explainStorageRootAccess, extendAccess, notFound, type AccessExplanation } from '#lib/api/storage-root-permissions.ts';
   import { expiryProgress, levelLabel } from './permissions-format';
 
   

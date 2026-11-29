@@ -1,5 +1,5 @@
-import type { FetchLike } from '$lib/api/client';
-import { apiPost } from '$lib/api/client';
+import type { FetchLike } from '#lib/api/client.ts';
+import { apiPost } from '#lib/api/client.ts';
 import type { CredentialsInput, CredentialsMode, ResolvedCredentials } from '../types/credentials';
 
 type ResolveCredentialsOptions = {

@@ -1,20 +1,20 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
 
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
   import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import { guardUnsaved } from '$lib/utils/unsaved';
-  import { t } from '$lib/i18n';
-  import { resolveCredentials } from '$lib/api/credentials';
-  import { createStorageEndpoint } from '$lib/api/storage-endpoints';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { humanizeFileServerMessage } from '$lib/errors/file-server';
-  import { notifyError, toUiAppError } from '$lib/errors';
-  import { buildStorageEndpointConnectProbeRequest } from '$lib/jobs/probe-builders';
-  import { parseStorageEndpointProbeRoots } from '$lib/jobs/storage-endpoint-probe';
-  import { runProbeWithPolling, syncStorageRootDiscoveryForEndpoint } from '$lib/jobs/probe-runner';
-  import { isValidHostname, isValidIPv4 } from '$lib/utils/host-validate';
+  import { guardUnsaved } from '#lib/utils/unsaved.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { resolveCredentials } from '#lib/api/credentials.ts';
+  import { createStorageEndpoint } from '#lib/api/storage-endpoints.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { humanizeFileServerMessage } from '#lib/errors/file-server.ts';
+  import { notifyError, toUiAppError } from '#lib/errors/index.ts';
+  import { buildStorageEndpointConnectProbeRequest } from '#lib/jobs/probe-builders.ts';
+  import { parseStorageEndpointProbeRoots } from '#lib/jobs/storage-endpoint-probe.ts';
+  import { runProbeWithPolling, syncStorageRootDiscoveryForEndpoint } from '#lib/jobs/probe-runner.ts';
+  import { isValidHostname, isValidIPv4 } from '#lib/utils/host-validate.ts';
 
   type Endpoint = { id: number; isDfs: boolean; name: string; host: string; zoneId: number; account: string; secretRef: string; identitySourceId: number | null };
   interface Props {

@@ -1,4 +1,4 @@
-import { apiGetData } from '$lib/api/client';
+import { apiGetData } from '#lib/api/client.ts';
 
 /**
  * What the pages of the explorer share: the measured folders of the person (loaded once by the layout, read by

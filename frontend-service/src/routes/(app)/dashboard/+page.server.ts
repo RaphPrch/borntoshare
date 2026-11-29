@@ -1,11 +1,11 @@
-import { apiServerGetList } from '$lib/server/api-server';
+import { apiServerGetList } from '#lib/server/api-server.ts';
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/require-auth';
+import { requireAuth } from '#lib/server/require-auth.ts';
 
 import {
   getDashboardPlatformOverviewServer,
   getUserDashboardMe
-} from '$lib/api/dashboard';
+} from '#lib/api/dashboard.ts';
 
 export const load: PageServerLoad = async (event) => {
   const { fetch, setHeaders } = event;

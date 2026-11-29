@@ -2,9 +2,9 @@
  * Coverage of the data (Insights & Recommendations › Overview): parts of a whole, each opening the list of what is
  * missing. Counted with the express searches of Storage Roots (the figure = the list). Pure, tested.
  */
-import { t } from '$lib/i18n';
-import { foldersMatching } from '$lib/components/storage-roots/folder-query';
-import { percent } from '$lib/utils/ring';
+import { t } from '#lib/i18n/index.ts';
+import { foldersMatching } from '#lib/components/storage-roots/folder-query.ts';
+import { percent } from '#lib/utils/ring.ts';
 
 export type CoverageRing = { key: string; label: string; value: number | null; detail: string; href: string };
 export type ExposureSummary = Record<string, number>;

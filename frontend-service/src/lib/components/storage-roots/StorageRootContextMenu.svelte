@@ -4,12 +4,12 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import { goto } from '$app/navigation';
-  import ContextMenu, { type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
-  import type { StorageRootRow } from '$lib/utils/storage-roots';
-  import type { FolderActionKind } from '$lib/components/storage-roots/StorageRootFolderActions.svelte';
+  import ContextMenu, { type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
+  import type { StorageRootRow } from '#lib/utils/storage-roots.ts';
+  import type { FolderActionKind } from '#lib/components/storage-roots/StorageRootFolderActions.svelte';
 
   interface Props {
     /** Right-click menu of a storage root in the explorer: open it, and the operations on its folder on the file server. */

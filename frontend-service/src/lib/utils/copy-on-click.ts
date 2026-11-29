@@ -1,6 +1,6 @@
-import { t } from '$lib/i18n';
-import { toast } from '$lib/stores/toast';
-import { copyText } from '$lib/utils/clipboard';
+import { t } from '#lib/i18n/index.ts';
+import { toast } from '#lib/stores/toast.ts';
+import { copyText } from '#lib/utils/clipboard.ts';
 
 /**
  * Any element carrying `data-copy` copies that value (a UNC path, a reference) when clicked, with a short

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import { t } from '$lib/i18n';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import { formatDate } from '$lib/utils/format';
+  import { governanceEnabled } from '#lib/utils/features.ts';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import { formatDate } from '#lib/utils/format.ts';
 
   type Access = {
     request_id: number;

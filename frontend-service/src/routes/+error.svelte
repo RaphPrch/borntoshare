@@ -1,10 +1,10 @@
 <script lang="ts">
-  // SvelteKit gives an error page no props: the status and the error come from the page store
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
+  // SvelteKit gives an error page no props: the status and the error come from page ($app/state)
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
 
-  let status = $derived($page.status);
-  let error = $derived($page.error as { message?: string } | null);
+  let status = $derived(page.status);
+  let error = $derived(page.error as { message?: string } | null);
 
   let isNotFound = $derived(
     status === 404

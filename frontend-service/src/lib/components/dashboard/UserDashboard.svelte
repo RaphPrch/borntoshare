@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
-  import IdentitySubstitutes from '$lib/components/identity/IdentitySubstitutes.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import { t } from '$lib/i18n';
-  import { formatDate, formatLongDay } from '$lib/utils/format';
-  import { getRequestStatusMeta, requestToneVariant } from '$lib/utils/access-request-status';
-  import type { DashboardRequest, UserDashboardMePayload } from '$lib/api/dashboard';
+  import { governanceEnabled } from '#lib/utils/features.ts';
+  import IdentitySubstitutes from '#lib/components/identity/IdentitySubstitutes.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatDate, formatLongDay } from '#lib/utils/format.ts';
+  import { getRequestStatusMeta, requestToneVariant } from '#lib/utils/access-request-status.ts';
+  import type { DashboardRequest, UserDashboardMePayload } from '#lib/api/dashboard.ts';
   import ThreadOfTheDay from './ThreadOfTheDay.svelte';
 
   interface Props {

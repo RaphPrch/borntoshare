@@ -1,10 +1,10 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import { fade } from 'svelte/transition';
-  import { dur, MOTION, pop } from '$lib/utils/motion';
+  import { dur, MOTION, pop } from '#lib/utils/motion.ts';
   import { onDestroy, tick } from 'svelte';
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
 
 
   

@@ -1,5 +1,5 @@
 import type { LayoutServerLoad, LayoutServerLoadEvent } from "./$types";
-import { apiServerGetList } from "$lib/server/api-server";
+import { apiServerGetList } from "#lib/server/api-server.ts";
 
 const parseSelected = (raw: string | null) => {
   if (!raw) return null;

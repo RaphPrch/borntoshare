@@ -1,18 +1,18 @@
 <script lang="ts">
   
 
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import StorageRootDrawerShell from './StorageRootDrawerShell.svelte';
-  import SearchField from '$lib/components/ui/SearchField.svelte';
-  import DualListPicker from '$lib/components/ui/DualListPicker.svelte';
-  import TagPill from '$lib/components/tags/TagPill.svelte';
-  import EntityActionButton from '$lib/components/entity/EntityActionButton.svelte';
-  import { attachTagToStorageRoot, detachTagFromStorageRoot } from '$lib/api/tags';
-  import { toggleSetValue } from '$lib/utils/selection';
-  import { normalizeTagsCatalog, tagColor, tagId, tagLabel, type UiTag } from '$lib/utils/tags';
-  import { toast } from '$lib/stores/toast';
-  import { reportUiError } from '$lib/errors/report';
-  import type { StorageRootTagLike } from '$lib/utils/storage-roots';
+  import SearchField from '#lib/components/ui/SearchField.svelte';
+  import DualListPicker from '#lib/components/ui/DualListPicker.svelte';
+  import TagPill from '#lib/components/tags/TagPill.svelte';
+  import EntityActionButton from '#lib/components/entity/EntityActionButton.svelte';
+  import { attachTagToStorageRoot, detachTagFromStorageRoot } from '#lib/api/tags.ts';
+  import { toggleSetValue } from '#lib/utils/selection.ts';
+  import { normalizeTagsCatalog, tagColor, tagId, tagLabel, type UiTag } from '#lib/utils/tags.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { reportUiError } from '#lib/errors/report.ts';
+  import type { StorageRootTagLike } from '#lib/utils/storage-roots.ts';
 
   
   

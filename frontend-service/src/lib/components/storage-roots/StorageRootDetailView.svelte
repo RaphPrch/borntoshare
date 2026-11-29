@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { t } from '$lib/i18n';
-  import StorageRootHeader from '$lib/components/storage-roots/StorageRootHeader.svelte';
-  import StorageRootTiles from '$lib/components/storage-roots/StorageRootTiles.svelte';
-  import StorageRootTodo from '$lib/components/storage-roots/StorageRootTodo.svelte';
-  import StorageRootOverview from '$lib/components/storage-roots/StorageRootOverview.svelte';
-  import StorageRootPermissions from '$lib/components/storage-roots/permissions/StorageRootPermissions.svelte';
-  import ActivityTimeline from '$lib/components/activity/ActivityTimeline.svelte';
-  import { presentErrorMessage, toAppError } from '$lib/errors';
-  import { getStorageRootPermissions, type StorageRootPermissionsData } from '$lib/api/storage-root-permissions';
-  import type { FolderActionKind } from '$lib/components/storage-roots/StorageRootFolderActions.svelte';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import StorageRootHeader from '#lib/components/storage-roots/StorageRootHeader.svelte';
+  import StorageRootTiles from '#lib/components/storage-roots/StorageRootTiles.svelte';
+  import StorageRootTodo from '#lib/components/storage-roots/StorageRootTodo.svelte';
+  import StorageRootOverview from '#lib/components/storage-roots/StorageRootOverview.svelte';
+  import StorageRootPermissions from '#lib/components/storage-roots/permissions/StorageRootPermissions.svelte';
+  import ActivityTimeline from '#lib/components/activity/ActivityTimeline.svelte';
+  import { presentErrorMessage, toAppError } from '#lib/errors/index.ts';
+  import { getStorageRootPermissions, type StorageRootPermissionsData } from '#lib/api/storage-root-permissions.ts';
+  import type { FolderActionKind } from '#lib/components/storage-roots/StorageRootFolderActions.svelte';
 
   /**
    * Sheet of a folder (v2): its identity card, its actions and its figures, then underlined tabs —

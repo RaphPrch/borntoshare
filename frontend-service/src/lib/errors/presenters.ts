@@ -1,5 +1,5 @@
 import { humanizeFileServerMessage } from './file-server';
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { AppError } from './types';
 
 // Business codes whose message is worth more than the generic status message

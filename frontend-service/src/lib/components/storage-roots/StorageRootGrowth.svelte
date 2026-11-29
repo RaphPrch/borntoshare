@@ -1,9 +1,9 @@
 <script lang="ts">
   
 
-  import { apiGetData } from '$lib/api/client';
-  import { t } from '$lib/i18n';
-  import { formatBytes, formatDate } from '$lib/utils/format';
+  import { apiGetData } from '#lib/api/client.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes, formatDate } from '#lib/utils/format.ts';
 
   
   

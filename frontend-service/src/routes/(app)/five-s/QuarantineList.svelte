@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   /** A copy sent to quarantine, or a folder archived, and its way back. */
   export type Move = { id: number; storage_root_id?: number; folder_name?: string | null; kind?: string; path: string; quarantine_path: string;
@@ -28,10 +28,10 @@
 </script>
 
 <script lang="ts">
-  import { formatBytes, formatDateTime } from '$lib/utils/format';
-  import { toast } from '$lib/stores/toast';
-  import { copyText } from '$lib/utils/clipboard';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+  import { formatBytes, formatDateTime } from '#lib/utils/format.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { copyText } from '#lib/utils/clipboard.ts';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
 
   /** The moves of the 5S module (quarantine of duplicates, archives) as a list: state, why, who, and the way back. */
   interface Props {

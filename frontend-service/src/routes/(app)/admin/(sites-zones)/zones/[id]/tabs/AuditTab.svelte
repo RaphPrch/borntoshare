@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ActivityTimeline from '$lib/components/activity/ActivityTimeline.svelte';
+  import ActivityTimeline from '#lib/components/activity/ActivityTimeline.svelte';
 
   interface Props {
     activity?: any[];

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGet } from '$lib/server/api-server';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGet } from '#lib/server/api-server.ts';
 
 const PERIODS = ['24h', '7d', '30d'];
 

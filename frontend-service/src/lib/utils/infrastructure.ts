@@ -1,6 +1,6 @@
-import { t } from '$lib/i18n';
-import type { StatusVariant } from '$lib/utils/status';
-import type { HealthStatus, InfraComponent } from '$lib/api/infrastructure';
+import { t } from '#lib/i18n/index.ts';
+import type { StatusVariant } from '#lib/utils/status.ts';
+import type { HealthStatus, InfraComponent } from '#lib/api/infrastructure.ts';
 
 export const STATUS_VARIANT: Record<HealthStatus, StatusVariant> = {
   healthy: 'success',

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { governanceEnabled } from '$lib/utils/features';
-  import CountUp from '$lib/components/ui/CountUp.svelte';
-  import { t } from '$lib/i18n';
+  import { governanceEnabled } from '#lib/utils/features.ts';
+  import CountUp from '#lib/components/ui/CountUp.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import type { ZoneSummary } from './zone-summary';
 
   

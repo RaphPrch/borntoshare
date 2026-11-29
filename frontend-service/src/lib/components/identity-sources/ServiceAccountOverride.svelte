@@ -1,9 +1,9 @@
 <script lang="ts">
   
 
-  import { t } from '$lib/i18n';
-  import FieldError from '$lib/components/ui/FieldError.svelte';
-  import type { ServiceAccountDraft } from '$lib/utils/service-accounts';
+  import { t } from '#lib/i18n/index.ts';
+  import FieldError from '#lib/components/ui/FieldError.svelte';
+  import type { ServiceAccountDraft } from '#lib/utils/service-accounts.ts';
 
   
   interface Props {

@@ -1,12 +1,12 @@
 <script lang="ts">
   
 
-  import ShowMore from '$lib/components/ui/ShowMore.svelte';
-  import { t } from '$lib/i18n';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import { formatDate, formatDateTime, formatTime, initials } from '$lib/utils/format';
-  import { formatActivityItem } from '$lib/activity/format';
-  import { activitySummary, categoryOf, changedValues, eventTime, groupByDay, dayKey, type ActivityCategory } from '$lib/activity/timeline';
+  import ShowMore from '#lib/components/ui/ShowMore.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import { formatDate, formatDateTime, formatTime, initials } from '#lib/utils/format.ts';
+  import { formatActivityItem } from '#lib/activity/format.ts';
+  import { activitySummary, categoryOf, changedValues, eventTime, groupByDay, dayKey, type ActivityCategory } from '#lib/activity/timeline.ts';
 
   
   

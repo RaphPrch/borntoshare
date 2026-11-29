@@ -1,8 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { requireAuth } from '$lib/server/require-auth';
-import { apiServerGetData } from '$lib/server/api-server';
-import { normalizeMe } from '$lib/types/me';
+import { requireAuth } from '#lib/server/require-auth.ts';
+import { apiServerGetData } from '#lib/server/api-server.ts';
+import { normalizeMe } from '#lib/types/me.ts';
 
 export const load: PageServerLoad = async (event) => {
   const me = normalizeMe(await requireAuth(event));

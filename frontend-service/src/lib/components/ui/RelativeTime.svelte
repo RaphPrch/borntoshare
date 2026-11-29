@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDateTime, timeAgo } from '$lib/utils/format';
+  import { formatDateTime, timeAgo } from '#lib/utils/format.ts';
 
   
   interface Props {

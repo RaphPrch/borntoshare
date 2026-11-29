@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   /**
    * TagPill: a tag as a pill (color from the backend, styled in app.css). A tag set by a policy carries a small

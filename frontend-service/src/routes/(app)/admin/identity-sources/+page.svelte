@@ -1,19 +1,19 @@
 <script lang="ts">
 
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import { t, intlLocale } from '$lib/i18n';
-  import { browser } from '$app/environment';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import { t, intlLocale } from '#lib/i18n/index.ts';
+  import { browser } from '$app/env';
   import { goto } from '$app/navigation';
   import { onDestroy, untrack } from 'svelte';
-  import { sleep } from '$lib/utils/values';
-  import ConfirmActionModal from '$lib/components/ui/ConfirmActionModal.svelte';
-  import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import EntityWorkspace from '$lib/components/entity/EntityWorkspace.svelte';
-  import IdentitySourcesSidebar from '$lib/components/identity-sources/IdentitySourcesSidebar.svelte';
-  import IdentitySourceWorkspace from '$lib/components/identity-sources/IdentitySourceWorkspace.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { page } from '$app/stores';
-  import IdentitySourceEditDrawer from '$lib/components/identity-sources/IdentitySourceEditDrawer.svelte';
+  import { sleep } from '#lib/utils/values.ts';
+  import ConfirmActionModal from '#lib/components/ui/ConfirmActionModal.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import EntityWorkspace from '#lib/components/entity/EntityWorkspace.svelte';
+  import IdentitySourcesSidebar from '#lib/components/identity-sources/IdentitySourcesSidebar.svelte';
+  import IdentitySourceWorkspace from '#lib/components/identity-sources/IdentitySourceWorkspace.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { page } from '$app/state';
+  import IdentitySourceEditDrawer from '#lib/components/identity-sources/IdentitySourceEditDrawer.svelte';
   import {
     browseIdentitySource,
     deleteIdentitySource,
@@ -21,19 +21,19 @@
     listIdentitySources,
     runIdentitySnapshot,
     updateIdentitySource,
-  } from '$lib/api/identity-sources';
-  import { getIdentityJob } from '$lib/api/identity';
-  import { getHealthSummary, type HealthSummaryDay } from '$lib/api/health';
+  } from '#lib/api/identity-sources.ts';
+  import { getIdentityJob } from '#lib/api/identity.ts';
+  import { getHealthSummary, type HealthSummaryDay } from '#lib/api/health.ts';
   import {
     composeIdentitySourceCards,
     type IdentitySourceCardVM,
     type IdentitySourceSortKey
-  } from '$lib/mappers/identity-sources.mapper';
-  import { buildIdentitySourceProbeRequest } from '$lib/jobs/probe-runner';
-  import { runProbeWithUi } from '$lib/jobs/probe-ui';
-  import { toast } from '$lib/stores/toast';
-  import { dependencyDeleteMessage, isDependencyDeleteError } from '$lib/utils/delete-guard';
-  import { notifyError, toAppError, isGenericErrorMessage, toUiAppError } from '$lib/errors';
+  } from '#lib/mappers/identity-sources.mapper.ts';
+  import { buildIdentitySourceProbeRequest } from '#lib/jobs/probe-runner.ts';
+  import { runProbeWithUi } from '#lib/jobs/probe-ui.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { dependencyDeleteMessage, isDependencyDeleteError } from '#lib/utils/delete-guard.ts';
+  import { notifyError, toAppError, isGenericErrorMessage, toUiAppError } from '#lib/errors/index.ts';
   import {
     sourceIconClass,
     toneClass,
@@ -41,13 +41,13 @@
     toSnapshotStorePatch,
     toFiniteCount,
     type IdentitySourceInternalMeta
-  } from '$lib/utils/identity-sources';
-  import { pollJobUntilTerminal } from '$lib/jobs/polling';
-  import type { JobUiStatus } from '$lib/jobs/types';
-  import { jobsStore, type JobStatus } from '$lib/stores/jobs.store';
-  import { selectionStore } from '$lib/stores/selection.store';
-  import { snapshotStore } from '$lib/stores/snapshot.store';
-  import type { IdentitySourceRow } from '$lib/types/identity-sources';
+  } from '#lib/utils/identity-sources.ts';
+  import { pollJobUntilTerminal } from '#lib/jobs/polling.ts';
+  import type { JobUiStatus } from '#lib/jobs/types.ts';
+  import { jobsStore, type JobStatus } from '#lib/stores/jobs.store.ts';
+  import { selectionStore } from '#lib/stores/selection.store.ts';
+  import { snapshotStore } from '#lib/stores/snapshot.store.ts';
+  import type { IdentitySourceRow } from '#lib/types/identity-sources.ts';
 
   interface Props {
     data: {
@@ -877,7 +877,7 @@
   });
   $effect.pre(() => {
     if (browser && selectedSourceId === null && sources.length) {
-      const wanted = Number($page.url.searchParams.get('selected') ?? 0);
+      const wanted = Number(page.url.searchParams.get('selected') ?? 0);
       const byName = [...sources].sort((x, y) => String(x?.name ?? '').localeCompare(String(y?.name ?? ''), 'fr'));
       const first = sources.find((source) => Number(source?.id ?? 0) === wanted) ?? byName[0];
       untrack(() => selectSourceById(Number(first?.id ?? 0)));
@@ -951,10 +951,10 @@
     );
   });
   $effect.pre(() => {
-    if (browser && selectedSourceId !== null && Number($page.url.searchParams.get('selected') ?? 0) !== selectedSourceId) {
-      const next = new URL($page.url);
+    if (browser && selectedSourceId !== null && Number(page.url.searchParams.get('selected') ?? 0) !== selectedSourceId) {
+      const next = new URL(page.url.href);
       next.searchParams.set('selected', String(selectedSourceId));
-      untrack(() => goto(`${next.pathname}${next.search}`, { replaceState: true, noScroll: true, keepFocus: true }));
+      untrack(() => goto(`${next.pathname}${next.search}`, { replace: true, reset: false }));
     }
   });
 </script>

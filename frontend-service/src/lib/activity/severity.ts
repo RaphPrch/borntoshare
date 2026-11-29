@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
 import type { ActivityTemplate } from './templates';
 
 type Badge = 'info' | 'admin' | 'critical';

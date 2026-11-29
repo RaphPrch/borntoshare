@@ -11,7 +11,7 @@ const positive = (value: string | null) => {
 };
 
 /** The place from the address. A server and a DFS namespace exclude each other; a share or a volume needs a server. */
-export function topologyLevel(params: URLSearchParams): TopologyPlace {
+export function topologyLevel(params: Pick<URLSearchParams, 'get'>): TopologyPlace {
   const zone = positive(params.get('zone'));
   const server = zone ? positive(params.get('server')) : null;
   const dfs = zone && !server ? positive(params.get('dfs')) : null;

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { apiGetData } from '$lib/api/client';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import { t } from '$lib/i18n';
-  import { fivesEnabled } from '$lib/utils/features';
-  import { licenseGroups } from '$lib/utils/insights';
+  import { apiGetData } from '#lib/api/client.ts';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { fivesEnabled } from '#lib/utils/features.ts';
+  import { licenseGroups } from '#lib/utils/insights.ts';
 
   /** Insights & Recommendations › Reports: the reports to print or save as PDF (the core's, then the 5S module's). */
   type Report = { key: string; title: string; description: string; source?: 'core' | 'fives'; license?: 'core' | 'governance' | 'fives' };

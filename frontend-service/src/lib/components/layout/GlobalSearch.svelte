@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { slideIndicator } from '$lib/utils/motion';
+  import { slideIndicator } from '#lib/utils/motion.ts';
 
   /** The words typed, marked in each result (accents and case ignored) */
   const foldChar = (char: string) => char.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -23,17 +23,17 @@
     return out;
   }
   import { goto } from '$app/navigation';
-  import { fivesEnabled, governanceEnabled } from '$lib/utils/features';
+  import { fivesEnabled, governanceEnabled } from '#lib/utils/features.ts';
   import { tick } from 'svelte';
-  import { t } from '$lib/i18n';
-  import AppModal from '$lib/components/ui/AppModal.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import AppModal from '#lib/components/ui/AppModal.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import searchPages from './search-pages';
-  import { listStorageRootsContext } from '$lib/api/storage-roots';
-  import { listZones } from '$lib/api/zones';
-  import { listStorageEndpoints } from '$lib/api/storage-endpoints';
-  import { normalizeText } from '$lib/utils/values';
-  import { searchPeople, type PersonSearchResult } from '$lib/api/storage-root-permissions';
+  import { listStorageRootsContext } from '#lib/api/storage-roots.ts';
+  import { listZones } from '#lib/api/zones.ts';
+  import { listStorageEndpoints } from '#lib/api/storage-endpoints.ts';
+  import { normalizeText } from '#lib/utils/values.ts';
+  import { searchPeople, type PersonSearchResult } from '#lib/api/storage-root-permissions.ts';
 
   
   interface Props {

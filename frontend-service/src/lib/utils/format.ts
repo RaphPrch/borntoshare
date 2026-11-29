@@ -1,5 +1,5 @@
-import { t } from '$lib/i18n';
-import { intlLocale } from '$lib/i18n';
+import { t } from '#lib/i18n/index.ts';
+import { intlLocale } from '#lib/i18n/index.ts';
 // Display formatting shared by every screen (dates, initials).
 
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };

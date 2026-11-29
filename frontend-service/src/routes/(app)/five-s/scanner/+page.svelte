@@ -1,19 +1,19 @@
 <script lang="ts">
-  import MeasureCompleteness, { type Completeness, COMPLETENESS_LABEL } from '$lib/components/storage-roots/MeasureCompleteness.svelte';
+  import MeasureCompleteness, { type Completeness, COMPLETENESS_LABEL } from '#lib/components/storage-roots/MeasureCompleteness.svelte';
   import QuarantineList, { type Move } from '../QuarantineList.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { apiGetData, apiGetList, apiPostData, apiPutData } from '$lib/api/client';
-  import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import RelativeTime from '$lib/components/ui/RelativeTime.svelte';
-  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
-  import { reportUiError } from '$lib/errors';
-  import { t } from '$lib/i18n';
-  import { toast } from '$lib/stores/toast';
-  import { formatBytes, formatDateTime } from '$lib/utils/format';
-  import { readParam, writeParams } from '$lib/utils/url-state';
+  import { apiGetData, apiGetList, apiPostData, apiPutData } from '#lib/api/client.ts';
+  import InlineAlert from '#lib/components/ui/InlineAlert.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import RelativeTime from '#lib/components/ui/RelativeTime.svelte';
+  import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import { formatBytes, formatDateTime } from '#lib/utils/format.ts';
+  import { readParam, writeParams } from '#lib/utils/url-state.ts';
 
   /**
    * Inventory (v2): the scanner of the 5S module (no agent on the file servers) in a dark band — its schedule, what
@@ -36,9 +36,9 @@
   let form = $state<Settings | null>(null);
   let busy = $state(false);
   // The tab and the folder may come from the address (« See the quarantine » of a folder)
-  const asked = $page.url.searchParams.get('tab');
+  const asked = page.url.searchParams.get('tab');
   let tab = $state<'queue' | 'folders' | 'quarantine' | 'settings'>(asked === 'folders' || asked === 'quarantine' || asked === 'settings' ? asked : 'queue');
-  let quarantineRoot = $state<number | null>(Number($page.url.searchParams.get('root')) || null);
+  let quarantineRoot = $state<number | null>(Number(page.url.searchParams.get('root')) || null);
   let filter = $state<'active' | 'all'>('active');
   let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -151,7 +151,7 @@
     if (value.in_window) return value.settings.frequency === 'hours' ? t('runs continuously: each folder when its time comes') : t('running now, until {end}', { end: value.settings.window_end });
     return t('next run: {date}', { date: formatDateTime(value.next_window_at) });
   }
-  let isAdmin = $derived(($page.data as any)?.me?.is_admin === true);
+  let isAdmin = $derived((page.data as any)?.me?.is_admin === true);
   $effect.pre(() => {
     if (filter) showAll = false;
   });

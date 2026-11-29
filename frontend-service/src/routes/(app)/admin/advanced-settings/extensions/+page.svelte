@@ -1,18 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
-  import { t } from '$lib/i18n';
-  import { reportUiError } from '$lib/errors';
-  import { toast } from '$lib/stores/toast';
-  import Tabs from '$lib/components/ui/Tabs.svelte';
-  import Drawer from '$lib/components/ui/Drawer.svelte';
-  import LoadingState from '$lib/components/ui/LoadingState.svelte';
-  import SegmentedFilter from '$lib/components/ui/SegmentedFilter.svelte';
-  import StatusBadge from '$lib/components/ui/StatusBadge.svelte';
-  import EmptyStateInline from '$lib/components/ui/EmptyStateInline.svelte';
-  import ExtensionIcon from '$lib/components/settings/ExtensionIcon.svelte';
-  import { formatDateTime, timeAgo } from '$lib/utils/format';
+  import { page } from '$app/state';
+  import { t } from '#lib/i18n/index.ts';
+  import { reportUiError } from '#lib/errors/index.ts';
+  import { toast } from '#lib/stores/toast.ts';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
+  import Drawer from '#lib/components/ui/Drawer.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
+  import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
+  import ExtensionIcon from '#lib/components/settings/ExtensionIcon.svelte';
+  import { formatDateTime, timeAgo } from '#lib/utils/format.ts';
   import {
     listExtensionDeliveries,
     listExtensions,
@@ -24,7 +24,7 @@
     type ExtensionKey,
     type ExtensionRoutes,
     type AuditCategory
-  } from '$lib/api/extensions';
+  } from '#lib/api/extensions.ts';
 
   /**
    * Advanced Settings › Extensions: where the events of BornToShare go (syslog, Splunk) and the Centreon check.
@@ -71,7 +71,7 @@
   let loading = $state(true);
 
   const TAB_KEYS = ['catalog', 'routing', 'deliveries'];
-  let active = $derived(TAB_KEYS.includes($page.url.searchParams.get('tab') ?? '') ? String($page.url.searchParams.get('tab')) : 'catalog');
+  let active = $derived(TAB_KEYS.includes(page.url.searchParams.get('tab') ?? '') ? String(page.url.searchParams.get('tab')) : 'catalog');
   let failedCount = $derived(extensions.filter((item) => item.enabled && item.stats?.last_status === 'failed').length);
   let tabs = $derived([
     { key: 'catalog', label: t('Extensions'), icon: 'bi-plug', count: extensions.filter((item) => item.enabled).length },
@@ -79,9 +79,9 @@
     { key: 'deliveries', label: t('Deliveries'), icon: 'bi-send-check', count: failedCount || null }
   ]);
   function setTab(key: string) {
-    const url = new URL($page.url);
+    const url = new URL(page.url.href);
     url.searchParams.set('tab', key);
-    goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+    goto(url, { replace: true, reset: false });
   }
 
   async function load() {
@@ -198,7 +198,7 @@
       reportUiError(error, t('Unable to renew the token.'), 'extensions.token');
     }
   }
-  let checkUrl = $derived(`${$page.url.origin}${healthPath}`);
+  let checkUrl = $derived(`${page.url.origin}${healthPath}`);
   // Every format travels with its RFC 5424 header: CEF and JSON are the message (« CEF over syslog »)
   let syslogHeader = $derived(`<${(({ local0: 16, local1: 17, local2: 18, local3: 19, local4: 20, local5: 21, local6: 22, local7: 23, auth: 4 } as Record<string, number>)[form.facility] ?? 20) * 8 + 6}>1 2026-11-04T10:41:55Z b2s-core ${form.app_name || 'borntoshare'} - access_request.created`);
   let syslogPreview =
@@ -378,7 +378,7 @@
           <label>{t('Dashboard (UID, optional)')}<input class="b2s-input" bind:value={form.dashboard_uid} /></label>
         </div>
         <h3>{t('Metrics')}</h3>
-        <div class="ext__field"><span>{t('Prometheus scrape (job)')}</span><code class="ext__preview">{`- job_name: borntoshare\n  scheme: ${$page.url.protocol.replace(':', '')}\n  metrics_path: /monitoring/metrics\n  authorization:\n    credentials: <token>\n  static_configs:\n    - targets: ['${$page.url.host}']`}</code></div>
+        <div class="ext__field"><span>{t('Prometheus scrape (job)')}</span><code class="ext__preview">{`- job_name: borntoshare\n  scheme: ${page.url.protocol.replace(':', '')}\n  metrics_path: /monitoring/metrics\n  authorization:\n    credentials: <token>\n  static_configs:\n    - targets: ['${page.url.host}']`}</code></div>
         {#if shownToken}<div class="ext__field"><span>{t('Metrics token (shown once)')}</span><code class="ext__preview is-token">{shownToken}</code></div>
         {:else}<small class="ext__muted">{editing.has_secret ? t('A metrics token is set (created when the extension was enabled).') : t('The metrics token is created when you save with the extension enabled.')}</small>{/if}
       {:else if editing.key === 'otel'}
@@ -415,7 +415,7 @@
       {:else}
         <p class="ext__result is-info">{t('Centreon calls the check below with its token: 200 « OK » or « WARNING », 503 « CRITICAL » with the components down.')}</p>
         <div class="ext__field"><span>{t('Check URL')}</span><code class="ext__preview">{checkUrl}</code></div>
-        <div class="ext__field"><span>{t('Command for Centreon')}</span><code class="ext__preview">check_http -H {$page.url.hostname} {$page.url.protocol === 'https:' ? '-S ' : ''}-u {healthPath} -k 'X-Monitoring-Token: $_SERVICEB2STOKEN$' -e 200</code></div>
+        <div class="ext__field"><span>{t('Command for Centreon')}</span><code class="ext__preview">check_http -H {page.url.hostname} {page.url.protocol === 'https:' ? '-S ' : ''}-u {healthPath} -k 'X-Monitoring-Token: $_SERVICEB2STOKEN$' -e 200</code></div>
         {#if shownToken}
           <div class="ext__field"><span>{t('Token (shown once: copy it into Centreon)')}</span><code class="ext__preview is-token">{shownToken}</code></div>
         {:else if editing.has_secret}

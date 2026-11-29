@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/i18n';
-  import { formatBytes } from '$lib/utils/format';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatBytes } from '#lib/utils/format.ts';
   import { inside, park, placeOf, toneOf, type ParkFolder } from './explore-state.svelte';
 
   /**
@@ -14,9 +14,9 @@
 
   let query = $state('');
   let open = $state<Record<string, boolean>>({});
-  let currentId = $derived(Number($page.params.id ?? 0) || null);
-  let zone = $derived(currentId ? null : $page.url.searchParams.get('zone'));
-  let server = $derived(currentId ? null : $page.url.searchParams.get('server'));
+  let currentId = $derived(Number(page.params.id ?? 0) || null);
+  let zone = $derived(currentId ? null : page.url.searchParams.get('zone'));
+  let server = $derived(currentId ? null : page.url.searchParams.get('server'));
   let needle = $derived(query.trim().toLowerCase());
   let matching = $derived(park.folders.filter((f) => !needle || `${f.name} ${f.path} ${f.server ?? ''} ${f.zone ?? ''}`.toLowerCase().includes(needle)));
   let current = $derived(park.folders.find((f) => f.id === currentId) ?? null);

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import type { ApprovalPreview, ApprovalPreviewItem } from '$lib/api/access-requests';
-  import { timeAgo } from '$lib/utils/format';
-  import { changeSentence, kindLabel, rightsLabel, riskSentence } from '$lib/utils/acl-preview';
+  import { t } from '#lib/i18n/index.ts';
+  import type { ApprovalPreview, ApprovalPreviewItem } from '#lib/api/access-requests.ts';
+  import { timeAgo } from '#lib/utils/format.ts';
+  import { changeSentence, kindLabel, rightsLabel, riskSentence } from '#lib/utils/acl-preview.ts';
 
   
   
