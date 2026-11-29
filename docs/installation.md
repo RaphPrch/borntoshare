@@ -58,8 +58,6 @@ s'il existe :
 | `oidc-ca.pem` | auth-service | Autorité privée des serveurs Keycloak (SSO) |
 | `syslog-ca.pem`, `splunk-ca.pem` | core-service | Autorité privée du collecteur syslog (TLS) ou du HEC Splunk (Settings › Extensions) |
 
-`B2S_VERSION` n'est pas à renseigner : `make deploy` y met le commit et la date, affichés dans le menu du compte (en haut à droite).
-
 ## 2. L'installateur : trois façons d'installer
 
 ```bash
@@ -152,7 +150,7 @@ make deploy
 
 1. applique les paquets SQL de `PACKS`, tous rejouables, puis les vues de `VIEWS` dont la définition a changé ;
 2. étiquette les images en service `rollback-<date>` ;
-3. reconstruit et recrée core, frontend, worker et auth, et le module 5S s'il est installé (en passant `B2S_VERSION`) ;
+3. reconstruit et recrée core, frontend, worker et auth, et le module 5S s'il est installé ;
 4. attend que les services soient sains.
 
 Il refuse de redémarrer pendant un parcours du scanner 5S (`FORCE=1 make deploy` pour passer outre).
