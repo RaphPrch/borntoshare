@@ -158,8 +158,6 @@ services:
     image: b2s-frontend-service:latest
     build:
       context: ./frontend-service
-      args:
-        B2S_VERSION: ${B2S_VERSION:-}
     environment:
       <<: *common-env
       ORIGIN: ${FRONTEND_PUBLIC_ORIGIN:-http://localhost:3000}
