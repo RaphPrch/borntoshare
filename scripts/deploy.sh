@@ -79,9 +79,6 @@ if [ -n "$FIVES" ]; then
   done
 fi
 
-# Shown in the menu of the application: commit and date of this deploy
-export B2S_VERSION="$(git describe --always --dirty 2>/dev/null || echo unknown) · $(date +%Y-%m-%d)"
-
 # ---- rollback point ---------------------------------------------------------------------------------------------
 if [ "$MODE" = native ]; then
   phase rollback "le code en service devient /opt/borntoshare/app/<service>.previous"

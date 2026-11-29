@@ -58,7 +58,7 @@ premier démarrage. Interface pour poste de travail uniquement.
 ## Variables
 
 `INTERNAL_TOKEN`, `PRINCIPAL_SIGNING_KEY` (obligatoire en production), `ORIGIN` (`FRONTEND_PUBLIC_ORIGIN`), `B2S_AUTH_URL`,
-`B2S_CORE_URL` ; au build, `B2S_VERSION` (version affichée dans le menu, fournie par `make deploy`).
+`B2S_CORE_URL`.
 
 ## Développement
 
