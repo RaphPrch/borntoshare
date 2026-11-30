@@ -23,6 +23,13 @@ export function apiServerGet<T = unknown>(path: string, event?: RequestEvent): P
     headers,
     basePath: '/api',
     credentials: 'include'
+  }).catch((err: unknown) => {
+    // A load that gives up (timeout, network) leaves no trace elsewhere: pages often fall back to "unavailable"
+    const transport = (err as { transport?: string })?.transport;
+    if (transport === 'timeout' || transport === 'network') {
+      console.warn('[bff] server_load_failed', { path, transport, route: event?.route?.id ?? null });
+    }
+    throw err;
   });
 }
 

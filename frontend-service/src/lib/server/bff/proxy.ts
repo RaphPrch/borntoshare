@@ -301,7 +301,14 @@ export async function proxyApi(event: RequestEvent): Promise<Response> {
       statusText: upstream.statusText,
       headers: responseHeaders
     });
-  } catch {
+  } catch (err) {
+    // Unreachable service or broken connection: no response to log above, so say it here
+    console.warn('[bff] upstream_unreachable', {
+      requestId,
+      service: route.service,
+      path: route.path,
+      error: err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+    });
     return jsonError(502, 'Failed to reach upstream service', 'BFF_UPSTREAM_UNREACHABLE', requestId);
   }
 }
