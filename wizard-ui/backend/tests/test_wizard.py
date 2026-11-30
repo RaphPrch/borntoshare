@@ -91,7 +91,7 @@ def test_license_refused(issuer):
     ({"app": {"db_name": "a", "logging_db_name": "b", "user": "root", "migrate_user": "m"}}, "réservé"),
     ({"app": {"db_name": "a", "logging_db_name": "b", "user": "same", "migrate_user": "same"}}, "propre compte"),
     ({"admin": {"username": "admin", "password": "Admin!Password1"}}, "identifiant"),
-    ({"fives": {"db_name": "f", "inventory_db_name": "i", "user": "f"}}, "ne l'ouvre pas"),
+    ({"fives": {"db_name": "f", "user": "f"}}, "ne l'ouvre pas"),
     ({"modules": {"governance": False, "fives": False}}, "Modules"),
 ])
 def test_plan_refused(over, message):
@@ -102,7 +102,7 @@ def test_plan_refused(over, message):
 
 def test_plan_with_module(issuer):
     key = _key({"lic": "L1", "cust": "CORP", "feat": ["fives"]}, issuer)
-    fives = {"db_name": "b2s_fives", "inventory_db_name": "b2s_fives_inventory", "user": "b2s_core"}
+    fives = {"db_name": "b2s_fives", "user": "b2s_core"}
     with pytest.raises(install.InstallError, match="propre compte"):
         install.validate(_plan(license=key, fives=fives))
     plan = install.validate(_plan(license=key, fives={**fives, "user": "b2s_fives"}))
@@ -136,7 +136,7 @@ def test_install_refuses_without_the_secrets_directory(tmp_path, monkeypatch):
 def test_install_all_steps_writes_the_secrets_and_no_password_on_screen(issuer, tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     key = _key({"lic": "L1", "cust": "CORP", "feat": ["fives"]}, issuer)
-    plan = install.validate(_plan(license=key, fives={"db_name": "b2s_fives", "inventory_db_name": "b2s_fives_inventory", "user": "b2s_fives"}))
+    plan = install.validate(_plan(license=key, fives={"db_name": "b2s_fives", "user": "b2s_fives"}))
     given: dict = {}
     with patch.object(install, "_databases_and_accounts", side_effect=lambda server, app, fives, passwords: given.update(passwords) or []), \
          patch.object(install, "run_schema_pack", return_value=40) as schema, patch.object(install, "run_logging_schema_pack", return_value=2), \
@@ -219,7 +219,7 @@ def test_a_5s_only_installation_switches_the_governance_off(issuer, tmp_path, mo
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     key = _key({"lic": "L1", "cust": "CORP", "feat": ["fives"]}, issuer)
     plan = install.validate(_plan(license=key, modules={"governance": False, "fives": True},
-                                  fives={"db_name": "b2s_fives", "inventory_db_name": "b2s_fives_inventory", "user": "b2s_fives"}))
+                                  fives={"db_name": "b2s_fives", "user": "b2s_fives"}))
     assert plan["governance"] is False
     with patch.object(install, "_databases_and_accounts", return_value=[]), patch.object(install, "run_schema_pack", return_value=1), \
          patch.object(install, "run_logging_schema_pack", return_value=1), patch.object(install, "run_fives_packs", return_value=1), \
