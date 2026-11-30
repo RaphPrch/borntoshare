@@ -106,12 +106,16 @@
   onMount(async () => {
     void loadMeasures();
     try {
-      const overview = await apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`);
+      // Every call at once: none needs another
+      const [overview, changed, inventory] = await Promise.all([
+        apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`),
+        apiGetData<Changes>(fetch, `/modules/fives/storage-roots/${rootId}/changes`).catch(() => null),
+        apiGetData<{ files: InvFile[]; duplicates: Group[] }>(fetch, `/modules/fives/storage-roots/${rootId}/files`).catch(() => null)
+      ]);
       name = String(overview?.storage_root_name ?? overview?.name ?? `#${rootId}`);
       path = String(overview?.root_path ?? '');
       stats = (overview?.content as Stats) ?? null;
-      changes = await apiGetData<Changes>(fetch, `/modules/fives/storage-roots/${rootId}/changes`).catch(() => null);
-      const inventory = await apiGetData<{ files: InvFile[]; duplicates: Group[] }>(fetch, `/modules/fives/storage-roots/${rootId}/files`).catch(() => null);
+      changes = changed;
       invFiles = inventory?.files ?? [];
       invDuplicates = inventory?.duplicates ?? [];
     } catch {
