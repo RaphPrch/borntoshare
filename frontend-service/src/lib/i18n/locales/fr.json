@@ -5861,5 +5861,7 @@
   "Type of request": "Type de demande",
   "Room": "Espace",
   "Choose a request in the list to see it and decide.": "Choisissez une demande dans la liste pour la voir et décider.",
-  "No request for more room is waiting.": "Aucune demande d'espace en attente."
+  "No request for more room is waiting.": "Aucune demande d'espace en attente.",
+  "This page could not be shown.": "Cette page n'a pas pu s'afficher.",
+  "The error was recorded. Try again, or reload the page.": "L'erreur a été enregistrée. Réessayez, ou rechargez la page."
 }
