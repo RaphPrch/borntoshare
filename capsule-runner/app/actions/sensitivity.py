@@ -21,10 +21,14 @@ from app.actions.smb import _LS_ENTRY, _classify_smb_error, run_samba
 # 5: a card written in one block only with the length and network of a real card, never inside an identifier
 RULES_VERSION = 5
 MAX_LISTED = 300_000
-# Files whose content is read in one pass (the next pass, queued by the core, goes on)
+# Files whose content is read by batch; a pass reads batch after batch within its budget (the next pass, queued by
+# the core, goes on): each pass lists the whole share again, so a pass reads as much as its budget allows
 MAX_READ_FILES = 1000
 MAX_FILE_BYTES = 1024 * 1024
 MAX_READ_BYTES = 50 * 1024 * 1024
+MAX_CANDIDATES = 10_000
+READ_BUDGET_SECONDS = 600
+MAX_PASS_READ_BYTES = 500 * 1024 * 1024
 MAX_FINDINGS = 100
 # Files fetched per smbclient call (each « get » line is up to ~600 bytes; an argument holds ~128 KB)
 GET_BATCH = 100
@@ -390,7 +394,7 @@ def scan_smb_sensitivity(params: dict):
             server = sensitivity_listing(
                 share=share, path=rel_path, name_patterns=[pattern.pattern for _c, _l, pattern in NAME_RULES],
                 text_extensions=sorted(TEXT_EXTENSIONS), text_names=sorted(TEXT_NAMES), max_file_bytes=MAX_FILE_BYTES,
-                since=since_iso if since is not None else None, cursor_path=cursor, known_paths=known, candidates=MAX_READ_FILES * 2,
+                since=since_iso if since is not None else None, cursor_path=cursor, known_paths=known, candidates=MAX_CANDIDATES,
                 timeout=max(timeout, 600),
                 connection={"host": host, "server_name": params.get("server_name"), "username": username, "password": password,
                             "domain": str(params.get("domain") or ""), "kdc_hint": params.get("kdc_host")})
@@ -425,22 +429,34 @@ def scan_smb_sensitivity(params: dict):
     for path in name_hits:
         findings.extend(name_findings(path))
 
+    # Every file read in this pass, in the order of the candidates (the cursor of the next pass follows it)
     chosen: list[tuple[str, int, float | None]] = []
-    total = 0
-    for item in candidates:
-        if len(chosen) >= MAX_READ_FILES or total + item[1] > MAX_READ_BYTES:
-            break
-        chosen.append(item)
-        total += item[1]
-
     files_read = 0
     bytes_read = 0
     read_paths: list[str] = []
+    read_started = time.monotonic()
+    next_item = 0
+    planned_bytes = 0  # sizes listed of the files taken in this pass (the cap of the pass)
     workdir = tempfile.mkdtemp(prefix="b2s-sens-")
     try:
-        if chosen:
+        # At least one batch, so that every pass moves on; then as long as the time of the pass allows
+        while next_item < len(candidates) and not truncated and (not chosen or time.monotonic() - read_started < READ_BUDGET_SECONDS):
+            batch: list[tuple[str, int, float | None]] = []
+            total = 0
+            while next_item < len(candidates) and len(batch) < MAX_READ_FILES:
+                size = candidates[next_item][1]
+                if total + size > MAX_READ_BYTES or planned_bytes + total + size > MAX_PASS_READ_BYTES:
+                    break
+                batch.append(candidates[next_item])
+                total += size
+                next_item += 1
+            if not batch:
+                break
+            offset = len(chosen)
+            chosen.extend(batch)
+            planned_bytes += total
             # By batches: one smbclient argument holds at most ~128 KB (E2BIG « Argument list too long » beyond)
-            items = list(enumerate(chosen))
+            items = list(enumerate(batch, start=offset))
             for start in range(0, len(items), GET_BATCH):
                 gets = "; ".join(f'get "{path}" "{os.path.join(workdir, f"{index:05d}")}"' for index, (path, _size, _stamp) in items[start:start + GET_BATCH])
                 try:
@@ -449,12 +465,13 @@ def scan_smb_sensitivity(params: dict):
                 except subprocess.TimeoutExpired:
                     truncated = True
                     break
-            for index, (path, _size, _stamp) in enumerate(chosen):
+            for index, (path, _size, _stamp) in items:
                 local = os.path.join(workdir, f"{index:05d}")
                 if not os.path.exists(local):
                     continue
                 with open(local, "rb") as handle:
                     raw = handle.read(MAX_FILE_BYTES)
+                os.remove(local)
                 files_read += 1
                 bytes_read += len(raw)
                 read_paths.append(path)
