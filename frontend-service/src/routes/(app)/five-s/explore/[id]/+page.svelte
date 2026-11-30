@@ -129,16 +129,17 @@
 
   onMount(async () => {
     try {
-      const overview = await apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`);
-      rootName = String(overview?.storage_root_name ?? `#${rootId}`);
-      rootPath = String(overview?.root_path ?? '');
-      junk = { bytes: Number(overview?.content?.junk?.bytes ?? 0), files: Number(overview?.content?.junk?.files ?? 0) };
+      // Every call at once: none needs another (the overview only gives the name and the figures)
       void apiGetData<Scores>(fetch, `/modules/fives/storage-roots/${rootId}/scores`).then((data) => (scores = data)).catch(() => null);
-      const [first, scan, dups] = await Promise.all([
+      const [overview, first, scan, dups] = await Promise.all([
+        apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`),
         load(null),
         apiGetData<Scanner>(fetch, `/modules/fives/storage-roots/${rootId}/scanner`).catch(() => null),
         apiGetData<{ groups: Group[] }>(fetch, `/modules/fives/storage-roots/${rootId}/duplicate-groups`).catch(() => null)
       ]);
+      rootName = String(overview?.storage_root_name ?? `#${rootId}`);
+      rootPath = String(overview?.root_path ?? '');
+      junk = { bytes: Number(overview?.content?.junk?.bytes ?? 0), files: Number(overview?.content?.junk?.files ?? 0) };
       level = first;
       scanner = scan;
       groups = dups?.groups ?? [];
