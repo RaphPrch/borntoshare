@@ -1,5 +1,5 @@
 /**
- * Access Explorer: the sentence that explains one way an account or a group reaches a folder, and the limits of what
+ * Permissions of a folder (« why »): the sentence that explains one way an account or a group reaches a folder, and the limits of what
  * is known. Pure: it returns the sentence keys and their values, the page translates them (t) — and the tests read them.
  */
 

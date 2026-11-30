@@ -406,7 +406,7 @@
 <div class="tb">
   <header class="sg-head">
     <div class="sg-title">
-      <h1>{t('Folders')}</h1>
+      <h1 class="visually-hidden">{t('Folders')}</h1>
       <p>{t('{folders} folders · {count} to review', { folders: zoned.length, count: counters[1].count })}</p>
     </div>
     <div class="sg-search-wrap">

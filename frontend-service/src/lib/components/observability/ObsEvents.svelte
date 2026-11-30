@@ -16,8 +16,7 @@
   import Drawer from '#lib/components/ui/Drawer.svelte';
   import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { csvFilename, downloadCsv } from '#lib/utils/csv.ts';
-  import { formatActivityItem } from '#lib/activity/format.ts';
-  import EvidencePackDialog from './EvidencePackDialog.svelte';
+  import { formatActivityItem, isLaunchEvent } from '#lib/activity/format.ts';
   import { reportUiError } from '#lib/errors/index.ts';
   import { searchEvents, type EventSearch, type ObsPeriod } from '#lib/api/observability.ts';
   import type { StatusVariant } from '#lib/utils/status.ts';
@@ -33,8 +32,6 @@
   let { period = '24h', initialOutcome = '', initialModule = '' }: Props = $props();
 
   let items: Record<string, unknown>[] = $state([]);
-  // Audit evidence pack (ZIP built by core-service)
-  let evidenceOpen = $state(false);
   let total = $state(0);
   let modules: string[] = $state([]);
   let page = $state(1);
@@ -129,6 +126,8 @@
     const sev = String(entry.severity ?? '').toLowerCase();
     if (failed(entry) || ['critical', 'error', 'high'].includes(sev)) return { label: failed(entry) ? t('Failure') : t('Error'), variant: 'error' };
     if (sev === 'warning') return { label: t('Warning'), variant: 'warning' };
+    // Only handed to the worker: its end (done or failed) is its own event
+    if (isLaunchEvent(entry)) return { label: t('Launched'), variant: 'info' };
     return { label: t('Success'), variant: 'success' };
   }
 
@@ -228,11 +227,7 @@
     <button type="button" class="b2s-btn b2s-btn-secondary b2s-toolbar__end" onclick={exportCsv} disabled={exporting || total === 0}>
       <i class={`bi ${exporting ? 'bi-hourglass-split' : 'bi-download'}`} aria-hidden="true"></i>{t('Export CSV')}
     </button>
-    <button type="button" class="b2s-btn b2s-btn-secondary" onclick={() => (evidenceOpen = true)} title={t('A ZIP of CSV files with the SHA-256 of each file: audit log, requests, review decisions.')}>
-      <i class="bi bi-file-earmark-zip" aria-hidden="true"></i>{t('Audit evidence pack')}
-    </button>
   </div>
-  <EvidencePackDialog open={evidenceOpen} onClose={() => (evidenceOpen = false)} />
 
   {#if loadError}
     <InlineAlert tone="error">{loadError}</InlineAlert>

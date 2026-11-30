@@ -18,6 +18,15 @@ type ActivityCardItem = {
   badgeClass?: string;
 };
 
+/**
+ * An event that only says a task was started (« …_requested », « …_queued », « …_started »): its « success » means the
+ * task was handed to the worker, not that it was done. Its end has its own event (done or failed).
+ */
+export function isLaunchEvent(ev: { action?: unknown; outcome?: unknown; result?: unknown }): boolean {
+  const outcome = String(ev?.outcome ?? ev?.result ?? '').toLowerCase();
+  return /[._](requested|queued|started)$/.test(String(ev?.action ?? '')) && !['failure', 'failed', 'error', 'denied'].includes(outcome);
+}
+
 export function formatActivityItem(ev: ActivityEvent): ActivityCardItem {
   const r = renderActivity(ev as any);
 
@@ -25,7 +34,7 @@ export function formatActivityItem(ev: ActivityEvent): ActivityCardItem {
   const variant: ActivityCardItem['variant'] =
     r.badge.kind === 'critical' ? 'warn' :
     r.badge.kind === 'admin' ? 'warn' :
-    outcome === 'success' ? 'ok' : 'soft';
+    outcome === 'success' && !isLaunchEvent(ev as any) ? 'ok' : 'soft';
 
   return {
     title: r.title,

@@ -176,15 +176,6 @@
       <span class="jr-kick">{today}{name ? ` · ${name}` : ''}</span>
       <h1>{headline}</h1>
       <p>{lede}</p>
-      <div class="jr-acts">
-        <!-- The figures of the data (coverage, availability, recommendations): one place, Insights & Recommendations -->
-        <a class="b2s-btn b2s-btn-secondary" href="/insights"><i class="bi bi-speedometer2" aria-hidden="true"></i>{t('Data overview')}</a>
-        {#if neverRoots.length}
-          <button type="button" class="b2s-btn b2s-btn-primary" disabled={measuring} onclick={measureNever}>
-            <i class="bi bi-rulers" aria-hidden="true"></i>{t('Measure {count} folder(s)', { count: neverRoots.length })}
-          </button>
-        {/if}
-      </div>
     </div>
   </div>
 
@@ -245,8 +236,7 @@
   .jr-kick { color: var(--b2s-color-text-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
   .jr-hero h1 { margin: 10px 0 0; color: var(--b2s-color-heading); font-size: 30px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
   .jr-hero p { margin: 8px 0 0; max-width: 680px; color: var(--b2s-color-text-muted); font-size: 15px; line-height: 1.5; }
-  .jr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .jr-body .jr-acts { margin-top: 0; }
+  .jr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .jr-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .jr-cols > :is(div, aside) { min-width: 0; padding: 18px 22px; border: 1px solid var(--b2s-color-border-soft); border-radius: var(--b2s-radius-lg); background: var(--b2s-color-surface); box-shadow: var(--b2s-shadow-sm); }
   @media (max-width: 1000px) { .jr-cols { grid-template-columns: minmax(0, 1fr); } }

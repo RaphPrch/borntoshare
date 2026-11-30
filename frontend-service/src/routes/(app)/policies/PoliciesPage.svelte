@@ -222,11 +222,8 @@
 
 <section class="pl">
   <header class="pl__top">
-    <div>
-      <h1>{t('Policies')}</h1>
-      <p>{t('When folders match a condition, BornToShare acts: tag, alert in Monitoring, notice to the guardians.')}</p>
-    </div>
-    <button type="button" class="b2s-btn b2s-btn-primary" onclick={() => edit(null)}><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('New policy')}</button>
+    <h1 class="visually-hidden">{t('Policies')}</h1>
+    <div class="v2-head__act"><button type="button" class="b2s-btn b2s-btn-primary" onclick={() => edit(null)}><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('New policy')}</button></div>
   </header>
 
   {#if policies.length}
@@ -387,8 +384,6 @@
 <style>
   .pl { padding: var(--b2s-page-padding, 24px 28px); display: flex; flex-direction: column; gap: 20px; }
   .pl__top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  .pl__top h1 { margin: 0; font-size: var(--b2s-fs-overview-title, 38px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
-  .pl__top p { margin: 6px 0 0; color: var(--b2s-color-text-muted); font-size: 15px; }
   .pl__list { display: flex; flex-direction: column; gap: 10px; }
   .pc { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding: 16px 18px; border: 1px solid var(--b2s-color-border); border-radius: var(--b2s-radius-lg); background: var(--b2s-color-surface); }
   .pc.is-off { opacity: 0.7; }

@@ -136,10 +136,7 @@
 
 <section class="v2 rl">
   <div class="v2-head">
-    <div>
-      <h1>{t('Access reviews')}</h1>
-      <p>{t('At a given time, every person who reaches a folder is listed for its guardians, who keep or remove each access. The closed review is the evidence of the control.')}</p>
-    </div>
+    <h1 class="visually-hidden">{t('Access reviews')}</h1>
     {#if isAdmin}<div class="v2-head__act"><button type="button" class="b2s-btn b2s-btn-primary" onclick={openForm}><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('Open a review')}</button></div>{/if}
   </div>
 
