@@ -5862,6 +5862,6 @@
   "Room": "Espace",
   "Choose a request in the list to see it and decide.": "Choisissez une demande dans la liste pour la voir et décider.",
   "No request for more room is waiting.": "Aucune demande d'espace en attente.",
-  "This page could not be shown.": "Cette page n'a pas pu s'afficher.",
-  "The error was recorded. Try again, or reload the page.": "L'erreur a été enregistrée. Réessayez, ou rechargez la page."
+  "State of the measure of {date}.": "État de la mesure du {date}.",
+  "Read the current state on the server": "Lire l'état actuel sur le serveur"
 }
