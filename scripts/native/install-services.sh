@@ -23,6 +23,7 @@ SECRETS="$ETC/secrets"
 USER_NAME=b2s
 
 AUTH_PORT=$(env_value B2S_AUTH_PORT 8101)
+ANALYTICS_PORT=$(env_value B2S_ANALYTICS_PORT 8460)
 CORE_PORT=$(env_value B2S_CORE_PORT 8102)
 FIVES_PORT=$(env_value B2S_FIVES_PORT 8105)
 AGENT_PORT=$(env_value B2S_AGENT_PORT 8180)
@@ -69,6 +70,11 @@ do_secrets() {
   if [ ! -f "$SECRETS/b2s_redis" ]; then
     head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$SECRETS/b2s_redis"
     echo "secret b2s_redis : généré"
+  fi
+  # The token between the 5S module and fives-analytics (its inventory in DuckDB): with the module only
+  if [ -f "$SECRETS/b2s_db_fives" ] && [ ! -f "$SECRETS/b2s_analytics_token" ]; then
+    head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 > "$SECRETS/b2s_analytics_token"
+    echo "secret b2s_analytics_token : généré"
   fi
   for name in b2s_db_core b2s_db_migrate; do
     [ -f "$SECRETS/$name" ] || { echo "secret $name absent : lancer d'abord le wizard (make wizard)" >&2; exit 1; }
@@ -127,7 +133,8 @@ env_file() {  # name; lines NAME=value on stdin
   owner "root:$USER_NAME" "$ETC/env/$1.env"
 }
 
-unit() {  # unit description command service-dir
+unit() {  # unit description command service-dir [env-name] [writable-path]
+  local env_name="${5:-$4}" writable="${6:-}"
   install -d "$UNITS"
   cat > "$UNITS/$1.service" <<UNIT
 [Unit]
@@ -140,8 +147,9 @@ PartOf=borntoshare.target
 User=$USER_NAME
 Group=$USER_NAME
 WorkingDirectory=/opt/borntoshare/app/$4
-EnvironmentFile=/etc/borntoshare/env/$4.env
+EnvironmentFile=/etc/borntoshare/env/$env_name.env
 ExecStart=$3
+${writable:+ReadWritePaths=$writable}
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes
@@ -228,7 +236,10 @@ FIVES_DB_PORT=$(env_value DB_PORT 3306)
 FIVES_DB_USER=$(env_value FIVES_DB_USER b2s_fives)
 FIVES_DB_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_db_fives
 FIVES_DB_NAME=$(env_value FIVES_DB_NAME b2s_fives)
-FIVES_INVENTORY_DB_NAME=$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)"
+FIVES_INVENTORY_DB_NAME=$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)
+ANALYTICS_URL=$(env_value B2S_ANALYTICS_URL "http://127.0.0.1:$ANALYTICS_PORT")
+ANALYTICS_TOKEN_FILE=/etc/borntoshare/secrets/b2s_analytics_token
+ANALYTICS_CA=$(env_value B2S_ANALYTICS_CA)"
     env_file fives-service <<ENV
 $common
 B2S_CORE_URL=http://127.0.0.1:$CORE_PORT
@@ -242,6 +253,19 @@ SCANNER_ID=$(env_value FIVES_SCANNER_ID scanner-1)
 B2S_SERVICE_TOKEN=$(env_value B2S_TOKEN_FIVES)
 $fives_env
 ENV
+    # The inventory in DuckDB on this host when no database server is named for it (B2S_ANALYTICS_HOST)
+    if [ -z "$(env_value B2S_ANALYTICS_HOST)" ]; then
+      install -d -m 0750 "$VAR/analytics"
+      owner "$USER_NAME:$USER_NAME" "$VAR/analytics"
+      env_file fives-analytics <<ENV
+TZ=Europe/Paris
+PYTHONUNBUFFERED=1
+ANALYTICS_DB_PATH=/var/lib/borntoshare/analytics/fives.duckdb
+ANALYTICS_TOKEN_FILE=/etc/borntoshare/secrets/b2s_analytics_token
+ANALYTICS_BIND=127.0.0.1
+ANALYTICS_PORT=$ANALYTICS_PORT
+ENV
+    fi
   fi
 
   # Redis of the system, its own instance (its password in a file only b2s reads)
@@ -290,6 +314,10 @@ UNIT
   unit b2s-scans "parcours des dossiers" "$bin/capsule-runner/venv/bin/python -m dramatiq app.jobs.tasks --queues capsule_scans --processes 1 --threads 2" capsule-runner
   units="b2s-redis b2s-auth b2s-core b2s-agent b2s-jobs b2s-scans"
   if [ -n "$fives" ]; then
+    if [ -z "$(env_value B2S_ANALYTICS_HOST)" ]; then
+      unit b2s-analytics "inventaire 5S (DuckDB)" "$bin/fives-service/venv/bin/python -m app.analytics serve" fives-service fives-analytics /var/lib/borntoshare/analytics
+      units="$units b2s-analytics"
+    fi
     unit b2s-fives "module 5S" "$bin/fives-service/venv/bin/python -m uvicorn app.main:app --host $API_BIND --port $FIVES_PORT" fives-service
     unit b2s-scanner "scanner du module 5S" "$bin/fives-scanner/venv/bin/python -m scanner" fives-scanner
     units="$units b2s-fives b2s-scanner"

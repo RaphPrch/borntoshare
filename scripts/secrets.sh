@@ -60,6 +60,11 @@ if ! has_secret b2s_redis; then
   head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 | put b2s_redis
   echo "secret b2s_redis: generated"
 fi
+# The token between the 5S module and fives-analytics (the inventory in DuckDB): with the module only
+if has_secret b2s_db_fives && ! has_secret b2s_analytics_token; then
+  head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 | put b2s_analytics_token
+  echo "secret b2s_analytics_token: generated"
+fi
 for required in b2s_db_core b2s_db_migrate; do
   has_secret "$required" || { echo "secret $required missing: run the wizard first (make wizard)" >&2; exit 1; }
 done

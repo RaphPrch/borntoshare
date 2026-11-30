@@ -206,13 +206,42 @@ services:
       FIVES_DB_PASSWORD_FILE: /run/secrets/b2s_db_fives
       FIVES_DB_NAME: ${FIVES_DB_NAME:-b2s_fives}
       FIVES_INVENTORY_DB_NAME: ${FIVES_INVENTORY_DB_NAME:-b2s_fives_inventory}
+      # The inventory in DuckDB (fives-analytics): here, or on the database server (B2S_ANALYTICS_URL, HTTPS)
+      ANALYTICS_URL: ${B2S_ANALYTICS_URL:-http://fives-analytics:8460}
+      ANALYTICS_TOKEN_FILE: /run/secrets/b2s_analytics_token
+      ANALYTICS_CA: ${B2S_ANALYTICS_CA_IN_CONTAINER:-}
     secrets:
       - {source: b2s_db_fives, uid: "10005", mode: "0400"}
+      - {source: b2s_analytics_token, uid: "10005", mode: "0400"}
     expose: ["8000"]
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
     networks: [app, data]
+
+  # The inventory of the 5S module in DuckDB: the only process of its file (python -m app.analytics serve, image of
+  # fives-service). On this server when B2S_ANALYTICS_HOST is empty (profile fives-analytics-local, chosen by make
+  # deploy); otherwise on the database server, pushed over SSH by scripts/analytics/push.sh.
+  fives-analytics:
+    <<: *hardening
+    container_name: fives-analytics
+    image: b2s-fives-service:latest
+    profiles: [fives-analytics-local]
+    command: ["python", "-m", "app.analytics", "serve"]
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      ANALYTICS_DB_PATH: /data/fives.duckdb
+      ANALYTICS_TOKEN_FILE: /run/secrets/b2s_analytics_token
+      ANALYTICS_MEMORY_LIMIT: ${ANALYTICS_MEMORY_LIMIT:-2GB}
+    secrets:
+      - {source: b2s_analytics_token, uid: "10005", mode: "0400"}
+    volumes:
+      - fives-analytics-data:/data:U
+    expose: ["8460"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8460/health', timeout=3)"]
+    networks: [data]
 
   # Scanner of the 5S module: walks the folders ON their Windows file servers (WinRM, Kerberos, no agent), from the
   # queue in b2s_fives; several instances possible (one per site: SCANNER_ID). Built from the root of the repository
@@ -236,8 +265,12 @@ services:
       FIVES_DB_PASSWORD_FILE: /run/secrets/b2s_db_fives
       FIVES_DB_NAME: ${FIVES_DB_NAME:-b2s_fives}
       FIVES_INVENTORY_DB_NAME: ${FIVES_INVENTORY_DB_NAME:-b2s_fives_inventory}
+      ANALYTICS_URL: ${B2S_ANALYTICS_URL:-http://fives-analytics:8460}
+      ANALYTICS_TOKEN_FILE: /run/secrets/b2s_analytics_token
+      ANALYTICS_CA: ${B2S_ANALYTICS_CA_IN_CONTAINER:-}
     secrets:
       - {source: b2s_db_fives, uid: "10006", mode: "0400"}
+      - {source: b2s_analytics_token, uid: "10006", mode: "0400"}
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import os, time; assert time.time() - os.path.getmtime('/tmp/scanner-alive') < 120"]
@@ -336,6 +369,8 @@ secrets:
     external: true
   b2s_db_fives:
     external: true
+  b2s_analytics_token:
+    external: true
 
 networks:
   app:
@@ -350,3 +385,5 @@ networks:
 volumes:
   redis-data:
     name: b2s-redis-data
+  fives-analytics-data:
+    name: b2s-fives-analytics

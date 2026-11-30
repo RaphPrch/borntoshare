@@ -42,10 +42,15 @@ SERVICES="core-service capsule-runner auth-service"
 COMPOSE="podman-compose -f podman-compose.yml"
 [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
 FIVES=""
+ANALYTICS_HOST=""
 if has_secret b2s_db_fives; then
   FIVES=1
   SERVICES="$SERVICES fives-service fives-scanner"
   COMPOSE="${COMPOSE/podman-compose /podman-compose --profile fives }"
+  # The inventory of the module in DuckDB (fives-analytics): on this server, or on the database server
+  # (B2S_ANALYTICS_HOST, pushed over SSH by scripts/analytics/push.sh)
+  ANALYTICS_HOST="$(env_value B2S_ANALYTICS_HOST)"
+  [ -n "$ANALYTICS_HOST" ] || COMPOSE="${COMPOSE/--profile fives /--profile fives --profile fives-analytics-local }"
 fi
 # A 5S measure running would be cut by the restart (its walk is lost, its result may not reach the core): wait
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
@@ -109,6 +114,16 @@ else
   $COMPOSE build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
+  # fives-analytics before the module (it reads and writes its inventory there), then its inventory copied from
+  # MariaDB once (checked by counts, marked in b2s_fives)
+  if [ -n "$FIVES" ]; then
+    if [ -z "$ANALYTICS_HOST" ]; then
+      $COMPOSE up -d --force-recreate --no-deps fives-analytics
+    else
+      scripts/analytics/push.sh
+    fi
+    scripts/analytics/ready.sh "$COMPOSE"
+  fi
   $COMPOSE up -d --force-recreate --no-deps $SERVICES
   # Hybrid: the container of the interface of an earlier installation in containers is stopped (httpd replaces it)
   if [ "$MODE" = hybrid ] && podman container exists frontend-service; then
