@@ -100,3 +100,12 @@ rmdir "$TARGET/.secrets"
 } > "$TARGET/MANIFEST"
 complete=1
 echo "Sauvegarde complète : $TARGET"
+
+# ---- retention (B2S_BACKUP_KEEP=<n>, set by scripts/backup-schedule.sh) ----
+# Only in the directory of the backups by date, only complete ones (with their MANIFEST), never the one just made
+KEEP="${B2S_BACKUP_KEEP:-0}"
+if [ "$KEEP" -gt 0 ] 2>/dev/null && [ "$(dirname "$TARGET")" = backups ]; then
+  for old in $(ls -1d backups/[0-9]*-[0-9]* 2>/dev/null | grep -v '\.incomplete$' | sort -r | tail -n +$((KEEP + 1))); do
+    [ "$old" != "$TARGET" ] && [ -f "$old/MANIFEST" ] && rm -rf -- "$old" && echo "Ancienne sauvegarde retirée : $old"
+  done
+fi
