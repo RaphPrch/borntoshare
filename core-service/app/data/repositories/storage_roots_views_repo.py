@@ -494,8 +494,9 @@ class StorageRootsViewsRepo(SQLViewRepo):
         *,
         zone_id: int | None = None,
         storage_endpoint_id: int | None = None,
+        storage_root_id: int | None = None,
     ) -> list[dict]:
-        """Global contextual list (tree / browsing).
+        """Global contextual list (tree / browsing); one folder only with storage_root_id.
 
         Backed by base tables (v4 minimal).
         """
@@ -509,6 +510,9 @@ class StorageRootsViewsRepo(SQLViewRepo):
         if storage_endpoint_id is not None:
             where.append("storage_endpoint_id = :storage_endpoint_id")
             params["storage_endpoint_id"] = int(storage_endpoint_id)
+        if storage_root_id is not None:
+            where.append("storage_root_id = :storage_root_id")
+            params["storage_root_id"] = int(storage_root_id)
 
         sql = """
             SELECT
