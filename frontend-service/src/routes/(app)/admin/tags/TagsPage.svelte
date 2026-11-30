@@ -211,11 +211,8 @@
 {:else}
   <section class="tg">
     <header class="tg__top">
-      <div>
-        <h1>{t('Tags')}</h1>
-        <p>{t('Classify the folders to find and govern them more easily.')}</p>
-      </div>
-      <button type="button" class="b2s-btn b2s-btn-primary" onclick={() => openForm(null)}><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('Create a tag')}</button>
+      <h1 class="visually-hidden">{t('Tags')}</h1>
+      <div class="v2-head__act"><button type="button" class="b2s-btn b2s-btn-primary" onclick={() => openForm(null)}><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('Create a tag')}</button></div>
     </header>
 
     <div class="b2s-stat-tiles tg__tiles">
@@ -414,8 +411,6 @@
 <style>
   .tg { padding: var(--b2s-page-padding, 24px 28px); display: flex; flex-direction: column; gap: 16px; }
   .tg__top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  .tg__top h1 { margin: 0; font-size: var(--b2s-fs-overview-title, 38px); line-height: 1.05; font-weight: 600; letter-spacing: -0.03em; }
-  .tg__top p { margin: 6px 0 0; color: var(--b2s-color-text-muted); font-size: 15px; }
   .tg__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tg__tiles .b2s-stat-tile { text-align: left; text-decoration: none; color: inherit; }
   .tg__tiles .b2s-stat-tile > span:first-child { color: var(--b2s-color-text-muted); font-size: var(--b2s-fs-sm); }

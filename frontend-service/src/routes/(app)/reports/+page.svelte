@@ -27,12 +27,7 @@
 <svelte:head><title>Reports · BornToShare</title></svelte:head>
 
 <section class="v2 rp">
-  <div class="v2-head">
-    <div>
-      <h1>Reports</h1>
-      <p>{t('Storage, security, access and 5S reports, to print or save as PDF.')}</p>
-    </div>
-  </div>
+  <h1 class="visually-hidden">Reports</h1>
 
   {#if !reports}
     <div class="v2-sec"><LoadingState block skeleton="rows" rows={2} /></div>

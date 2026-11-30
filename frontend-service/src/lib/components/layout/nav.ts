@@ -49,14 +49,13 @@ export function buildNav(ctx: NavContext): NavSection[] {
       items: [
         // Adding folders: the « + » of the folder list (no button in the top bar)
         { href: '/storage-roots', label: 'Storage Roots', icon: 'bi-folder2-open' },
-        // Requests, reviews and (administrators, guardians) the Explorer: what a person or a group reaches, and why
-        ...(governance ? [{ href: '/access-requests', label: 'Access Management', icon: 'bi-shield-check', also: ['/access-reviews', '/access-explorer'], count: ctx.pending,
+        // Requests and (administrators, guardians) the access reviews
+        ...(governance ? [{ href: '/access-requests', label: 'Access Management', icon: 'bi-shield-check', also: ['/access-reviews'], count: ctx.pending,
             tabs: [{ href: '/access-requests', label: t('Requests'), menu: false },
-              ...(ctx.staff ? [{ href: '/access-reviews', label: t('Reviews') }, { href: '/access-explorer', label: t('Explorer') }] : [])] }] : []),
-        // Administrators: the platform (health, alerts, jobs) and, as a tab, what a manager sees; managers: their own view
+              ...(ctx.staff ? [{ href: '/access-reviews', label: t('Reviews') }] : [])] }] : []),
+        // One page: everything for an administrator (health, alerts, events, jobs), what concerns them for a guardian
         ...(ctx.admin
-          ? [{ href: '/observability', label: 'Governance Jobs', icon: 'bi-list-task', count: ctx.critical, danger: true,
-              tabs: [{ href: '/observability', label: t('Administrator view') }, { href: '/observability/mine', label: t('Manager view') }] }]
+          ? [{ href: '/observability', label: 'Governance Jobs', icon: 'bi-list-task', count: ctx.critical, danger: true }]
           : ctx.staff ? [{ href: '/observability/mine', label: 'Governance Jobs', icon: 'bi-list-task' }] : []),
         // Automations of the governance (tags, alerts, scans… on a rule): administrators
         ...(ctx.admin ? [{ href: '/policies', label: 'Policies', icon: 'bi-magic' }] : [])
@@ -66,7 +65,7 @@ export function buildNav(ctx: NavContext): NavSection[] {
       key: 'intelligence',
       label: 'Storage Intelligence',
       // The 5S module (licensed and switched on) brings Explorer, Inventory and Analytics; the recommendations and
-      // the audit evidence come from the governance and stay without it
+      // the cockpit of the data comes from the governance and stays without it
       items: ctx.staff
         ? [
             ...(fives
@@ -83,9 +82,7 @@ export function buildNav(ctx: NavContext): NavSection[] {
                 { href: '/insights/recommendations', label: t('Recommendations') },
                 ...(ctx.admin ? [{ href: '/insights/topology', label: t('Topology') }] : []),
                 ...(governance ? [{ href: '/insights/exposure', label: t('Exposure') }] : []),
-                { href: '/reports', label: t('Reports') }] },
-            // Audit evidence of the whole platform (administrators)
-            ...(ctx.admin ? [{ href: '/evidence', label: 'Evidence Center', icon: 'bi-file-earmark-zip' }] : [])
+                { href: '/reports', label: t('Reports') }] }
           ]
         : []
     },

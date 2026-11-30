@@ -152,11 +152,8 @@
 
 <section class="v2">
   <div class="v2-head">
-    <div>
-      <h1>{title}</h1>
-      <p>{t('Each measured folder, its trend and what there is to gain. Choose a folder, here or in the tree, to see its content.')}</p>
-    </div>
-    <button type="button" class="b2s-btn b2s-btn-secondary" onclick={exportRows} disabled={!shown.length}><i class="bi bi-download" aria-hidden="true"></i>{t('Export CSV')}</button>
+    <h1 class="visually-hidden">{title}</h1>
+    <div class="v2-head__act"><button type="button" class="b2s-btn b2s-btn-secondary" onclick={exportRows} disabled={!shown.length}><i class="bi bi-download" aria-hidden="true"></i>{t('Export CSV')}</button></div>
   </div>
 
   {#if park.loading && !park.folders.length}

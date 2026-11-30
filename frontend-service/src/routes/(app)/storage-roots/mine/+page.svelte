@@ -32,7 +32,7 @@
 
 <section class="b2s-page mine">
   <div class="v2-head">
-    <div><h1>{t('My folders')}</h1><p>{t('The folders you reach through your requests.')}</p></div>
+    <h1 class="visually-hidden">{t('My folders')}</h1>
     <div class="v2-head__act">
         <input class="b2s-input" aria-label={t('Search my folders')} placeholder={t('Search a folder…')} bind:value={query} />
         {#if $governanceEnabled}<a class="b2s-btn b2s-btn-primary" href="/access-requests/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('Request access')}</a>{/if}
