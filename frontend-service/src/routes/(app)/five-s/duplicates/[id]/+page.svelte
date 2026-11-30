@@ -70,11 +70,15 @@
   }
   onMount(async () => {
     try {
-      const overview = await apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`);
+      // Every call at once: none needs another
+      const [overview, found] = await Promise.all([
+        apiGetData<Record<string, any>>(fetch, `/storage-roots/${rootId}/overview`),
+        apiGetData<{ groups: Group[] }>(fetch, `/modules/fives/storage-roots/${rootId}/duplicate-groups`, folderPath ? { path: folderPath } : undefined),
+        loadMoves()
+      ]);
       rootName = String(overview?.storage_root_name ?? `#${rootId}`);
       rootPath = String(overview?.root_path ?? '');
-      groups = (await apiGetData<{ groups: Group[] }>(fetch, `/modules/fives/storage-roots/${rootId}/duplicate-groups`, folderPath ? { path: folderPath } : undefined))?.groups ?? [];
-      await loadMoves();
+      groups = found?.groups ?? [];
     } catch {
       error = t('Unable to load the duplicates of this folder.');
     } finally {
