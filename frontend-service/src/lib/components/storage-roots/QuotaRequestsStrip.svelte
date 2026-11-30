@@ -16,9 +16,12 @@
    * Approving sends the new quota to the server at once; a refusal is explained in the folder, where its note is asked.
    */
     isAdmin?: boolean;
+    /** Shown or not (Access requests › Room): it still loads, to give its count */
+    visible?: boolean;
+    onCount?: (count: number) => void;
   }
 
-  let { isAdmin = false }: Props = $props();
+  let { isAdmin = false, visible = true, onCount }: Props = $props();
 
   let rows: QuotaRequest[] = $state([]);
   let busyId: number | null = $state(null);
@@ -26,6 +29,7 @@
   onMount(load);
   async function load() {
     rows = await listQuotaRequests(fetch, 'pending').catch(() => []);
+    onCount?.(rows.length);
   }
   async function approve(row: QuotaRequest) {
     busyId = row.id;
@@ -41,7 +45,7 @@
   }
 </script>
 
-{#if rows.length}
+{#if visible && rows.length}
   <section class="qr" aria-label={t('Requests for more room')}>
     <header><i class="bi bi-speedometer2" aria-hidden="true"></i><h2>{t('Requests for more room')}</h2><b>{rows.length}</b></header>
     {#each rows as row (row.id)}
@@ -67,7 +71,8 @@
   .qr header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   .qr h2 { margin: 0; font-size: var(--b2s-fs-md); font-weight: 600; }
   .qr header b { padding: 0 8px; border-radius: var(--b2s-radius-pill); background: var(--b2s-color-warning-soft); color: var(--b2s-color-warning-strong); font-size: var(--b2s-fs-xs); }
-  .qr__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--b2s-color-border); }
+  /* The columns stay together (no wide gap between the folder and its buttons) */
+  .qr__row { display: grid; grid-template-columns: minmax(0, 520px) 170px auto; justify-content: start; align-items: center; gap: 24px; padding: 10px 0; border-top: 1px solid var(--b2s-color-border); }
   .qr__what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .qr__what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--b2s-color-text-muted); font-size: var(--b2s-fs-xs); }
   .qr__size { font-size: var(--b2s-fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
