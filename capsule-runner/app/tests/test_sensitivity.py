@@ -147,13 +147,32 @@ def test_only_the_files_changed_since_the_cursor_are_read_again(monkeypatch):
 
 
 def test_a_scan_over_its_budget_goes_on_where_it_stopped(monkeypatch):
-    monkeypatch.setattr(sens, "MAX_READ_FILES", 1)
+    # The pass may read 400 bytes: old.txt (100) fits, web.config (400) waits for the next pass
+    monkeypatch.setattr(sens, "MAX_PASS_READ_BYTES", 400)
     result, reads = _scan(monkeypatch, INCR)
     incremental = result["incremental"]
     assert incremental["full"] is True and reads == ["Finance\\old.txt"]
     assert incremental["complete"] is False and incremental["pending"] == 2 and incremental["next_cursor"] == "Finance\\old.txt"
     result, reads = _scan(monkeypatch, INCR, since=incremental["next_since"], cursor_path=incremental["next_cursor"])
     assert reads == ["Finance\\web.config"]
+
+
+def test_a_pass_reads_batch_after_batch_without_listing_again(monkeypatch):
+    # Batches of one file: the three changed files are read in the same pass (one listing, not three)
+    monkeypatch.setattr(sens, "MAX_READ_FILES", 1)
+    result, reads = _scan(monkeypatch, INCR)
+    incremental = result["incremental"]
+    assert reads == ["Finance\\old.txt", "Finance\\web.config", "Finance\\new.ini"]
+    assert incremental["complete"] is True and incremental["pending"] == 0 and incremental["next_cursor"] == ""
+
+
+def test_a_pass_stops_reading_when_its_time_is_spent(monkeypatch):
+    monkeypatch.setattr(sens, "MAX_READ_FILES", 1)
+    monkeypatch.setattr(sens, "READ_BUDGET_SECONDS", 0)
+    result, reads = _scan(monkeypatch, INCR)
+    # One batch all the same (every pass moves on), then the time of the pass is spent
+    assert reads == ["Finance\\old.txt"] and result["incremental"]["complete"] is False and result["incremental"]["pending"] == 2
+    assert result["incremental"]["next_cursor"] == "Finance\\old.txt"
 
 
 def test_new_rules_scan_everything_again(monkeypatch):
