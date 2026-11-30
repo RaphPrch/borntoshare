@@ -55,13 +55,29 @@ images() {
   fi
 }
 
+# The images of the version an upgrade starts from (B2S_LAB_FROM, main by default), built from its code and archived
+# apart; the :latest images are then built again from this working copy (images)
+images_from() {
+  local src="$CACHE/from-src" ref="${B2S_LAB_FROM:-main}"
+  say "images de la version de départ ($ref, $(git -C "$REPO" rev-parse --short "$ref"))"
+  rm -rf "$src" && mkdir -p "$src"
+  git -C "$REPO" archive "$ref" | tar -x -C "$src"
+  (cd "$src" && export INTERNAL_TOKEN=lab-build-only DB_HOST=lab-build-only &&
+    podman-compose -f podman-compose.yml build core-service auth-service capsule-runner frontend-service >/dev/null &&
+    podman-compose --profile wizard -f podman-compose.yml build wizard-ui >/dev/null)
+  rm -f "$CACHE/product-images-from.tar"
+  podman save -m -o "$CACHE/product-images-from.tar" "${PRODUCT_IMAGES[@]}"
+  echo "$ref $(git -C "$REPO" rev-parse --short "$ref")" > "$CACHE/product-images-from.ref"
+  rm -f "$CACHE/product-images.id"   # the :latest images are those of the old version now: archived again by images
+}
+
 # ---- one scenario ---------------------------------------------------------------------------------------------------
 setup_scenario() {
   SCEN="$1"
   # TOPO: the hosts of the scenario; « faults » breaks a hybrid installation one way at a time
   case "$SCEN" in containers) NET_N=31; TOPO=containers ;; hybrid) NET_N=32; TOPO=hybrid ;; faults) NET_N=33; TOPO=hybrid ;;
-    native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore)" >&2; exit 1 ;; esac
+    native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade)" >&2; exit 1 ;; esac
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
@@ -122,8 +138,15 @@ up() {
   # git stash create changes nothing; it prints nothing when the copy is clean
   local tree
   tree=$(git -C "$REPO" stash create)
-  git -C "$REPO" archive "${tree:-HEAD}" | tar -x -C "$RUN/repo"
-  git -C "$REPO" describe --always --dirty > "$RUN/commit"
+  if [ "$SCEN" = upgrade ]; then
+    # Installed first: the previous version, its own .env.example; this working copy replaces it later
+    git -C "$REPO" archive "${B2S_LAB_FROM:-main}" | tar -x -C "$RUN/repo"
+    echo "${tree:-HEAD}" > "$RUN/tree-new"
+    echo "$(cat "$CACHE/product-images-from.ref") → $(git -C "$REPO" describe --always --dirty)" > "$RUN/commit"
+  else
+    git -C "$REPO" archive "${tree:-HEAD}" | tar -x -C "$RUN/repo"
+    git -C "$REPO" describe --always --dirty > "$RUN/commit"
+  fi
   # Native: the wizard as its single executable when it is built (make wizard-binary), as a customer may receive it
   if [ "$TOPO" = native ] && [ -x "$REPO/dist/b2s-wizard" ]; then install -D -m 0755 "$REPO/dist/b2s-wizard" "$RUN/repo/dist/b2s-wizard"; fi
   local origin="http://lab-app:3000"
@@ -132,7 +155,7 @@ up() {
   # .env of a new installation (as the documentation asks: .env.example filled in), the wizard adds the rest
   sed -e "s|^INTERNAL_TOKEN=.*|INTERNAL_TOKEN=$(secret 48)|" -e "s|^PRINCIPAL_SIGNING_KEY=.*|PRINCIPAL_SIGNING_KEY=$(secret 48)|" \
       -e "s|^DB_HOST=.*|DB_HOST=lab-db|" -e "s|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|" \
-      "$REPO/.env.example" > "$RUN/repo/.env"
+      "$RUN/repo/.env.example" > "$RUN/repo/.env"
   chmod 0600 "$RUN/repo/.env"
 
   if [ "$TOPO" = native ]; then
@@ -146,7 +169,8 @@ up() {
   else
     podman run -d --privileged --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
       -v "$RUN/repo:/srv/borntoshare:z" -v "$RUN/storage:/var/lib/containers:z" \
-      -v "$CACHE/product-images.tar:/lab/images.tar:ro,z" localhost/b2s-lab-app-host >/dev/null
+      -v "$CACHE/$([ "$SCEN" = upgrade ] && echo product-images-from.tar || echo product-images.tar):/lab/images.tar:ro,z" \
+      -v "$CACHE/product-images.tar:/lab/images-new.tar:ro,z" localhost/b2s-lab-app-host >/dev/null
     check "hôte lab-app : images produit chargées (sans registre)" app podman load -q -i /lab/images.tar
   fi
 
@@ -179,7 +203,7 @@ plan_json() {
   fi
   # B2S_LAB_DRIVE: « screens » (default) plays the wizard by its screens in a browser, « api » calls its API
   jq -n --arg root "$(cat "$RUN/db-root.pw")" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
-     --arg drive "$([ "$SCEN" = faults ] && echo api || echo "${B2S_LAB_DRIVE:-screens}")" '{
+     --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" '{
     scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080",
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
     plan: {server: {host: "lab-db", port: 3306, user: "root", password: $root},
@@ -390,6 +414,38 @@ checks_uninstall() {
   esac
 }
 
+# ---- upgrade (8.2): the previous version installed and in use, then this one by make deploy ----
+checks_upgrade() {
+  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
+  check "mise à jour : version de départ en service" sh -c "cat '$RUN/commit'"
+  check "mise à jour : mot de passe chiffré en base avant (preuve de la clé)" core_py <<'PY'
+from app.core.db import SessionLocal
+from app.services.secret_store import store
+db = SessionLocal()
+print(store(db, "lab/upgrade-proof", "valeur-de-preuve"))
+db.commit()
+PY
+  podman exec "$P-db" sh -c "$db_root -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='borntoshare'\"" > "$RUN/tables-before" || true
+  # The new code over the old one, as an administrator does: .env, secrets/ and backups/ stay
+  check "mise à jour : code remplacé (.env, secrets et sauvegardes gardés)" sh -c "
+    cd '$RUN/repo' && find . -mindepth 1 -maxdepth 1 ! -name .env ! -name secrets ! -name backups -exec podman unshare rm -rf {} + &&
+    git -C '$REPO' archive '$(cat "$RUN/tree-new")' | tar -x -C '$RUN/repo' && ls '$RUN/repo' | tr '\n' ' '"
+  check "mise à jour : images de la nouvelle version chargées" app podman load -q -i /lab/images-new.tar
+  check "mise à jour : make deploy" app bash -c 'FORCE=1 make deploy > /tmp/deploy.out 2>&1; rc=$?; tail -6 /tmp/deploy.out; exit $rc'
+  checks_after_install
+  check "mise à jour : schéma complété par les paquets" podman exec "$P-db" sh -c "$db_root -e \"SELECT CONCAT('tables : $(cat "$RUN/tables-before" 2>/dev/null) avant, ', COUNT(*), ' après') FROM information_schema.tables WHERE table_schema='borntoshare'\""
+  check "mise à jour : données gardées (administrateur)" podman exec "$P-db" sh -c "$db_root -e \"SELECT CONCAT('administrateurs : ', COUNT(*)) FROM borntoshare.identities WHERE username = 'admin'\" | tee /dev/stderr | grep -q ': 1'"
+  check "mise à jour : mot de passe d'avant relu" core_py <<'PY'
+from app.core.db import SessionLocal
+from app.services.secret_store import resolve
+value = resolve(SessionLocal(), "sm://lab/upgrade-proof")
+print("relu :", "conforme" if value == "valeur-de-preuve" else "DIFFÉRENT")
+assert value == "valeur-de-preuve"
+PY
+  check "mise à jour : sonde de vie de la nouvelle version" app podman exec core-service python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/health/live').read().decode())"
+  check "mise à jour : interface servie après la mise à jour" app sh -c 'for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3000/login && echo "http://lab-app:3000/login 200" && exit 0; sleep 3; done; exit 1'
+}
+
 # ---- backup, loss of the server, restore (8.3): the data and the key of the stored passwords come back ----
 core_py() { app podman exec -i core-service python3 -; }
 checks_restore() {
@@ -439,6 +495,7 @@ down() {
 }
 
 run_scenario() {
+  [ "$1" = upgrade ] && images_from
   images
   setup_scenario "$1"
   down "$SCEN" 2>/dev/null || true
@@ -459,7 +516,7 @@ run_scenario() {
     checks_native
   else
     checks_after_install
-    case "$SCEN" in faults) checks_faults ;; restore) checks_restore ;; *) checks_resilience; checks_uninstall ;; esac
+    case "$SCEN" in faults) checks_faults ;; restore) checks_restore ;; upgrade) checks_upgrade ;; *) checks_resilience; checks_uninstall ;; esac
   fi
   echo "$((SECONDS - t0))" > "$RUN/duration"
   say "$SCEN : nettoyage"
@@ -474,7 +531,7 @@ run_scenario() {
 
 case "${1:-}" in
   images) images ;;
-  run) run_scenario "${2:?scénario : containers, hybrid, faults, native ou restore}" ;;
+  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore ou upgrade}" ;;
   down) down "${2:?scénario}" ;;
   report) python3 "$LAB/report.py" "$CACHE" ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
