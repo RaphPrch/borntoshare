@@ -596,10 +596,17 @@ def analyze_folder_aces(db: Session, root_id: int, entries: list[dict[str, Any]]
         if len(person["via"]) < 10:
             person["via"].append({**via, "rights": entry["rights"], "deny": entry["deny"], "inherited": entry["inherited"]})
 
+    # Windows often keeps several entries for one account (this folder, sub-folders, files…) that read the same once
+    # reduced to read/write/full: one line each (and the members of a group resolved once)
+    seen: set[tuple[str, str, bool, bool]] = set()
     for entry in (_scan_entry(item) for item in entries):
         who = entry["who"]
         if not who:
             continue
+        same = (who.lower(), str(entry["rights"]), bool(entry["deny"]), bool(entry["inherited"]))
+        if same in seen:
+            continue
+        seen.add(same)
         name = short_name(who)
         row: dict[str, Any] = {**entry, "kind": "unknown", "members": None}
         if who.upper().startswith("S-1-"):
