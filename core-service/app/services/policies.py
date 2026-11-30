@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -68,9 +70,34 @@ def _row(row: Any) -> dict[str, Any]:
     }
 
 
+# The whole list, kept a few seconds and computed once when several requests ask at the same time (5S page, insights,
+# policies): it takes 0.5 to 4 s on thousands of folders. Never the rights: each caller filters it for its person.
+FOLDER_ROWS_SECONDS = 15
+_rows_cache: dict[str, Any] = {"at": 0.0, "rows": None}
+_rows_lock = threading.Lock()
+
+
 def folder_rows(db: Session, *, root_id: int | None = None, zone_id: int | None = None) -> list[dict[str, Any]]:
     """Every governed folder with what the conditions look at (tags, guardians, alerts, size, sensitivity…);
-    only one folder (root_id) or one zone when asked: the whole list takes seconds on thousands of folders."""
+    only one folder (root_id) or one zone when asked: the whole list takes seconds on thousands of folders.
+    The whole list comes from a cache of FOLDER_ROWS_SECONDS; each caller gets its own rows."""
+    if root_id is None and zone_id is None:
+        with _rows_lock:
+            if _rows_cache["rows"] is None or time.monotonic() - _rows_cache["at"] > FOLDER_ROWS_SECONDS:
+                _rows_cache["rows"] = _folder_rows(db)
+                _rows_cache["at"] = time.monotonic()
+            cached = _rows_cache["rows"]
+        return [dict(row) for row in cached]
+    return _folder_rows(db, root_id=root_id, zone_id=zone_id)
+
+
+def forget_folder_rows() -> None:
+    """The next call reads the folders again (a folder added, removed or changed by this process)."""
+    with _rows_lock:
+        _rows_cache["rows"] = None
+
+
+def _folder_rows(db: Session, *, root_id: int | None = None, zone_id: int | None = None) -> list[dict[str, Any]]:
     from app.data.repositories.storage_roots_views_repo import StorageRootsViewsRepo
     from app.services.dfs_links import dfs_paths_and_replicas
 
