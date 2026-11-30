@@ -114,12 +114,7 @@
 <svelte:head><title>Storage Topology · BornToShare</title></svelte:head>
 
 <section class="v2 st">
-  <div class="v2-head">
-    <div>
-      <h1>Storage Topology</h1>
-      <p>{t('Zones, servers, volumes, shares, DFS namespaces and governed folders, with the state of their last collection.')}</p>
-    </div>
-  </div>
+  <h1 class="visually-hidden">Storage Topology</h1>
 
   {#if error}<InlineAlert tone="error">{error}</InlineAlert>{/if}
 

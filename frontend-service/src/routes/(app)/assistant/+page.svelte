@@ -70,7 +70,7 @@
     if (await copyText(lines.join('\n'))) toast.success(t('Copied: paste it in Excel or an e-mail.'));
   }
 
-  // /assistant?q=… (from the dashboard, the search, Access Explorer; /pilot?q=… redirects here): asked at once
+  // /assistant?q=… (from the dashboard, the search; /pilot?q=… redirects here): asked at once
   onMount(() => {
     const q = page.url.searchParams.get('q');
     if (q) void ask(q);
@@ -80,9 +80,7 @@
 
 <section class="v2 pl">
   <div class="pl-hero">
-    <span class="pl-kick">Workspace</span>
-    <h1>Assistant</h1>
-    <p>{t('Ask a question on your folders, the people who reach them, their measures: the answer comes as a list, ready to export. Ask for a tag to be put or taken off: the folders are listed first, nothing changes before « Apply ».')}</p>
+    <h1 class="visually-hidden">Assistant</h1>
     <form class="pl-ask" onsubmit={(event) => { event.preventDefault(); void ask(draft); }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
       <input type="text" bind:value={draft} placeholder={t('Export all the users of the folder Finance…')} aria-label={t('Your question')} disabled={busy} />
@@ -151,9 +149,6 @@
 
 <style>
   .pl-hero { display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 22px; background: var(--b2s-color-surface-soft); }
-  .pl-kick { color: var(--b2s-accent-strong); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
-  .pl-hero h1 { margin: 0; font-size: 52px; font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
-  .pl-hero p { margin: 0; color: var(--b2s-color-text-muted); font-size: 16px; line-height: 1.55; }
   .pl-more { margin: 0; color: var(--b2s-color-text-muted); font-size: 13px; }
   .pl-ask { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 6px 6px 18px; border: 1px solid var(--b2s-color-border-soft); border-radius: 16px; background: #fff; color: var(--b2s-color-text-muted); }
   .pl-ask:focus-within { border-color: var(--b2s-accent-strong); box-shadow: 0 0 0 3px rgba(18, 59, 73, 0.1); }

@@ -145,12 +145,7 @@
 </script>
 
 <section class="v2 fs">
-  <div class="v2-head">
-    <div>
-      <h1>Analytics</h1>
-      <p>{t('The 5S of a zone, a server or a folder: choose it in the tree, everything is computed again.')}</p>
-    </div>
-  </div>
+  <h1 class="visually-hidden">Analytics</h1>
 
   {#if error}
     <InlineAlert tone="error">{error}</InlineAlert>

@@ -48,9 +48,7 @@
 </script>
 
 <div class="b2s-adv">
-  <div class="v2-head">
-    <div><h1>{header.title}</h1>{#if header.subtitle}<p>{header.subtitle}</p>{/if}</div>
-  </div>
+  <h1 class="visually-hidden">{header.title}</h1>
 
   <div class="b2s-adv-grid">
     <AdvancedSidebar {current} items={nav} />
