@@ -120,10 +120,19 @@
       liveError = error instanceof Error ? error.message : '';
     }
   }
+  // The list of the last measure when it has one (every file met): no reading on the server at each folder opened,
+  // the person asks for it (« Read the current state »); without a list, the server is read at once
   $effect.pre(() => {
     if (level?.node && level.node.path !== liveFor) {
       const path = level.node.path;
-      untrack(() => void loadLive(path));
+      const measured = level.files_source === 'inventory';
+      untrack(() => {
+        if (!measured) return void loadLive(path);
+        liveSeq += 1;
+        liveFor = path;
+        liveFiles = null;
+        liveState = 'idle';
+      });
     }
   });
 
@@ -602,7 +611,11 @@
                     <td class="fx__num">{groups.some((group) => group.copies.some((copy) => copy.path === file.path)) ? '•' : '—'}</td>
                   </tr>
                 {/each}
-                {#if filter === 'all' && liveState === 'loading'}
+                {#if filter === 'all' && liveState === 'idle' && level?.files_source === 'inventory'}
+                  <tr class="fx__live is-info"><td colspan="8"><i class="bi bi-clock-history" aria-hidden="true"></i>{t('State of the measure of {date}.', { date: formatDateTime(level.files_at ?? scanner?.last?.finished_at) })}
+                    {#if (level.files_total ?? 0) > files.length} {t('The {shown} biggest files of {total} are listed.', { shown: files.length.toLocaleString('fr-FR'), total: (level.files_total ?? 0).toLocaleString('fr-FR') })}{/if}
+                    <button type="button" class="b2s-link-btn" onclick={() => level?.node && loadLive(level.node.path)}>{t('Read the current state on the server')}</button></td></tr>
+                {:else if filter === 'all' && liveState === 'loading'}
                   <tr class="fx__live"><td colspan="8"><span class="b2s-spinner b2s-spinner--sm" aria-hidden="true"></span>{t('Reading the files of this folder on the server…')}</td></tr>
                 {:else if filter === 'all' && liveState === 'failed' && level?.files_source === 'inventory'}
                   <tr class="fx__live is-info"><td colspan="8"><i class="bi bi-clock-history" aria-hidden="true"></i>{t('State of the measure of {date}: the server cannot be read now ({error}).', { date: level.files_at ? formatDateTime(level.files_at) : '—', error: liveError || '—' })}
@@ -730,7 +743,7 @@
               <p class="fx__hint">{t('Read at the next full measure of the folder.')}</p>
             {:else}
               <ul class="fx__acl">
-                {#each selected.acl as ace (ace.who + ace.level)}
+                {#each selected.acl as ace, index (ace.who + ace.level + index)}
                   <li class:is-own={!ace.inherited} class:is-orphan={ace.orphan}>
                     <span><b>{ace.who}</b><small>{ace.orphan ? `${t('account deleted from the directory (orphan SID)')} · ` : ''}{ace.inherited ? t('inherited') : t('set on this folder')}</small></span>
                     <em class={`is-${ace.level.replace('!', 'deny-')}`}>{ntfsLevelLabel(ace.level)}</em>

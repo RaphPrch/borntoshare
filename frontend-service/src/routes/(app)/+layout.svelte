@@ -28,7 +28,7 @@
   import "#lib/styles/v2.css";
 
   import { page, updated } from "$app/state";
-  import { afterNavigate, invalidate, onNavigate } from "$app/navigation";
+  import { invalidate, onNavigate } from "$app/navigation";
   import { onDestroy, onMount } from "svelte";
   import { connectLive, live, onLiveChange } from "#lib/stores/live.ts";
   import UnsavedChangesDialog from "#lib/components/ui/UnsavedChangesDialog.svelte";
@@ -40,8 +40,6 @@
   import { toast } from "#lib/stores/toast.ts";
 
   import Toaster from "#lib/components/ui/Toaster.svelte";
-  import InlineAlert from "#lib/components/ui/InlineAlert.svelte";
-  import { toUiAppError } from "#lib/errors/index.ts";
   import SessionIdleBanner from "#lib/components/layout/SessionIdleBanner.svelte";
   import TopProgress from "#lib/components/ui/TopProgress.svelte";
   import AppHeader from "#lib/components/layout/AppHeader.svelte";
@@ -77,18 +75,6 @@
 
   let { data, children }: Props = $props();
 
-  // A component that fails while it renders: only the page shows the error (header and menu stay), it is logged,
-  // and the next navigation starts afresh
-  let resetPage: (() => void) | null = null;
-  function pageFailed(error: unknown, reset: () => void) {
-    resetPage = reset;
-    toUiAppError(error, t("This page could not be shown."), "ui", { action: "ui.render", route: page.url.pathname });
-  }
-  afterNavigate(() => {
-    const reset = resetPage;
-    resetPage = null;
-    reset?.();
-  });
 
   bootstrapFrontendCore();
 
@@ -152,18 +138,7 @@
     {#if data.banner}
       <div class="b2s-banner is-{data.banner.tone ?? 'info'}" role="status"><i class="bi bi-megaphone" aria-hidden="true"></i>{data.banner.message}</div>
     {/if}
-    <svelte:boundary onerror={pageFailed}>
-      {@render children?.()}
-      {#snippet failed(_error, reset)}
-        <InlineAlert tone="error" title={t("This page could not be shown.")}>
-          {t("The error was recorded. Try again, or reload the page.")}
-          {#snippet actions()}
-            <button type="button" class="b2s-btn b2s-btn-secondary" onclick={() => { resetPage = null; reset(); }}>{t("Try again")}</button>
-            <button type="button" class="b2s-btn b2s-btn-ghost" onclick={() => location.reload()}>{t("Reload")}</button>
-          {/snippet}
-        </InlineAlert>
-      {/snippet}
-    </svelte:boundary>
+    {@render children?.()}
   </main>
 </div>
 

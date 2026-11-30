@@ -72,19 +72,19 @@
 {:else if access && !access.read}
   <p class="ap__hint">{t('Read at the next full measure of the folder.')}</p>
 {:else if access?.analysis}
-  {#each access.analysis.findings as finding (finding.code + finding.who)}
+  {#each access.analysis.findings as finding, index (finding.code + finding.who + index)}
     <p class={`ap__finding ${SEVERE.has(finding.code) ? 'is-bad' : 'is-warn'}`}><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
       <span><b>{FINDING()[finding.code] ?? finding.code}</b><small>{finding.who} · {RIGHTS()[finding.rights] ?? finding.rights}</small></span></p>
   {/each}
   {#if access.drift?.added.length || access.drift?.removed.length}
     <div class="ap__drift">
       <small>{t('Compared with its parent folder')}</small>
-      {#each access.drift.added as entry (entry.who + entry.level)}<span class="is-add">+ {entry.who} · {ntfsLevelLabel(entry.level)}</span>{/each}
-      {#each access.drift.removed as entry (entry.who + entry.level)}<span class="is-del">− {entry.who} · {ntfsLevelLabel(entry.level)}</span>{/each}
+      {#each access.drift.added as entry, index (entry.who + entry.level + index)}<span class="is-add">+ {entry.who} · {ntfsLevelLabel(entry.level)}</span>{/each}
+      {#each access.drift.removed as entry, index (entry.who + entry.level + index)}<span class="is-del">− {entry.who} · {ntfsLevelLabel(entry.level)}</span>{/each}
     </div>
   {/if}
   <ul class="ap__princ">
-    {#each access.analysis.principals.filter((p) => p.kind !== 'system') as principal (principal.who + principal.rights + principal.deny)}
+    {#each access.analysis.principals.filter((p) => p.kind !== 'system') as principal, index (principal.who + principal.rights + principal.deny + index)}
       <li><span><b>{principal.who}</b><small>{KIND()[principal.kind] ?? principal.kind}{principal.members != null ? ` · ${t('{count} member(s), nested groups included', { count: principal.members })}` : ''}</small></span>
         <em>{principal.deny ? `${t('Denied')} · ` : ''}{RIGHTS()[principal.rights] ?? principal.rights}</em></li>
     {/each}
@@ -93,7 +93,7 @@
     <div class="ap__people-head"><b>{t('{count} person(s)', { count: access.analysis.people_total })}</b>
       {#if access.analysis.people_total > 8}<input class="b2s-input" placeholder={t('Find a person…')} bind:value={accessQuery} aria-label={t('Find a person')} />{/if}</div>
     <ul class="ap__people">
-      {#each accessPeople.slice(0, accessAll || accessQuery ? 200 : 8) as person (person.username ?? person.display_name)}
+      {#each accessPeople.slice(0, accessAll || accessQuery ? 200 : 8) as person, index ((person.username ?? person.display_name) + index)}
         <li class:is-denied={person.denied}><span><b>{person.display_name}</b><small>{person.via.map(viaText).join(' · ')}</small></span>
           <em>{person.denied ? t('Denied') : RIGHTS()[person.rights ?? ''] ?? '—'}</em></li>
       {/each}
