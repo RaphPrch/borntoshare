@@ -50,7 +50,13 @@ if has_secret b2s_db_fives; then
   # The inventory of the module in DuckDB (fives-analytics): on this server, or on the database server
   # (B2S_ANALYTICS_HOST, pushed over SSH by scripts/analytics/push.sh)
   ANALYTICS_HOST="$(env_value B2S_ANALYTICS_HOST)"
-  [ -n "$ANALYTICS_HOST" ] || COMPOSE="${COMPOSE/--profile fives /--profile fives --profile fives-analytics-local }"
+  if [ -n "$ANALYTICS_HOST" ]; then
+    # Read by podman-compose.yml and scripts/analytics/ready.sh: HTTPS, checked with the authority of this installation
+    export B2S_ANALYTICS_URL="https://$ANALYTICS_HOST:$(env_value B2S_ANALYTICS_PORT 8460)"
+    export B2S_ANALYTICS_CA_IN_CONTAINER=/run/secrets/b2s_analytics_ca
+  else
+    COMPOSE="${COMPOSE/--profile fives /--profile fives --profile fives-analytics-local }"
+  fi
 fi
 # A 5S measure running would be cut by the restart (its walk is lost, its result may not reach the core): wait
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
@@ -105,7 +111,11 @@ fi
 # ---- services -----------------------------------------------------------------------------------------------------
 if [ "$MODE" = native ]; then
   phase services "unités systemd"
+  # fives-analytics on the database server, pushed before the units start (here: the unit b2s-analytics)
+  if [ -n "$FIVES" ] && [ -n "$ANALYTICS_HOST" ]; then scripts/analytics/push.sh; fi
   as_root scripts/native/install-services.sh services
+  # The inventory copied from MariaDB once, or given back by make restore (the module waits for it at its start)
+  if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
 else
   phase services "build + recreate: $SERVICES"
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)

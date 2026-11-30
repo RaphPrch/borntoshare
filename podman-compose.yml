@@ -213,6 +213,7 @@ services:
     secrets:
       - {source: b2s_db_fives, uid: "10005", mode: "0400"}
       - {source: b2s_analytics_token, uid: "10005", mode: "0400"}
+      - {source: b2s_analytics_ca, uid: "10005", mode: "0444"}
     expose: ["8000"]
     healthcheck:
       <<: *healthcheck
@@ -271,6 +272,7 @@ services:
     secrets:
       - {source: b2s_db_fives, uid: "10006", mode: "0400"}
       - {source: b2s_analytics_token, uid: "10006", mode: "0400"}
+      - {source: b2s_analytics_ca, uid: "10006", mode: "0444"}
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import os, time; assert time.time() - os.path.getmtime('/tmp/scanner-alive') < 120"]
@@ -370,6 +372,8 @@ secrets:
   b2s_db_fives:
     external: true
   b2s_analytics_token:
+    external: true
+  b2s_analytics_ca:
     external: true
 
 networks:

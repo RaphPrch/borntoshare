@@ -128,5 +128,11 @@ fi
 
 # ---- the services, on the restored data (packs replayed: a backup of an earlier version is brought up to date) ----
 echo "- déploiement sur les données restaurées (make deploy)"
+# The inventory of the 5S module (DuckDB) given back by make deploy, before the module restarts
+if [ -f "$FROM/fives-analytics.tar" ]; then
+  B2S_ANALYTICS_RESTORE="$(readlink -f "$FROM/fives-analytics.tar")"
+  export B2S_ANALYTICS_RESTORE
+  echo "- inventaire 5S : fives-analytics.tar, rendu avant le redémarrage du module"
+fi
 FORCE=1 scripts/deploy.sh
 echo "Restauration terminée. Vérifier : un test d'annuaire réussit (il prouve que la clé correspond aux mots de passe)."
