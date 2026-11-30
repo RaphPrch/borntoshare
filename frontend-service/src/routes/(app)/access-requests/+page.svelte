@@ -3,8 +3,6 @@
 
   import { copyText } from '#lib/utils/clipboard.ts';
   import SavedViews from '#lib/components/ui/SavedViews.svelte';
-  import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
-  import { resizableColumns } from '#lib/utils/resizable-columns.ts';
   import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
   import { recall, remember } from '#lib/utils/remember.ts';
   import { pulseOnIncrease } from '#lib/utils/motion.ts';
@@ -65,7 +63,9 @@
   let searchText = $state(data.query ?? '');
   let accessFilter = $state(recall('requests', { accessFilter: 'all' }).accessFilter as 'all' | AccessKind);
   // Optional columns, kept in this browser; saved views of the filters
-  let hiddenCols = $state((recall('requests-columns', { hidden: [] as unknown[] }).hidden as string[]).filter((k) => typeof k === 'string'));
+  // Inbox: the access requests, or the requests for more room (quota), one list at a time
+  let kind = $state<'access' | 'space'>('access');
+  let spaceCount = $state(0);
   function applyView(state: Record<string, unknown>) {
     accessFilter = (state.accessFilter as typeof accessFilter) ?? 'all';
     searchText = String(state.searchText ?? '');
@@ -215,7 +215,6 @@
     }
     return `/access-requests/new?${params.toString()}`;
   }
-  const dueMs = (row: any): number => new Date(String(row?.due_at ?? '')).getTime() || 0;
   function pickCounter(key: string): void {
     if (key === 'ending') { extra = 'ending'; selectSegment('applied'); }
     else if (key === 'refused') { extra = 'refused'; selectSegment('closed'); }
@@ -607,16 +606,6 @@
   $effect.pre(() => {
     remember('requests', { accessFilter });
   });
-  $effect.pre(() => {
-    remember('requests-columns', { hidden: hiddenCols });
-  });
-  let OPTIONAL_COLS = $derived([
-    { key: 'path', label: t('Path of the folder') },
-    { key: 'level', label: t('Level') },
-    { key: 'end', label: t('End') },
-    { key: 'decision', label: t('Decision') }
-  ]);
-  let show = $derived((key: string) => !hiddenCols.includes(key));
   let requests = $derived(Array.isArray(data.requests) ? data.requests : []);
   let me = $derived(normalizeMe(data.me));
   let guardianRootIds = $derived((data.navigation?.guardianRootIds ?? []).map(Number).filter((value) => value > 0));
@@ -727,6 +716,10 @@
   <header class="sg-head">
     <div class="sg-title">
       <h1 class="visually-hidden">{t('Access requests')}</h1>
+      <div class="sg-seg ar-kind" role="group" aria-label={t('Type of request')}>
+        <button type="button" class:on={kind === 'access'} aria-pressed={kind === 'access'} onclick={() => (kind = 'access')}>{t('Access')} <b>{counters.find((c) => c.key === 'pending')?.count ?? ''}</b></button>
+        <button type="button" class:on={kind === 'space'} aria-pressed={kind === 'space'} onclick={() => (kind = 'space')}>{t('Room')} <b>{spaceCount}</b></button>
+      </div>
     </div>
     <label class="sg-search" style="flex-basis:340px">
       <i class="bi bi-search" aria-hidden="true"></i>
@@ -736,8 +729,13 @@
     <a class="b2s-btn b2s-btn-primary ar-new" href="/access-requests/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>{t('New request')}</a>
   </header>
 
-  <QuotaRequestsStrip isAdmin={me?.is_admin === true} />
+  <!-- Always mounted (it counts the requests for the switch), shown when « Room » is chosen -->
+  <QuotaRequestsStrip isAdmin={me?.is_admin === true} visible={kind === 'space'} onCount={(count) => (spaceCount = count)} />
+  {#if kind === 'space' && spaceCount === 0}
+    <section class="b2s-panel"><EmptyStateInline message={t('No request for more room is waiting.')} /></section>
+  {/if}
 
+  {#if kind === 'access'}
   <div class="ar-counters" role="group" aria-label={t('Request status')}>
     {#each counters as counter (counter.key)}
       <button type="button" class:on={activeCounter === counter.key} aria-pressed={activeCounter === counter.key} onclick={() => pickCounter(counter.key)}>
@@ -756,9 +754,7 @@
     {#if accessFilter !== 'all' || searchText || extra !== 'none'}
       <button type="button" class="b2s-link-btn" onclick={clearFilters}>{t('Clear the filters')}</button>
     {/if}
-    <span class="ar-filters__end">
-      <ColumnPicker columns={OPTIONAL_COLS} hidden={hiddenCols} onChange={(next) => (hiddenCols = next)} />
-    </span>
+    <span class="ar-filters__end"></span>
     <button type="button" class="b2s-btn b2s-btn-secondary b2s-btn-sm ar-export" onclick={exportRequests} disabled={visibleRequests.length === 0}>
       <i class="bi bi-download" aria-hidden="true"></i>
       {t('Export')}
@@ -777,7 +773,7 @@
   <div class="ar-body">
   <section class="b2s-panel ar-list">
     <div class="b2s-table-wrap">
-      <table class="b2s-table ar-table" use:resizableColumns={'requests'}>
+      <table class="b2s-table ar-table">
         <thead>
           <tr>
             <th class="ar-check">
@@ -785,17 +781,13 @@
                 <input type="checkbox" aria-label={t('Select all')} checked={allPageChecked} onchange={togglePage} />
               {/if}
             </th>
-            <th>{t('Requester')}</th>
-            <th>{t('Folder')}</th>
-            {#if show('level')}<th>{t('Level')}</th>{/if}
-            <th>{t('Status')}</th>
-            {#if !selectedRequest}{#if show('end')}<th>{t('End')}</th>{/if}{#if show('decision')}<th>{t('Decision')}</th>{/if}{/if}
+            <th>{t('Request')}</th>
           </tr>
         </thead>
         <tbody>
           {#if pageRequests.length === 0}
             <tr>
-              <td colspan="7" class="ar-empty">
+              <td colspan="2" class="ar-empty">
                 {#if accessFilter !== 'all' || searchText || extra !== 'none'}
                   <EmptyStateInline message={t('No request matches these filters.')} actionLabel={t('Clear the filters')} actionIcon="bi-x-circle"
                     onAction={clearFilters} />
@@ -828,52 +820,27 @@
                   {/if}
                 </td>
                 <td>
+                  <!-- Inbox line: who and since when, what is asked, the request code -->
                   <div class="ar-person">
                     <span class="ar-avatar">{initials(requesterName(request), '??')}</span>
-                    <div>
-                      <strong>{requesterName(request)}</strong>
-                      <small class:ar-late={isPending(request) && now - createdMs(request) > 3 * DAY} title={formatDateTime(request.created_at)}>{requestCode(request)} · {timeAgo(request.created_at)}</small>
+                    <div class="ar-item">
+                      <span class="ar-item__top">
+                        <strong>{requesterName(request)}</strong>
+                        <span class="ar-item__state">
+                          {#if quick.has(accessRequestId(request))}
+                            <span class="ar-quick">{quick.get(accessRequestId(request))?.decision === 'approve' ? t('Approved · sent in 5 s') : t('Rejected · sent in 5 s')}<span class="ar-quick__bar" aria-hidden="true"></span></span>
+                          {:else if justDone.has(accessRequestId(request))}
+                            <span class="ar-done"><i class="bi bi-check2" aria-hidden="true"></i>{t('Done')}</span>
+                          {:else}
+                            <StatusBadge compact variant={requestToneVariant(meta.tone)} label={meta.label} />
+                          {/if}
+                        </span>
+                      </span>
+                      <span class="ar-item__what">{accessLabel(request)} · {resourceName(request)}</span>
+                      <small><span class="ar-mono">{requestCode(request)}</span> · <span class:ar-late={isPending(request) && (overdue(request) || now - createdMs(request) > 3 * DAY)} title={formatDateTime(request.created_at)}>{timeAgo(request.created_at)}</span></small>
                     </div>
                   </div>
                 </td>
-                <td>
-                  <strong>{resourceName(request)}</strong>
-                  {#if show('path') && resourcePath(request)}<small class="ar-mono">{resourcePath(request)}</small>{/if}
-                </td>
-                {#if show('level')}
-                <td>
-                  <StatusBadge compact showDot={false} variant={accessKind(request) === 'write' ? 'warning' : 'info'} label={accessLabel(request)} />
-                </td>
-                {/if}
-                <td>
-                  {#if quick.has(accessRequestId(request))}
-                    <span class="ar-quick">{quick.get(accessRequestId(request))?.decision === 'approve' ? t('Approved · sent in 5 s') : t('Rejected · sent in 5 s')}<span class="ar-quick__bar" aria-hidden="true"></span></span>
-                  {:else if justDone.has(accessRequestId(request))}
-                    <span class="ar-done"><i class="bi bi-check2" aria-hidden="true"></i>{t('Done')}</span>
-                  {:else}
-                    <StatusBadge compact variant={requestToneVariant(meta.tone)} label={meta.label} />
-                  {/if}
-                </td>
-                {#if !selectedRequest}
-                  {#if show('end')}
-                  <td class="ar-end">
-                    {#if isApplied(request) && expiresMs(request)}
-                      {@const left = Math.max(0, Math.ceil((expiresMs(request) - now) / DAY))}
-                      <small class:ar-late={left <= 7}>{t('in {days} d', { days: left })}</small>
-                      <span class="ar-bar" aria-hidden="true"><span class:soon={left <= 7} style={`width:${Math.min(100, Math.round((left / Math.max(1, durationDays(request))) * 100))}%`}></span></span>
-                    {:else if isApplied(request)}<small>{t('Permanent')}</small>{:else}<small class="ar-dim">—</small>{/if}
-                  </td>
-                  {/if}
-                  {#if show('decision')}
-                  <td class="ar-nowrap">
-                    {#if isPending(request) && dueMs(request)}
-                      <!-- Pending: the decision deadline (Settings › Governance), in red once past -->
-                      {#if overdue(request)}<small class="ar-late">{t('Overdue by {days} d', { days: Math.max(1, Math.floor((now - dueMs(request)) / DAY)) })}</small>
-                      {:else}<small class="ar-dim" title={t('Decision expected before this date')}>{t('before {date}', { date: formatDate(new Date(dueMs(request)).toISOString()) })}</small>{/if}
-                    {:else}<small class="ar-dim">{decidedMs(request) && !isPending(request) ? formatDate(new Date(decidedMs(request)).toISOString()) : '—'}</small>{/if}
-                  </td>
-                  {/if}
-                {/if}
               </tr>
             {/each}
           {/if}
@@ -889,8 +856,11 @@
       </div>
     {/if}
   </section>
-{#if selectedRequest}
+<!-- Always beside the list: the request chosen, or how to choose one -->
 <aside class="b2s-panel ar-side" aria-label={t('Decision')}>
+  {#if !selectedRequest}
+    <EmptyStateInline message={t('Choose a request in the list to see it and decide.')} />
+  {/if}
   {#if selectedRequest}
     <div class="ar-side-head">
       <div class="ar-person">
@@ -1127,8 +1097,8 @@
   </div>
   {/if}
 </aside>
-{/if}
   </div>
+  {/if}
 </div>
 
 <ConfirmActionModal
@@ -1252,20 +1222,20 @@
     width: 44px;
   }
 
+  /* Inbox: the list on the left, the request chosen on the right */
   .ar-body {
-    display: flex;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    align-items: start;
     gap: 18px;
   }
 
-    .ar-list {
-    flex: 1;
+  .ar-list {
     min-width: 0;
     overflow: hidden;
   }
 
   .ar-side {
-    flex: 0 0 420px;
     position: sticky;
     top: calc(var(--b2s-shell-top) + 16px);
     /* Under the bars: the decision buttons stay on screen without scrolling the page */
@@ -1383,10 +1353,6 @@
     font-size: var(--b2s-fs-xs);
     color: var(--b2s-color-text-muted);
     overflow-wrap: anywhere;
-  }
-
-  .ar-nowrap {
-    white-space: nowrap;
   }
 
   .ar-empty {
@@ -1604,18 +1570,20 @@
   }
   .ar-reason { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--b2s-color-danger-border); border-radius: var(--b2s-radius-md); background: var(--b2s-color-danger-soft); font-size: var(--b2s-fs-sm); }
   .ar-reason strong { color: var(--b2s-color-danger-strong); }
-  .ar-counters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-  .ar-counters button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: 1px solid var(--b2s-color-border); border-radius: var(--b2s-radius-lg); background: var(--b2s-color-surface); text-align: left; cursor: pointer; }
-  .ar-counters button.on { border-color: var(--b2s-accent); box-shadow: inset 0 0 0 1px var(--b2s-accent); }
-  .ar-counters span { color: var(--b2s-color-text-muted); font-size: var(--b2s-fs-sm); }
-  .ar-counters b { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  /* The states as pills: one click filters the list */
+  .ar-counters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ar-counters button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--b2s-color-border); border-radius: var(--b2s-radius-pill); background: var(--b2s-color-surface); cursor: pointer; }
+  .ar-counters button.on { border-color: var(--b2s-accent); background: var(--b2s-accent-soft); }
+  .ar-counters span { color: var(--b2s-color-text-soft); font-size: var(--b2s-fs-sm); }
+  .ar-counters b { font-size: var(--b2s-fs-sm); font-weight: 600; }
+  .ar-kind b { margin-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ar-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+  .ar-item__top { display: flex; align-items: baseline; gap: 8px; }
+  .ar-item__state { margin-left: auto; flex: none; }
+  .ar-table .ar-person { width: 100%; }
+  .ar-item__what { overflow: hidden; color: var(--b2s-color-text-soft); font-size: var(--b2s-fs-sm); text-overflow: ellipsis; white-space: nowrap; }
   .ar-counters b.warn { color: var(--b2s-color-warning-strong); }
   .ar-counters b.bad { color: var(--b2s-color-danger-strong); }
-  .ar-end { min-width: 90px; }
-  .ar-bar { display: block; height: 4px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: var(--b2s-color-border-soft); }
-  .ar-bar span { display: block; height: 4px; background: var(--b2s-color-info); }
-  .ar-bar span.soon { background: var(--b2s-color-warning); }
-  .ar-dim { color: var(--b2s-color-text-muted); }
   .ar-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--b2s-color-border); color: var(--b2s-color-text-muted); font-size: var(--b2s-fs-sm); }
   .ar-foot span { margin-right: auto; }
   .ar-person small { white-space: nowrap; }

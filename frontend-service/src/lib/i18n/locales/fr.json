@@ -4893,9 +4893,6 @@
   "Measure asked: the figures follow when the scanner has walked the folder.": "Mesure demandée : les chiffres suivront quand le scanner aura parcouru le dossier.",
   "Parent folder (Backspace)": "Dossier parent (Retour arrière)",
   "Parent folder": "Dossier parent",
-  "Path of the folder": "Chemin du dossier",
-  "Columns": "Colonnes",
-  "Drag the edge of a column title to widen it; double-click to reset.": "Faites glisser le bord d'un titre de colonne pour l'élargir ; double-clic pour revenir.",
   "Saved views": "Vues enregistrées",
   "Save this view": "Enregistrer cette vue",
   "Name of the view": "Nom de la vue",
@@ -5597,9 +5594,6 @@
   "as backup of {name}": "en suppléance de {name}",
   "Unable to set the backup guardian.": "Impossible de poser la suppléance.",
   "Unable to end the backup.": "Impossible d'arrêter la suppléance.",
-  "Overdue by {days} d": "En retard de {days} j",
-  "Decision expected before this date": "Décision attendue avant cette date",
-  "before {date}": "avant le {date}",
   "The decision deadline goes from 1 to 60 days.": "Le délai de décision va de 1 à 60 jours.",
   "The escalation comes after the decision deadline (0: never).": "L'escalade vient après le délai de décision (0 : jamais).",
   "Decision deadline (days)": "Délai de décision (jours)",
@@ -5863,5 +5857,9 @@
   "{n} of {total} servers answer": "{n} serveur(s) sur {total} répondent",
   "A new version of BornToShare is available.": "Une nouvelle version de BornToShare est disponible.",
   "Reload": "Recharger",
-  "Launched": "Lancé"
+  "Launched": "Lancé",
+  "Type of request": "Type de demande",
+  "Room": "Espace",
+  "Choose a request in the list to see it and decide.": "Choisissez une demande dans la liste pour la voir et décider.",
+  "No request for more room is waiting.": "Aucune demande d'espace en attente."
 }
