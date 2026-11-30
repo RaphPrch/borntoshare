@@ -246,16 +246,28 @@ def list_for_person(
 ) -> list[dict[str, Any]]:
     """What a person did, and what happened to their requests and to the folders they guard."""
     limit = max(1, min(int(limit or 100), 300))
-    clauses = ["actor_id = :aid"]
+    # One branch per condition, each read through its own index (actor, entity, root) and already cut to the
+    # limit, then merged: a single WHERE … OR … scans the whole audit log (a minute on 300 000 events).
+    # The actions of a person are always written with actor_type 'user'.
+    clauses = ["actor_type = 'user' AND actor_id = :aid"]
     params: dict[str, Any] = {"aid": str(actor_id), "limit": limit}
     if request_ids:
-        clauses.append("(entity_type = 'access_request' AND entity_id IN :rids)")
+        clauses.append("entity_type = 'access_request' AND entity_id IN :rids")
         params["rids"] = [str(v) for v in request_ids]
     if root_ids:
-        clauses.append("(entity_type = 'storage_root' AND entity_id IN :roots)")
+        clauses.append("entity_type = 'storage_root' AND entity_id IN :roots")
         clauses.append("root_id IN :root_nums")
         params["roots"] = [str(v) for v in root_ids]
         params["root_nums"] = [int(v) for v in root_ids]
+    columns = """
+          id, event_time, actor_type, actor_id, action,
+          entity_type, entity_id,
+          zone_id, root_id, endpoint_id,
+          result, severity,
+          correlation_id, source_service, metadata_json"""
+    branches = " UNION ".join(
+        f"(SELECT {columns} FROM audit_event WHERE {clause} ORDER BY event_time DESC LIMIT :limit)" for clause in clauses
+    )
     statement = text(
         f"""
         SELECT
@@ -265,8 +277,7 @@ def list_for_person(
           zone_id, root_id, endpoint_id,
           result, severity,
           correlation_id, source_service, metadata_json
-        FROM audit_event
-        WHERE {" OR ".join(clauses)}
+        FROM ({branches}) AS person_events
         ORDER BY event_time DESC
         LIMIT :limit
         """
