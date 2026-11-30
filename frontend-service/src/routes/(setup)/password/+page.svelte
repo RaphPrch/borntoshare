@@ -78,10 +78,12 @@
     {#if error}<p class="pw__error" role="alert">{error}</p>{/if}
 
     <div class="pw__foot">
-      <a href="/logout" data-sveltekit-reload>{t('Logout')}</a>
+      <button type="submit" form="pw-logout" class="pw__logout">{t('Logout')}</button>
       <button type="submit" class="b2s-btn b2s-btn-primary" disabled={!ready || busy}>{busy ? t('Saving…') : t('Change the password')}</button>
     </div>
   </form>
+  <!-- Logout is a POST (the page action); a separate form, since forms cannot be nested -->
+  <form id="pw-logout" method="POST" action="/logout" data-sveltekit-reload hidden></form>
 </main>
 
 <style>
@@ -98,5 +100,5 @@
   .pw__rules li.ok { color: var(--b2s-color-success); }
   .pw__error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--b2s-color-danger-soft); color: var(--b2s-color-danger); font-size: 13px; }
   .pw__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
-  .pw__foot a { color: var(--b2s-color-text-muted); font-size: 13px; }
+  .pw__logout { padding: 0; border: 0; background: none; color: var(--b2s-color-text-muted); font-size: 13px; text-decoration: underline; cursor: pointer; }
 </style>
