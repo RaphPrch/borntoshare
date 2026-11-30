@@ -4,6 +4,20 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import path from 'path';
 
+/** @type {import('@sveltejs/kit').Csp.Directives} */
+const CSP = {
+  'default-src': ['self'],
+  'script-src': ['self'],
+  'img-src': ['self', 'data:', 'blob:'],
+  'font-src': ['self', 'data:'],
+  'connect-src': ['self'],
+  'object-src': ['none'],
+  'base-uri': ['self'],
+  'form-action': ['self'],
+  'frame-ancestors': ['none'],
+  'report-uri': ['/csp-report']
+};
+
 export default defineConfig({
   plugins: [
     // SvelteKit 3: the former svelte.config.js lives here (SvelteKit and vite-plugin-svelte options side by side)
@@ -31,20 +45,14 @@ export default defineConfig({
       adapter: adapter(),
       // Content-Security-Policy: scripts of the app only (SvelteKit adds a nonce to the ones it inlines), nothing
       // from elsewhere, and never shown in a frame. Styles allow inline: Svelte writes style="…" attributes.
+      // Every violation is reported to /csp-report (logged by the BFF): a blocked injection leaves a trace.
+      // reportOnly tries a stricter policy without enforcing it: no injected <style> element (style="…" still
+      // allowed); once the reports stay empty, it replaces 'style-src' here.
       csp: {
         mode: 'auto',
-        directives: {
-          'default-src': ['self'],
-          'script-src': ['self'],
-          'style-src': ['self', 'unsafe-inline'],
-          'img-src': ['self', 'data:', 'blob:'],
-          'font-src': ['self', 'data:'],
-          'connect-src': ['self'],
-          'object-src': ['none'],
-          'base-uri': ['self'],
-          'form-action': ['self'],
-          'frame-ancestors': ['none']
-        }
+        directives: { ...CSP, 'style-src': ['self', 'unsafe-inline'] },
+        // (frame-ancestors is ignored by the browsers in a report-only policy: left out)
+        reportOnly: { ...CSP, 'frame-ancestors': undefined, 'style-src-elem': ['self'], 'style-src-attr': ['unsafe-inline'] }
       }
     })
   ],

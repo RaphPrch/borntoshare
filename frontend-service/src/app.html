@@ -9,18 +9,8 @@
          ====================================================== -->
     %sveltekit.head%
 
-    <!-- ======================================================
-         Minimal global constraints only
-         (no app / vendor CSS here)
-         ====================================================== -->
-    <style>
-      html,
-      body,
-      #svelte {
-        min-height: 100%;
-        margin: 0;
-      }
-    </style>
+    <!-- No inline <style> here: the Content-Security-Policy allows the style sheets of the app only (the rule
+         html, body, #svelte { min-height: 100%; margin: 0 } is in lib/styles/app.css and routes/+error.svelte) -->
   </head>
 
   <body>
