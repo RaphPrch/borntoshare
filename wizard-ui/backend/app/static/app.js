@@ -253,6 +253,12 @@ function refreshWeb() {
 }
 $$("[data-web]").forEach((b) => b.addEventListener("click", () => { state.web = b.dataset.web; render(); }));
 
+/* ---------- 5S inventory (DuckDB): here, or on the server of the database ---------- */
+function refreshAnalytics() {
+  $$("[data-if-analytics-remote]").forEach((el) => (el.hidden = $("m_where").value !== "database"));
+}
+$("m_where").addEventListener("input", refreshAnalytics);
+
 /* ---------- Network (annex) ---------- */
 function refreshNetwork() {
   const ports = [["auth", val("n_auth")], ["core", val("n_core")]].concat(fivesOn() || state.mods.fives ? [["5S", val("n_fives")]] : []);
@@ -364,7 +370,8 @@ function plan() {
     admin: { username: val("u_name"), email: val("u_email") || null, password: $("u_password").value },
     modules: { governance: state.mods.gov, fives: fivesOn() },
     license: fivesOn() ? $("l_key").value : null,
-    fives: fivesOn() ? { db_name: val("m_db"), inventory_db_name: val("m_inv"), user: val("m_user") } : null,
+    fives: fivesOn() ? { db_name: val("m_db"), inventory_db_name: val("m_inv"), user: val("m_user"),
+      analytics: { where: $("m_where").value, ssh_user: val("m_ssh_user"), ssh_key: val("m_ssh_key") } } : null,
     deploy: deployPlan(),
     smtp: state.mods.smtp ? smtpForm() : null,
     syslog: state.mods.syslog ? syslogForm() : null,
@@ -515,6 +522,8 @@ function followDeploy() {
     $("s_port").value = d.server.port;
     $("a_db").value = d.app.db_name; $("a_log").value = d.app.logging_db_name; $("a_user").value = d.app.user; $("a_migrate").value = d.app.migrate_user;
     $("m_db").value = d.fives.db_name; $("m_inv").value = d.fives.inventory_db_name; $("m_user").value = d.fives.user;
+    $("m_where").value = d.fives.analytics.where; $("m_ssh_user").value = d.fives.analytics.ssh_user; $("m_ssh_key").value = d.fives.analytics.ssh_key;
+    refreshAnalytics();
     const dep = d.deploy || {};
     const web = dep.web || {};
     const net = dep.network || {};

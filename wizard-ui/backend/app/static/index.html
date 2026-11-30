@@ -162,7 +162,11 @@
               <label class="fl"><span>Base</span><input id="m_db" spellcheck="false" /></label>
               <label class="fl"><span>Inventaire</span><input id="m_inv" spellcheck="false" /></label>
               <label class="fl"><span>Compte</span><input id="m_user" spellcheck="false" /></label>
+              <label class="fl"><span>Inventaire (DuckDB)</span><select id="m_where"><option value="here">Sur ce serveur</option><option value="database">Sur le serveur de la base</option></select></label>
+              <label class="fl" data-if-analytics-remote hidden><span>Compte SSH sur ce serveur</span><input id="m_ssh_user" spellcheck="false" /></label>
+              <label class="fl" data-if-analytics-remote hidden><span>Clé SSH (sur ce serveur-ci)</span><input id="m_ssh_key" spellcheck="false" /></label>
             </div>
+            <p class="hint" data-if-analytics-remote hidden>Une fois, en root sur le serveur de la base : <code>scripts/analytics/prepare-host.sh "&lt;clé publique&gt;" &lt;adresse de ce serveur&gt;</code> (compte sans sudo, Podman, port 8460 ouvert à ce serveur seulement).</p>
           </div>
         </section>
 
