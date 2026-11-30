@@ -44,7 +44,8 @@ def folders(request: Request, zone_id: int | None = None, root_id: int | None = 
 
     actor = actor_from_request(request)
     require_storage_roots_index(db, actor)
-    rows = filter_storage_root_rows(db, actor, folder_rows(db))
+    # Only the folder (or the zone) asked: the module checks one folder at each call
+    rows = filter_storage_root_rows(db, actor, folder_rows(db, root_id=root_id or None, zone_id=zone_id or None))
     if zone_id:
         rows = [row for row in rows if int(row.get("zone_id") or 0) == int(zone_id)]
     if root_id:

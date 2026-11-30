@@ -68,12 +68,13 @@ def _row(row: Any) -> dict[str, Any]:
     }
 
 
-def folder_rows(db: Session) -> list[dict[str, Any]]:
-    """Every governed folder with what the conditions look at (tags, guardians, alerts, size, sensitivity…)."""
+def folder_rows(db: Session, *, root_id: int | None = None, zone_id: int | None = None) -> list[dict[str, Any]]:
+    """Every governed folder with what the conditions look at (tags, guardians, alerts, size, sensitivity…);
+    only one folder (root_id) or one zone when asked: the whole list takes seconds on thousands of folders."""
     from app.data.repositories.storage_roots_views_repo import StorageRootsViewsRepo
     from app.services.dfs_links import dfs_paths_and_replicas
 
-    rows = StorageRootsViewsRepo(db).list_context()
+    rows = StorageRootsViewsRepo(db).list_context(storage_root_id=root_id, zone_id=zone_id)
     try:
         dfs_paths, _replicas = dfs_paths_and_replicas(db)
     except Exception:
