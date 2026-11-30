@@ -97,6 +97,8 @@
 </div>
 
 <style>
+  /* This page may render without the style sheets of the app: the base of app.html (no inline <style> there) */
+  :global(html), :global(body), :global(#svelte) { min-height: 100%; margin: 0; }
   .error-root {
     min-height: 100vh;
     background: var(--b2s-bg);
