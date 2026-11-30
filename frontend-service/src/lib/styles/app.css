@@ -1904,6 +1904,14 @@ button.primary.ghost:hover {
   font-weight: 600;
 }
 
+/* Formerly inline in app.html (the Content-Security-Policy refuses inline <style>) */
+html,
+body,
+#svelte {
+  min-height: 100%;
+  margin: 0;
+}
+
 body {
   font-family: var(--b2s-font-sans);
   background: var(--b2s-bg);
