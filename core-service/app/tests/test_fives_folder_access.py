@@ -37,3 +37,24 @@ def test_each_entry_is_resolved_and_the_excessive_ones_are_said(monkeypatch) -> 
     assert {("ORPHAN_SID", "S-1-5-21-1-2-3-1105"), ("BROAD_WRITE", "Tout le monde"), ("USER_ACE", "CORP\\bob"), ("FULL_CONTROL", "CORP\\bob"),
             ("UNKNOWN_ACCOUNT", "FILER01\\localadmin"), ("DENY_ENTRY", "CORP\\jane")} <= codes
     assert out["people_total"] == 2 and out["snapshot_at"] == "2026-11-16T09:00:00Z"
+
+
+def test_entries_that_read_the_same_are_one_line(monkeypatch) -> None:
+    """Windows keeps several entries for one account (this folder, sub-folders, files): reduced to read/write/full
+    they read the same, and the interface keys its lines on them."""
+    monkeypatch.setattr(srp, "_extra_broad_names", lambda: frozenset())
+    monkeypatch.setattr(srp, "_extra_system_names", lambda: frozenset())
+    service = srp.StorageRootPermissions
+    monkeypatch.setattr(service, "_root", lambda self, root_id: {"identity_source_id": None, "endpoint_account": None})
+    monkeypatch.setattr(service, "_snapshot_at", lambda self, source: None)
+    monkeypatch.setattr(service, "_group_info", lambda self, name, source: None)
+    entries = [
+        {"who": "BUILTIN\\Utilisateurs", "level": "R", "inherited": True},
+        {"who": "BUILTIN\\Utilisateurs", "level": "R", "inherited": True},
+        {"who": "builtin\\utilisateurs", "level": "R", "inherited": True},
+        {"who": "BUILTIN\\Utilisateurs", "level": "R", "inherited": False},
+        {"who": "BUILTIN\\Utilisateurs", "level": "W", "inherited": True},
+    ]
+    out = srp.analyze_folder_aces(None, 7, entries)
+    lines = [(p["who"].lower(), p["rights"], p["deny"], p["inherited"]) for p in out["principals"]]
+    assert len(lines) == len(set(lines)) == 3

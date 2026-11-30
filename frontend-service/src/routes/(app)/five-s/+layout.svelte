@@ -12,5 +12,9 @@
 {#if off}
   <FivesOffNotice reason={off.reason} />
 {:else}
-  {@render children()}
+  <!-- The pages of a folder load it when they open: going to another folder from one of them (search, link)
+       opens them again, or they would keep showing the folder before -->
+  {#key page.params.id}
+    {@render children()}
+  {/key}
 {/if}
