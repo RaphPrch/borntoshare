@@ -726,7 +726,7 @@
 <div class="ar-page">
   <header class="sg-head">
     <div class="sg-title">
-      <h1>{t('Access requests')}</h1>
+      <h1 class="visually-hidden">{t('Access requests')}</h1>
     </div>
     <label class="sg-search" style="flex-basis:340px">
       <i class="bi bi-search" aria-hidden="true"></i>

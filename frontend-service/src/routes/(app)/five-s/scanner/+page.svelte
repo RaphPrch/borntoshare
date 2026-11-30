@@ -214,10 +214,7 @@
 
 <section class="v2 sc5">
   <div class="v2-head">
-    <div>
-      <h1>Inventory</h1>
-      <p>{t('The measures of the folders: full or incremental (NTFS change journal), without agent, one server at a time, inside the window.')}</p>
-    </div>
+    <h1 class="visually-hidden">Inventory</h1>
     {#if isAdmin && neverIds.length}
       <div class="v2-head__act"><button type="button" class="b2s-btn b2s-btn-primary" onclick={() => measure(neverIds)}>
         <i class="bi bi-rulers" aria-hidden="true"></i>{t('Measure the {count} folder(s) never measured', { count: neverIds.length })}</button></div>

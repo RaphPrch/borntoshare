@@ -26,12 +26,7 @@
 <svelte:head><title>Recommendations · BornToShare</title></svelte:head>
 
 <section class="v2">
-  <div class="v2-head">
-    <div>
-      <h1>Recommendations</h1>
-      <p>{t('What the last measures, scans and ACL reads of the folders you may see reveal, with the folders concerned.')}</p>
-    </div>
-  </div>
+  <h1 class="visually-hidden">Recommendations</h1>
   {#if !roots}
     <div class="v2-sec"><LoadingState block skeleton="rows" rows={4} /></div>
   {:else if insights.length}

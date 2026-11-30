@@ -68,12 +68,7 @@
 <svelte:head><title>Insights & Recommendations · BornToShare</title></svelte:head>
 
 <section class="v2 io">
-  <div class="v2-head">
-    <div>
-      <h1>Insights &amp; Recommendations</h1>
-      <p>{t('The state of the data of the folders you may see: what is covered, what is exposed, what to handle first.')}</p>
-    </div>
-  </div>
+  <h1 class="visually-hidden">Insights &amp; Recommendations</h1>
 
   <div class="v2-stats">
     <a class="v2-stat" href="/storage-roots"><i class="bi bi-folder2-open" aria-hidden="true"></i><small>{t('Governed folders')}</small><b>{roots ? roots.length : '…'}</b><span>{t('in your scope')}</span></a>

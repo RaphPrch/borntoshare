@@ -203,8 +203,8 @@
       select(results[activeIndex]);
     }
   }
-  const MENU_NAMES = new Set(['Dashboard', 'Assistant', 'My Tasks', 'Storage Roots', 'Access Management', 'Access Explorer', 'Governance Jobs', 'Policies', 'Explorer',
-    'Inventory', 'Analytics', 'Insights & Recommendations', 'Evidence Center', 'Storage Endpoints', 'Zones', 'Identity & Users', 'Settings']);
+  const MENU_NAMES = new Set(['Dashboard', 'Assistant', 'My Tasks', 'Storage Roots', 'Access Management', 'Governance Jobs', 'Policies', 'Explorer',
+    'Inventory', 'Analytics', 'Insights & Recommendations', 'Storage Endpoints', 'Zones', 'Identity & Users', 'Settings']);
   // Pages are translated when read (except the names of the menu)
   let pages = $derived([
     { title: 'Dashboard', href: '/dashboard', icon: 'bi-speedometer2', show: true },
@@ -212,7 +212,7 @@
     { title: 'Access requests', href: '/access-requests', icon: 'bi-clipboard-check', show: $governanceEnabled },
     // The pages of the 5S module only while it is usable (licensed, switched on, answering)
     ...searchPages.storageRoots.map((item) => ({ ...item, show: canSeeStorageRoots && ($fivesEnabled || !item.href.startsWith('/five-s'))
-      && ($governanceEnabled || (item.href !== '/insights/exposure' && item.href !== '/access-explorer')) })),
+      && ($governanceEnabled || item.href !== '/insights/exposure') })),
     { title: 'Governance Jobs', href: '/observability', icon: 'bi-list-task', show: canSeeObservability },
     { title: 'Alerts', href: '/observability?tab=alerts', icon: 'bi-exclamation-triangle', show: canSeeObservability },
     { title: 'Events', href: '/observability?tab=events', icon: 'bi-list-ul', show: canSeeObservability },

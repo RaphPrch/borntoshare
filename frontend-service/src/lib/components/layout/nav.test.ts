@@ -9,14 +9,14 @@ const labels = (c: NavContext) => Object.fromEntries(buildNav(c).map((section) =
 assert.deepEqual(labels(ctx({ admin: true, staff: true, features: ['governance', 'fives'] })), {
   Workspace: ['Dashboard', 'Assistant', 'My Tasks'],
   Governance: ['Storage Roots', 'Access Management', 'Governance Jobs', 'Policies'],
-  'Storage Intelligence': ['Explorer', 'Inventory', 'Analytics', 'Insights & Recommendations', 'Evidence Center'],
+  'Storage Intelligence': ['Explorer', 'Inventory', 'Analytics', 'Insights & Recommendations'],
   Administration: ['Storage Endpoints', 'Zones', 'Identity & Users', 'Settings']
 });
 
 // Without the 5S module: Storage Intelligence keeps what comes from the governance
-assert.deepEqual(labels(ctx({ admin: true, staff: true }))['Storage Intelligence'], ['Insights & Recommendations', 'Evidence Center']);
+assert.deepEqual(labels(ctx({ admin: true, staff: true }))['Storage Intelligence'], ['Insights & Recommendations']);
 
-// A guardian: no administration, no platform evidence, his own view of the jobs
+// A guardian: no administration, his own view of the jobs
 const guardian = labels(ctx({ staff: true, features: ['governance', 'fives'] }));
 assert.equal(guardian.Administration, undefined);
 assert.deepEqual(guardian['Storage Intelligence'], ['Explorer', 'Inventory', 'Analytics', 'Insights & Recommendations']);
@@ -32,13 +32,13 @@ assert.ok(!fivesOnly.Governance.includes('Access Management'));
 // No personal name anywhere in the menu
 assert.ok(!JSON.stringify(buildNav(ctx({ admin: true, staff: true, features: ['governance', 'fives'] }))).match(/rapha/i));
 
-// The old address of the Assistant still lights its entry; the Explorer is a tab of Access Management
+// The old address of the Assistant still lights its entry; the reviews are a tab of Access Management
 const sections = buildNav(ctx({ admin: true, staff: true, features: ['governance', 'fives'] }));
 assert.equal(activeItem(sections, '/pilot')?.item.label, 'Assistant');
-assert.equal(activeItem(sections, '/access-explorer')?.item.label, 'Access Management');
+assert.equal(activeItem(sections, '/access-reviews')?.item.label, 'Access Management');
 const access = (c: NavContext) => buildNav(c).flatMap((s) => s.items).find((item) => item.href === '/access-requests')?.tabs?.map((tab) => tab.href);
-assert.deepEqual(access(ctx({ staff: true })), ['/access-requests', '/access-reviews', '/access-explorer']);
-// A user: his requests only, no reviews nor Explorer
+assert.deepEqual(access(ctx({ staff: true })), ['/access-requests', '/access-reviews']);
+// A user: his requests only, no reviews
 assert.deepEqual(access(ctx({})), ['/access-requests']);
 // The cockpit of the data: one entry, its tabs (overview, recommendations, topology, exposure, reports)
 for (const path of ['/insights', '/insights/recommendations', '/insights/topology', '/insights/exposure', '/reports', '/reports/storage']) {
