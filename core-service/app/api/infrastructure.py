@@ -14,6 +14,7 @@ from app.data.repositories import partial_updates_repo
 from app.data.repositories import infrastructure_sql
 from app.api._helpers import ui_data, ui_list
 from app.core.db import get_db
+from app.core.values import utc_iso
 from app.services import infrastructure_service as infra
 from app.services.activity_log import log_activity
 from app.services.authorization import actor_from_request, require_admin
@@ -251,7 +252,7 @@ def _schedules(db: Session) -> list[dict[str, Any]]:
         if item["task"] == "data_sync":
             _with_job_outcome(db, item)
         for key in ("last_run_at", "next_run_at", "updated_at"):
-            item[key] = infra._iso(item[key])
+            item[key] = utc_iso(item[key])
         out.append(item)
     return out
 
@@ -337,7 +338,7 @@ def _services(db: Session) -> list[dict[str, Any]]:
         row["is_builtin"] = bool(row["is_builtin"])
         row["is_enabled"] = bool(row["is_enabled"])
         row.pop("created_at", None)
-        row["updated_at"] = infra._iso(row.get("updated_at"))
+        row["updated_at"] = utc_iso(row.get("updated_at"))
     return rows
 
 
