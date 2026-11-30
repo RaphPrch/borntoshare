@@ -43,3 +43,25 @@ def test_reviewers_are_reminded_and_administrators_told(monkeypatch):
     assert done == {"reminded": 1, "escalated": 1}
     assert pushed == [([12], "overdue"), ([1], "escalated")]
     assert mailed == [("overdue", ["g@corp"]), ("escalated", ["admin@corp"])]
+
+
+def test_the_reviewers_of_overdue_requests_are_read_without_an_or_join():
+    """Guardians and backups in two branches: a join on « id IN (guardian, backup) » scans every identity (5 s)."""
+    seen = {}
+
+    class _Db:
+        def execute(self, statement, params):
+            seen["sql"], seen["params"] = str(statement), params
+
+            class _Result:
+                def mappings(self):
+                    return self
+
+                def all(self):
+                    return [{"identity_id": 12, "email": "g@corp", "overdue": 2, "oldest": None}]
+
+            return _Result()
+
+    assert request_deadlines._overdue_by_reviewer(_Db(), 3) == {12: {"identity_id": 12, "email": "g@corp", "overdue": 2, "oldest": None}}
+    assert "reviewer.id IN" not in seen["sql"] and "UNION ALL" in seen["sql"]
+    assert seen["params"] == {"days": 3}
