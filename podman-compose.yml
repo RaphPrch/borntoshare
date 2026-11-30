@@ -17,6 +17,12 @@ x-hardening: &hardening
     - ALL
   security_opt:
     - no-new-privileges:true
+  # Container logs capped (unlimited by default: they filled the disk of the build). The audit trail is in
+  # MariaDB, not here; B2S_LOG_MAX_SIZE raises the cap
+  logging:
+    driver: k8s-file
+    options:
+      max-size: ${B2S_LOG_MAX_SIZE:-20mb}
 
 # Health probes: Python services call their /health route, the frontend its login page
 x-healthcheck: &healthcheck
