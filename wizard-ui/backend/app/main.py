@@ -40,8 +40,7 @@ def defaults() -> dict[str, Any]:
         "server": {"host": _env("DB_HOST", ""), "port": int(_env("DB_PORT", "3306"))},
         "app": {"db_name": _env("DB_NAME", "borntoshare"), "logging_db_name": _env("LOGGING_DB_NAME", "borntoshare_logging"),
                 "user": _env("DB_USER", "b2s_core"), "migrate_user": _env("DB_MIGRATE_USER", "b2s_migrate")},
-        "fives": {"db_name": _env("FIVES_DB_NAME", "b2s_fives"), "inventory_db_name": _env("FIVES_INVENTORY_DB_NAME", "b2s_fives_inventory"),
-                  "user": _env("FIVES_DB_USER", "b2s_fives"),
+        "fives": {"db_name": _env("FIVES_DB_NAME", "b2s_fives"), "user": _env("FIVES_DB_USER", "b2s_fives"),
                   # The inventory in DuckDB (fives-analytics): here, or on the server of the database (over SSH)
                   "analytics": {"where": "database" if _env("B2S_ANALYTICS_HOST", "") else "here",
                                 "ssh_user": _env("B2S_ANALYTICS_SSH_USER", "b2s-deploy"),

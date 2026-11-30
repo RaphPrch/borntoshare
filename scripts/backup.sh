@@ -26,8 +26,13 @@ PASSPHRASE="${B2S_BACKUP_PASSPHRASE_FILE:-}"
 MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
 DATABASES="$(env_value DB_NAME borntoshare) $(env_value LOGGING_DB_NAME borntoshare_logging)"
 if has_secret b2s_db_fives; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME)"
-  DATABASES="$DATABASES ${FIVES_DB:-b2s_fives} ${INVENTORY_DB:-b2s_fives_inventory}"
+  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)"
+  DATABASES="$DATABASES ${FIVES_DB:-b2s_fives}"
+  # The former inventory database (before fives-analytics): saved while an older installation still has it
+  if [ "$(echo "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '$INVENTORY_DB'" \
+          | b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb -N 2>/dev/null || echo 0)" -gt 0 ]; then
+    DATABASES="$DATABASES $INVENTORY_DB"
+  fi
 fi
 umask 077
 if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ]; then echo "$TARGET existe et n'est pas vide" >&2; exit 1; fi

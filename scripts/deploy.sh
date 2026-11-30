@@ -83,11 +83,10 @@ for view in $VIEWS; do
   b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "$(env_value DB_NAME borntoshare)" < "wizard-ui/backend/app/sql/views/$view.sql" >/dev/null
 done
 if [ -n "$FIVES" ]; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME)"
+  FIVES_DB="$(env_value FIVES_DB_NAME)"
   for pack in wizard-ui/backend/app/sql/fives/*.sql; do b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "${FIVES_DB:-b2s_fives}" < "$pack" >/dev/null; done
-  for pack in wizard-ui/backend/app/sql/fives_inventory/*.sql; do
-    b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "${INVENTORY_DB:-b2s_fives_inventory}" < "$pack" >/dev/null
-  done
+  # No more inventory database (the inventory is in fives-analytics, DuckDB): its packs create nothing, an older
+  # installation keeps it empty, a new one has none
 fi
 
 # ---- rollback point ---------------------------------------------------------------------------------------------
