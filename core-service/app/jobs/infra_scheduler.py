@@ -95,22 +95,23 @@ async def run_task(db: Session, task: str, *, trigger: str) -> dict[str, Any]:
             summary = await run_access_expiry(db, trigger=trigger)
             status = summary["status"]
             message = summary["message"]
+            # The reminders below write one notice per person: off the event loop, or the service stops answering meanwhile
             # Accesses about to end: their holders are told once (Advanced settings › Notifications)
             from app.services.notifications import expiry_reminders
 
-            reminders = expiry_reminders(db)
+            reminders = await run_in_threadpool(expiry_reminders, db)
             if reminders:
                 message = f"{message} · {reminders} rappel(s) envoyé(s)"
             # Backup guardian periods that reached their last day: both people are told
             from app.services.notifications import substitution_endings
 
-            ended = substitution_endings(db)
+            ended = await run_in_threadpool(substitution_endings, db)
             if ended:
                 message = f"{message} · {ended} suppléance(s) terminée(s)"
             # Requests past their decision deadline: the guardians are reminded, the administrators told after the escalation delay
             from app.services.request_deadlines import overdue_reminders
 
-            late = overdue_reminders(db)
+            late = await run_in_threadpool(overdue_reminders, db)
             if late["reminded"] or late["escalated"]:
                 message = f"{message} · {late['reminded']} relance(s) de gardien, {late['escalated']} demande(s) signalée(s) aux administrateurs"
             # The 1st of the month: the monthly report of the month before, once (Settings › Notifications)

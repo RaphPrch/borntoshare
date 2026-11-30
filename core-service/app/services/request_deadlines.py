@@ -41,18 +41,29 @@ def escalation_days(db: Session) -> int:
 
 
 def _overdue_by_reviewer(db: Session, days: int) -> dict[int, dict[str, Any]]:
-    """The people who decide on requests past their due date: the guardians of the folder and their backups in force."""
+    """The people who decide on requests past their due date: the guardians of the folder and their backups in force.
+
+    Guardians and backups are read in two branches: one join on « id IN (guardian, backup) » scanned every identity (5 s)."""
     rows = db.execute(
         text(
             """
-            SELECT reviewer.id AS identity_id, reviewer.email, COUNT(DISTINCT ar.id) AS overdue, MIN(ar.created_at) AS oldest
-            FROM access_requests ar
-            JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
-            JOIN storage_root_roles srr ON srr.root_id = ari.target_id AND LOWER(srr.role) = 'guardian'
-            LEFT JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.revoked_at IS NULL
-              AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
-            JOIN identities reviewer ON reviewer.id IN (srr.identity_id, gs.substitute_identity_id) AND reviewer.is_active = 1
-            WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+            SELECT reviewer.id AS identity_id, reviewer.email, COUNT(DISTINCT d.request_id) AS overdue, MIN(d.created_at) AS oldest
+            FROM (
+              SELECT ar.id AS request_id, ar.created_at, srr.identity_id AS reviewer_id
+              FROM access_requests ar
+              JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
+              JOIN storage_root_roles srr ON srr.root_id = ari.target_id AND LOWER(srr.role) = 'guardian'
+              WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+              UNION ALL
+              SELECT ar.id, ar.created_at, gs.substitute_identity_id
+              FROM access_requests ar
+              JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
+              JOIN storage_root_roles srr ON srr.root_id = ari.target_id AND LOWER(srr.role) = 'guardian'
+              JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.revoked_at IS NULL
+                AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
+              WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+            ) d
+            JOIN identities reviewer ON reviewer.id = d.reviewer_id AND reviewer.is_active = 1
             GROUP BY reviewer.id, reviewer.email
             """
         ),
