@@ -389,3 +389,35 @@ def test_a_wrong_choice_for_the_5s_inventory_is_refused(raw) -> None:
 
     with pytest.raises(deploy_plan.PlanError):
         deploy_plan.validate_analytics(raw, "192.168.100.12")
+
+
+def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:  # scripts/after-wizard.sh: reads the request, answers with check-annex.sh
+        for _ in range(100):
+            request = tmp_path / ".annex-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                request.unlink()
+                (tmp_path / ".annex-check.json").write_text(_json.dumps({"reachable": True, "host": seen["host"], "node": "26.1.0"}))
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    response = client.post("/api/annex/check", json={"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"})
+    assert response.status_code == 200 and response.json()["node"] == "26.1.0"
+    assert seen == {"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"}
+
+
+def test_the_annex_check_refuses_root_and_odd_values(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "key": "~/.ssh/k"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy", "key": "~/.ssh/k"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "key": "../k"}).status_code == 422
+    assert not (tmp_path / ".annex-check.request").exists()

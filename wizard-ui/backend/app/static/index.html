@@ -59,6 +59,22 @@
           <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
           <div class="stack-sm" id="p_where"><span class="label">L’interface web sera publiée par httpd</span>
             <span class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">sur ce serveur</button><button type="button" data-web="annex">sur un serveur web annexe</button></span></div>
+          <div class="panel" id="p_annex" hidden>
+            <span class="label">Le serveur web annexe</span>
+            <div class="grid g-2">
+              <label class="fl"><span>Serveur annexe</span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /></label>
+              <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="n_ip" placeholder="10.0.0.21" spellcheck="false" /></label>
+            </div>
+            <span class="label">Installer l’interface sur le serveur annexe</span>
+            <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
+            <div data-push-for="ssh" class="grid g-2">
+              <label class="fl"><span>Compte SSH (sudo sans mot de passe)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Clé, sur ce serveur</span><input id="n_key" value="~/.ssh/id_ed25519" spellcheck="false" /></label>
+            </div>
+            <span data-push-for="ssh" class="hint">Clé seulement, jamais de mot de passe. Le déploiement copie l’interface, installe son service, le vhost et la règle SELinux sur l’annexe, puis vérifie qu’elle joint ce serveur.</span>
+            <span data-push-for="bundle" class="hint" hidden>Le déploiement prépare un paquet à copier sur l’annexe et à y installer en root ; il dit comment. Il contient le jeton des services : à transférer par un canal sûr, puis à supprimer.</span>
+            <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check">Vérifier l’annexe</button><span class="hint" id="n_check_hint">Se connecte avec cette clé et lit ce que l’annexe offre : rien n’y est installé.</span></div>
+          </div>
           <div class="list" id="p_list"></div>
           <div class="inline"><button type="button" class="btn is-sm" id="p_reload">Relire</button><span class="hint" id="p_reload_hint">Après une correction sur le serveur : Relire.</span></div>
         </section>
@@ -123,22 +139,10 @@
             <div class="node"><b>Ce serveur</b><span class="mono" id="n_here"></span></div>
           </div>
           <div class="grid g-3">
-            <label class="fl"><span>Serveur annexe</span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /></label>
-            <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="n_ip" placeholder="10.0.0.21" spellcheck="false" /></label>
             <label class="fl"><span>Ce serveur, vu de l’annexe</span><input id="n_api" placeholder="b2s01.corp.local" spellcheck="false" /></label>
             <label class="fl"><span>Port de l’authentification</span><input id="n_auth" type="number" value="8101" /></label>
             <label class="fl"><span>Port du core</span><input id="n_core" type="number" value="8102" /></label>
             <label class="fl" data-if-fives><span>Port du module 5S</span><input id="n_fives" type="number" value="8105" /></label>
-          </div>
-          <div class="panel">
-            <span class="label">Installer l’interface sur le serveur annexe</span>
-            <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
-            <div data-push-for="ssh" class="grid g-2">
-              <label class="fl"><span>Compte SSH (sudo sans mot de passe)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
-              <label class="fl"><span>Clé, sur ce serveur</span><input id="n_key" value="~/.ssh/id_ed25519" spellcheck="false" /></label>
-            </div>
-            <span data-push-for="ssh" class="hint">Clé seulement, jamais de mot de passe. Le déploiement copie l’interface, installe son service, le vhost et la règle SELinux sur l’annexe, puis vérifie qu’elle joint ce serveur.</span>
-            <span data-push-for="bundle" class="hint" hidden>Le déploiement prépare un paquet à copier sur l’annexe et à y installer en root ; il dit comment. Il contient le jeton des services : à transférer par un canal sûr, puis à supprimer.</span>
           </div>
           <p class="hint" id="n_fw"></p>
         </section>

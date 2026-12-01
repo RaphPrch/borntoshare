@@ -1,0 +1,4 @@
+# The controller of the lab: plays the wizard by its screens and the first sign-in in a browser (Playwright, the
+# browsers of the base image). Test only: never part of an installation.
+FROM mcr.microsoft.com/playwright/python:v1.48.0-jammy
+RUN python3 -m pip install --no-cache-dir playwright==1.48.0

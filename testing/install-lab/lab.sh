@@ -39,6 +39,7 @@ images() {
   podman image exists localhost/b2s-lab-app-host || podman build -q -t localhost/b2s-lab-app-host -f "$LAB/Containerfile.app-host" "$LAB"
   podman image exists localhost/b2s-lab-web-host || podman build -q -t localhost/b2s-lab-web-host -f "$LAB/Containerfile.web-host" "$LAB"
   podman image exists localhost/b2s-lab-native-host || podman build -q -t localhost/b2s-lab-native-host -f "$LAB/Containerfile.native-host" "$LAB"
+  podman image exists "$CONTROLLER_IMAGE" || podman build -q -t "$CONTROLLER_IMAGE" -f "$LAB/Containerfile.controller" "$LAB"
   # The product images are built from this working copy first (B2S_LAB_SKIP_BUILD=1: the :latest images as they are),
   # otherwise an old image would be tested with new scripts
   if [ "${B2S_LAB_SKIP_BUILD:-0}" != 1 ]; then
