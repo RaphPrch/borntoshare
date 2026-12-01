@@ -31,7 +31,7 @@ def test_push_deduplicates_people_and_skips_bad_ids():
     added = inbox.push(db, [3, "3", None, 0, "x", 7], "request:1:created", kind="request", title="T" * 400, link="/a")
     assert added == 2
     assert [params["identity"] for _sql, params in db.calls] == [3, 7]
-    assert all("INSERT IGNORE" in sql for sql, _params in db.calls)
+    assert all("ON CONFLICT DO NOTHING" in sql for sql, _params in db.calls)
     assert len(db.calls[0][1]["title"]) == 300
     assert db.committed
 
@@ -94,7 +94,7 @@ class _TaskDb(_Db):
 def test_tell_requester_tells_once_then_nobody():
     db = _TaskDb(requester=12)
     assert inbox.tell_requester(db, "measure", 4, ok=True, detail="3 fichier(s)")
-    insert = [params for sql, params in db.calls if "INSERT IGNORE" in sql][0]
+    insert = [params for sql, params in db.calls if "ON CONFLICT DO NOTHING" in sql][0]
     assert insert["identity"] == 12 and insert["kind"] == "task" and "Angers" in insert["title"] and insert["severity"] == "success"
     assert not inbox.tell_requester(db, "measure", 4, ok=True)
 

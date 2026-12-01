@@ -106,7 +106,7 @@ def assert_unique_storage_root_path_1(db: Session, params: Any) -> Any:
                     SELECT id
                     FROM storage_roots
                     WHERE storage_endpoint_id = :storage_endpoint_id
-                      AND COALESCE(NULLIF(normalized_root_path, ''), LOWER(TRIM(TRAILING '/' FROM REPLACE(root_path, '\\\\', '/')))) = :normalized_root_path
+                      AND COALESCE(NULLIF(normalized_root_path, ''), LOWER(TRIM(TRAILING '/' FROM REPLACE(root_path, '\\', '/')))) = :normalized_root_path
                       AND (:exclude_root_id IS NULL OR id <> :exclude_root_id)
                       AND deleted_at IS NULL
                     LIMIT 1
@@ -169,7 +169,7 @@ def accept_acl_gap_1(db: Session, params: Any) -> Any:
                     """
                     INSERT INTO storage_root_acl_exceptions (storage_root_id, principal, note, accepted_by)
                     VALUES (:root, :principal, :note, :by)
-                    ON DUPLICATE KEY UPDATE note = VALUES(note), accepted_by = VALUES(accepted_by), accepted_at = CURRENT_TIMESTAMP
+                    ON CONFLICT (storage_root_id, principal) DO UPDATE SET note = EXCLUDED.note, accepted_by = EXCLUDED.accepted_by, accepted_at = CURRENT_TIMESTAMP
                     """
                 ),
         params,

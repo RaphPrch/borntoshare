@@ -53,15 +53,15 @@ def _overdue_by_reviewer(db: Session, days: int) -> dict[int, dict[str, Any]]:
               FROM access_requests ar
               JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
               JOIN storage_root_roles srr ON srr.root_id = ari.target_id AND LOWER(srr.role) = 'guardian'
-              WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+              WHERE ar.status = 'pending' AND ar.created_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day')
               UNION ALL
               SELECT ar.id, ar.created_at, gs.substitute_identity_id
               FROM access_requests ar
               JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
               JOIN storage_root_roles srr ON srr.root_id = ari.target_id AND LOWER(srr.role) = 'guardian'
               JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.revoked_at IS NULL
-                AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
-              WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+                AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP
+              WHERE ar.status = 'pending' AND ar.created_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day')
             ) d
             JOIN identities reviewer ON reviewer.id = d.reviewer_id AND reviewer.is_active = 1
             GROUP BY reviewer.id, reviewer.email
@@ -81,7 +81,7 @@ def _escalated(db: Session, days: int) -> list[dict[str, Any]]:
             FROM access_requests ar
             LEFT JOIN access_request_items ari ON ari.access_request_id = ar.id AND ari.target_type = 'storage_root'
             LEFT JOIN storage_roots sr ON sr.id = ari.target_id
-            WHERE ar.status = 'pending' AND ar.created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
+            WHERE ar.status = 'pending' AND ar.created_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day')
             ORDER BY ar.created_at
             """
         ),

@@ -299,7 +299,7 @@ def record(db: Session, key: str, event: dict[str, Any], status: str, detail: st
         {"key": key, "type": event["type"], "summary": str(event["summary"])[:255], "status": status,
          "detail": (detail or "")[:500] or None, "attempts": attempts, "latency": latency_ms},
     )
-    db.execute(text("DELETE FROM extension_deliveries WHERE created_at < NOW() - INTERVAL 7 DAY"))
+    db.execute(text("DELETE FROM extension_deliveries WHERE created_at < NOW() - INTERVAL '7 days'"))
     db.commit()
 
 
@@ -358,9 +358,9 @@ def stats(db: Session) -> dict[str, dict[str, Any]]:
             text(
                 """
                 SELECT ext_key, status, created_at, detail,
-                       FLOOR(TIMESTAMPDIFF(MINUTE, created_at, NOW()) / 120) AS bucket
+                       FLOOR(CAST(TRUNC(EXTRACT(EPOCH FROM (NOW() - created_at)) / 60) AS BIGINT) / 120) AS bucket
                 FROM extension_deliveries
-                WHERE created_at >= NOW() - INTERVAL 24 HOUR
+                WHERE created_at >= NOW() - INTERVAL '24 hours'
                 ORDER BY created_at DESC
                 """
             )
@@ -385,8 +385,8 @@ def save_extension(db: Session, key: str, *, enabled: bool, config: dict, routes
     db.execute(
         text("""INSERT INTO extensions (ext_key, enabled, config_json, routes_json, secret_ref, updated_by)
                 VALUES (:key, :enabled, :config, :routes, :secret_ref, :by)
-                ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), config_json = VALUES(config_json),
-                  routes_json = VALUES(routes_json), secret_ref = VALUES(secret_ref), updated_by = VALUES(updated_by)"""),
+                ON CONFLICT (ext_key) DO UPDATE SET enabled = EXCLUDED.enabled, config_json = EXCLUDED.config_json,
+                  routes_json = EXCLUDED.routes_json, secret_ref = EXCLUDED.secret_ref, updated_by = EXCLUDED.updated_by"""),
         {"key": key, "enabled": int(enabled), "config": json.dumps(config), "routes": json.dumps(routes), "secret_ref": secret_ref, "by": by},
     )
     db.commit()
@@ -394,7 +394,7 @@ def save_extension(db: Session, key: str, *, enabled: bool, config: dict, routes
 
 def set_centreon_secret(db: Session, secret_ref: str, by: str | None) -> None:
     db.execute(text("""INSERT INTO extensions (ext_key, enabled, secret_ref, updated_by) VALUES ('centreon', 1, :ref, :by)
-                       ON DUPLICATE KEY UPDATE secret_ref = VALUES(secret_ref), updated_by = VALUES(updated_by)"""),
+                       ON CONFLICT (ext_key) DO UPDATE SET secret_ref = EXCLUDED.secret_ref, updated_by = EXCLUDED.updated_by"""),
                {"ref": secret_ref, "by": by})
     db.commit()
 

@@ -4,10 +4,10 @@ from typing import Optional
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, JSON, String, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, JSONText
 
 
 class ProvisioningJob(Base, TimestampMixin):
@@ -26,10 +26,10 @@ class ProvisioningJob(Base, TimestampMixin):
     )
     identity_source_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
-    payload_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    result_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    metrics_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    error_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    payload_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
+    result_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
+    metrics_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
+    error_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
     error_code: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=False), nullable=True)

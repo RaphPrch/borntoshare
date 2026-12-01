@@ -25,6 +25,6 @@ def update_columns(db: Session, table: str, key: Any, values: dict[str, Any], *,
         return 0
     assignments = ", ".join(f"{column} = :{column}" for column in values)
     if reschedule_minutes:
-        assignments += ", next_run_at = UTC_TIMESTAMP() + INTERVAL :interval_minutes MINUTE"
+        assignments += ", next_run_at = LOCALTIMESTAMP + (:interval_minutes * INTERVAL '1 minute')"
     result = db.execute(text(f"UPDATE {table} SET {assignments} WHERE {key_column} = :_key"), {**values, "_key": key})
     return int(getattr(result, "rowcount", 0) or 0)

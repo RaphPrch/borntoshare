@@ -135,8 +135,7 @@ class _WorkerDb:
     def first(self):
         return (1,) if self.existing else None
 
-    @property
-    def lastrowid(self) -> int:
+    def scalar_one(self) -> int:
         return 1
 
     def commit(self) -> None:

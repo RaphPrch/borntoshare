@@ -24,13 +24,14 @@ def tags_overview_1(db: Session) -> Any:
 
 
 def merge_tag_1(db: Session, params: Any) -> Any:
-    """INSERT IGNORE INTO storage_root_tags (storage_root_id, tag_id) SELECT storage_root_id, :target FROM storage_ro"""
+    """INSERT INTO storage_root_tags (storage_root_id, tag_id) SELECT storage_root_id, :target FROM storage_ro ON CONFLICT DO NOTHING
+"""
     return db.execute(
         text(
                     """
-                    INSERT IGNORE INTO storage_root_tags (storage_root_id, tag_id)
-                    SELECT storage_root_id, :target FROM storage_root_tags WHERE tag_id = :source
-                    """
+                    INSERT INTO storage_root_tags (storage_root_id, tag_id)
+                    SELECT storage_root_id, :target FROM storage_root_tags WHERE tag_id = :source ON CONFLICT DO NOTHING
+"""
                 ),
         params,
     )
@@ -63,8 +64,9 @@ def drop_tag_links(db: Session, tag_id: int) -> None:
 
 def move_folder_tags(db: Session, source_id: int, target_id: int) -> None:
     """Two tags merged: the sub-folders that carried the first carry the second (once)."""
-    db.execute(text("""INSERT IGNORE INTO folder_tags (storage_root_id, path, path_hash, tag_id, policy_id, created_at)
-                       SELECT storage_root_id, path, path_hash, :target, policy_id, created_at FROM folder_tags WHERE tag_id = :source"""),
+    db.execute(text("""INSERT INTO folder_tags (storage_root_id, path, path_hash, tag_id, policy_id, created_at)
+                       SELECT storage_root_id, path, path_hash, :target, policy_id, created_at FROM folder_tags WHERE tag_id = :source ON CONFLICT DO NOTHING
+"""),
                {"source": int(source_id), "target": int(target_id)})
 
 
