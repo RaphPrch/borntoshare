@@ -1,8 +1,8 @@
 #!/bin/bash
 # Saves what a restore needs, in one directory (make backup [directory]; backups/<date> by default):
 #   <base>.sql.gz   each database of this host (BornToShare, its audit, the 5S module when installed), with the
-#                   migration account (secret b2s_db_migrate); the owner of the views is left out (their creator may
-#                   not exist on the target server)
+#                   migration account (secret b2s_db_migrate), pg_dump in SQL: each object dropped then created again
+#                   at the restore; owners and rights left out (the wizard gives them on the target server)
 #   config.tar.gz   .env, the certificates of the worker (capsule-runner/certs, or /etc/b2s/certs in native) and the
 #                   authority of fives-analytics (analytics-certs, when it runs on the database server)
 #   secrets.tar.gz  the secrets, the key of the stored passwords (b2s_master_key) included: without it a restored
@@ -26,13 +26,8 @@ PASSPHRASE="${B2S_BACKUP_PASSPHRASE_FILE:-}"
 MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
 DATABASES="$(env_value DB_NAME borntoshare) $(env_value LOGGING_DB_NAME borntoshare_logging)"
 if has_secret b2s_db_fives; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)"
+  FIVES_DB="$(env_value FIVES_DB_NAME)"
   DATABASES="$DATABASES ${FIVES_DB:-b2s_fives}"
-  # The former inventory database (before fives-analytics): saved while an older installation still has it
-  if [ "$(echo "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '$INVENTORY_DB'" \
-          | b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb -N 2>/dev/null || echo 0)" -gt 0 ]; then
-    DATABASES="$DATABASES $INVENTORY_DB"
-  fi
 fi
 umask 077
 if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ]; then echo "$TARGET existe et n'est pas vide" >&2; exit 1; fi
@@ -49,11 +44,9 @@ trap cleanup EXIT
 
 # ---- databases ----
 for db in $DATABASES; do
-  # Without LOCK TABLES around the inserts: the migration account has no right to lock (least privilege), and the
-  # restore needs none (the services are stopped)
-  b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb-dump --single-transaction --skip-add-locks "$db" \
-    | sed -E 's/DEFINER=`[^`]+`@`[^`]+`//' | gzip > "$TARGET/$db.sql.gz"
-  gzip -dc "$TARGET/$db.sql.gz" | tail -1 | grep -q "Dump completed" || { echo "Dump incomplet : $db" >&2; exit 1; }
+  # One consistent snapshot (pg_dump reads in one transaction); DROP … IF EXISTS before each object for the restore
+  b2s_db b2s_db_migrate "$MIGRATE_USER" pg_dump --clean --if-exists --no-owner --no-privileges "$db" | gzip > "$TARGET/$db.sql.gz"
+  gzip -dc "$TARGET/$db.sql.gz" | tail -3 | grep -q "PostgreSQL database dump complete" || { echo "Dump incomplet : $db" >&2; exit 1; }
   echo "$TARGET/$db.sql.gz"
 done
 

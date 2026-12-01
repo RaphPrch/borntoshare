@@ -18,7 +18,7 @@ x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
   # Container logs capped (unlimited by default: they filled the disk of the build). The audit trail is in
-  # MariaDB, not here; B2S_LOG_MAX_SIZE raises the cap
+  # PostgreSQL, not here; B2S_LOG_MAX_SIZE raises the cap
   logging:
     driver: k8s-file
     options:
@@ -102,7 +102,7 @@ services:
       PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY}
       B2S_SECRET_MASTER_KEY_FILE: /run/secrets/b2s_master_key
       DB_HOST: ${DB_HOST:?DB_HOST must be set}
-      DB_PORT: ${DB_PORT:-3306}
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-borntoshare}
       # Its own account: read and write on DB_NAME, insert/read/purge on LOGGING_DB_NAME, no schema change
       DB_USER: ${DB_USER:-b2s_core}
@@ -201,7 +201,7 @@ services:
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_FIVES:-}
       B2S_CORE_URL: http://core-service:8000
       FIVES_DB_HOST: ${DB_HOST}
-      FIVES_DB_PORT: ${DB_PORT:-3306}
+      FIVES_DB_PORT: ${DB_PORT:-5432}
       FIVES_DB_USER: ${FIVES_DB_USER:-b2s_fives}
       FIVES_DB_PASSWORD_FILE: /run/secrets/b2s_db_fives
       FIVES_DB_NAME: ${FIVES_DB_NAME:-b2s_fives}
@@ -261,7 +261,7 @@ services:
       CORE_URL: http://core-service:8000
       SCANNER_ID: ${FIVES_SCANNER_ID:-scanner-1}
       FIVES_DB_HOST: ${DB_HOST}
-      FIVES_DB_PORT: ${DB_PORT:-3306}
+      FIVES_DB_PORT: ${DB_PORT:-5432}
       FIVES_DB_USER: ${FIVES_DB_USER:-b2s_fives}
       FIVES_DB_PASSWORD_FILE: /run/secrets/b2s_db_fives
       FIVES_DB_NAME: ${FIVES_DB_NAME:-b2s_fives}
@@ -290,7 +290,7 @@ services:
       LOG_LEVEL: INFO
       # The fields start from .env (names only)
       DB_HOST: ${DB_HOST:-}
-      DB_PORT: ${DB_PORT:-3306}
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-borntoshare}
       DB_USER: ${DB_USER:-b2s_core}
       DB_MIGRATE_USER: ${DB_MIGRATE_USER:-b2s_migrate}
