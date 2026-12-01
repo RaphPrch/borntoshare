@@ -79,15 +79,17 @@ do_secrets() {
   for name in b2s_db_core b2s_db_migrate; do
     [ -f "$SECRETS/$name" ] || { echo "secret $name absent : lancer d'abord le wizard (make wizard)" >&2; exit 1; }
   done
-  # Option files of the MariaDB client (make deploy, make backup): root only, the password never in an argument
+  # Password files of the PostgreSQL client (make deploy, make backup): root only, the password never in an argument
+  # (the generated passwords hold letters and digits only: nothing to escape)
   for name in b2s_db_migrate b2s_db_fives; do
     [ -f "$SECRETS/$name" ] || continue
-    printf '[client]\npassword=%s\n' "$(cat "$SECRETS/$name")" > "$SECRETS/$name.cnf"
+    printf '*:*:*:*:%s\n' "$(cat "$SECRETS/$name")" > "$SECRETS/$name.pgpass"
   done
-  # The services read their secret files as b2s; the option files stay root's
+  rm -f "$SECRETS"/b2s_*.cnf
+  # The services read their secret files as b2s; the password files stay root's
   for file in "$SECRETS"/b2s_*; do
     chmod 0400 "$file"
-    case "$file" in *.cnf) owner root:root "$file" ;; *) owner "$USER_NAME:$USER_NAME" "$file" ;; esac
+    case "$file" in *.pgpass) owner root:root "$file" ;; *) owner "$USER_NAME:$USER_NAME" "$file" ;; esac
   done
   owner root:root "$ETC"
   chmod 0751 "$SECRETS"
@@ -210,7 +212,7 @@ B2S_TOKEN_CAPSULE=$(env_value B2S_TOKEN_CAPSULE)
 B2S_TOKEN_FIVES=$(env_value B2S_TOKEN_FIVES)
 PRINCIPAL_SIGNING_KEY=$(env_value PRINCIPAL_SIGNING_KEY)
 DB_HOST=$(env_value DB_HOST)
-DB_PORT=$(env_value DB_PORT 3306)
+DB_PORT=$(env_value DB_PORT 5432)
 DB_NAME=$(env_value DB_NAME borntoshare)
 DB_USER=$(env_value DB_USER b2s_core)
 DB_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_db_core
@@ -232,7 +234,7 @@ ENV
   if [ -n "$fives" ]; then
     local fives_env
     fives_env="FIVES_DB_HOST=$(env_value DB_HOST)
-FIVES_DB_PORT=$(env_value DB_PORT 3306)
+FIVES_DB_PORT=$(env_value DB_PORT 5432)
 FIVES_DB_USER=$(env_value FIVES_DB_USER b2s_fives)
 FIVES_DB_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_db_fives
 FIVES_DB_NAME=$(env_value FIVES_DB_NAME b2s_fives)

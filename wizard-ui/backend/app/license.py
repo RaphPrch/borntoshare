@@ -95,7 +95,7 @@ def record(cur, lic: License, *, by: str, switch_on: list[str]) -> None:
         """
         INSERT INTO licenses (license_id, key_hash, key_hint, customer, features_json, limits_json, issued_on, expires_on, activated_by)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON DUPLICATE KEY UPDATE removed_at = NULL, removed_by = NULL, activated_at = CURRENT_TIMESTAMP, activated_by = VALUES(activated_by)
+        ON CONFLICT (key_hash) DO UPDATE SET removed_at = NULL, removed_by = NULL, activated_at = CURRENT_TIMESTAMP, activated_by = EXCLUDED.activated_by
         """,
         (lic.license_id, lic.key_hash, lic.key_hint, lic.customer[:190], json.dumps(list(lic.features)), json.dumps(lic.limits),
          lic.issued_on, lic.expires_on, by),
@@ -103,6 +103,6 @@ def record(cur, lic: License, *, by: str, switch_on: list[str]) -> None:
     for feature in switch_on:
         cur.execute(
             "INSERT INTO feature_flags (feature, enabled, updated_by) VALUES (%s, 1, %s) "
-            "ON DUPLICATE KEY UPDATE enabled = 1, updated_by = VALUES(updated_by)",
+            "ON CONFLICT (feature) DO UPDATE SET enabled = 1, updated_by = EXCLUDED.updated_by",
             (feature, by),
         )

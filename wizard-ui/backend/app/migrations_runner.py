@@ -3,6 +3,7 @@ logging/schema → logging/indexes for its audit database. Every file is idempot
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Iterable
 
@@ -12,8 +13,7 @@ logger = logging.getLogger("wizard.sql")
 
 SQL_DIR = Path(__file__).resolve().parent / "sql"
 
-# Files that others depend on: first, then the rest by name
-_SCHEMA_FIRST = ["020_identity.sql", "080_snapshots.sql"]
+# Files that others depend on: first, then the rest by name (scripts/deploy.sh keeps the same order)
 _VIEWS_FIRST = ["010_views_base.sql", "011_views_context.sql", "011b_views_effective_access.sql", "012_views_dashboard.sql"]
 
 
@@ -24,15 +24,18 @@ def _files(directory: Path, first: list[str] | None = None) -> list[Path]:
 
 
 def split_statements(sql: str) -> list[str]:
-    """Statements of a pack, on « ; » at the end of a line (the packs have no procedure nor trigger)."""
+    """Statements of a pack, on « ; » at the end of a line, outside a $$ … $$ body (functions, DO blocks)."""
     statements: list[str] = []
     buffer: list[str] = []
+    in_body = False
     for line in sql.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("--"):
+        if not in_body and (not stripped or stripped.startswith("--")):
             continue
         buffer.append(line)
-        if stripped.endswith(";"):
+        if line.count("$$") % 2:
+            in_body = not in_body
+        if not in_body and stripped.endswith(";"):
             statement = "\n".join(buffer).rstrip().rstrip(";").strip()
             if statement:
                 statements.append(statement)
@@ -50,13 +53,8 @@ def _run(db_name: str, paths: Iterable[Path], root_cfg: dict) -> int:
         for path in paths:
             logger.info("[SQL] %s", path.relative_to(SQL_DIR))
             for statement in split_statements(path.read_text(encoding="utf-8")):
-                cur.execute(statement)
-                # mysql-connector: every result set must be read before the next statement
-                if getattr(cur, "with_rows", False):
-                    cur.fetchall()
-                while cur.nextset():
-                    if getattr(cur, "with_rows", False):
-                        cur.fetchall()
+                if re.sub(r"/\*.*?\*/|--[^\n]*", "", statement, flags=re.S).strip():  # not a comment alone
+                    cur.execute(statement)
             count += 1
         conn.commit()
         return count
@@ -71,7 +69,7 @@ def _run(db_name: str, paths: Iterable[Path], root_cfg: dict) -> int:
 
 def run_schema_pack(db_name: str, root_cfg: dict) -> int:
     """Tables, views and indexes of the database of BornToShare; the number of files applied."""
-    paths = _files(SQL_DIR / "schema", _SCHEMA_FIRST) + _files(SQL_DIR / "views", _VIEWS_FIRST) + _files(SQL_DIR / "indexes")
+    paths = _files(SQL_DIR / "schema") + _files(SQL_DIR / "views", _VIEWS_FIRST) + _files(SQL_DIR / "indexes")
     return _run(db_name, paths, root_cfg)
 
 

@@ -36,7 +36,7 @@ def issuer(monkeypatch):
 
 def _plan(**over):
     plan = {
-        "server": {"host": "db", "port": 3306, "user": "root", "password": "x"},
+        "server": {"host": "db", "port": 5432, "user": "postgres", "password": "x"},
         "app": {"db_name": "borntoshare", "logging_db_name": "borntoshare_logging", "user": "b2s_core", "migrate_user": "b2s_migrate"},
         "admin": {"username": "admin", "email": "", "password": PASSWORD},
         "license": None,
