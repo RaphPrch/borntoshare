@@ -23,7 +23,7 @@
 | Clé `b2s_master_key` | core-service | Chiffre les mots de passe stockés (AES-256-GCM, la référence du secret comme donnée associée) | Secret podman (fichier 0400 dans core-service seul, ni dans `.env` ni dans l'environnement) ; jamais en base ; à sauvegarder à part |
 | Identifiants d'agent | core → worker | Vérification de la santé du worker | HTTPS avec `certs/agent.crt` et `agent.key` ; autorité privée `certs/agent-ca.pem` |
 | Mot de passe Redis | auth, core, worker | Accès à la file et aux sessions | Secret podman `b2s_redis` ; réseau `b2s-jobs` interne |
-| Comptes SQL | core, module 5S, `make deploy` | Un compte par usage : `b2s_core` et `b2s_fives` lisent et écrivent leurs bases seulement (aucun changement de schéma), `b2s_migrate` change le schéma (déploiement, sauvegarde) | Mots de passe générés par le wizard, secrets podman ; le compte administrateur MariaDB ne sert qu'au wizard, jamais enregistré |
+| Comptes SQL | core, module 5S, `make deploy` | Un compte par usage : `b2s_core` et `b2s_fives` lisent et écrivent leurs bases seulement (aucun changement de schéma), `b2s_migrate` change le schéma (déploiement, sauvegarde) | Mots de passe générés par le wizard, secrets podman ; le compte d'installation PostgreSQL (b2s_admin, CREATEDB CREATEROLE) ne sert qu'au wizard, jamais enregistré |
 
 Une installation d'avant ces jetons garde le jeton partagé et les en-têtes d'identité jusqu'à `make deploy` (Santé ›
 Diagnostic › « Identité des services » le signale). Reste partagé : `INTERNAL_TOKEN` pour les appels vers auth-service,
