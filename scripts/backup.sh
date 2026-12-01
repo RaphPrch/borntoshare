@@ -3,9 +3,11 @@
 #   <base>.sql.gz   each database of this host (BornToShare, its audit, the 5S module when installed), with the
 #                   migration account (secret b2s_db_migrate); the owner of the views is left out (their creator may
 #                   not exist on the target server)
-#   config.tar.gz   .env and the certificates of the worker (capsule-runner/certs, or /etc/b2s/certs in native)
+#   config.tar.gz   .env, the certificates of the worker (capsule-runner/certs, or /etc/b2s/certs in native) and the
+#                   authority of fives-analytics (analytics-certs, when it runs on the database server)
 #   secrets.tar.gz  the secrets, the key of the stored passwords (b2s_master_key) included: without it a restored
 #                   database has its passwords of directories and servers unreadable
+#   fives-analytics.tar  the inventory of the 5S module (DuckDB), one consistent copy (when the module is installed)
 #   MANIFEST        date, version, mode, and the SHA-256 of each file (checked by scripts/restore.sh)
 # B2S_BACKUP_PASSPHRASE_FILE=<file>: the secrets and the configuration (.env holds INTERNAL_TOKEN and the signing
 # key, the certificates a private key) are encrypted with that passphrase (*.tar.gz.enc, AES-256, openssl), to copy
@@ -24,8 +26,13 @@ PASSPHRASE="${B2S_BACKUP_PASSPHRASE_FILE:-}"
 MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
 DATABASES="$(env_value DB_NAME borntoshare) $(env_value LOGGING_DB_NAME borntoshare_logging)"
 if has_secret b2s_db_fives; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME)"
-  DATABASES="$DATABASES ${FIVES_DB:-b2s_fives} ${INVENTORY_DB:-b2s_fives_inventory}"
+  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)"
+  DATABASES="$DATABASES ${FIVES_DB:-b2s_fives}"
+  # The former inventory database (before fives-analytics): saved while an older installation still has it
+  if [ "$(echo "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '$INVENTORY_DB'" \
+          | b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb -N 2>/dev/null || echo 0)" -gt 0 ]; then
+    DATABASES="$DATABASES $INVENTORY_DB"
+  fi
 fi
 umask 077
 if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ]; then echo "$TARGET existe et n'est pas vide" >&2; exit 1; fi
@@ -50,15 +57,24 @@ for db in $DATABASES; do
   echo "$TARGET/$db.sql.gz"
 done
 
+# ---- the inventory of the 5S module (fives-analytics, DuckDB): one consistent copy, Parquet files in a tar ----
+if has_secret b2s_db_fives || [ -f /etc/borntoshare/secrets/b2s_db_fives ] 2>/dev/null; then
+  scripts/analytics/client.sh snapshot > "$TARGET/fives-analytics.tar" ||
+    { echo "Copie de l'inventaire 5S (fives-analytics) impossible : le service répond-il ? (podman logs fives-analytics)" >&2; exit 1; }
+  echo "$TARGET/fives-analytics.tar"
+fi
+
 # ---- configuration: .env, certificates of the worker ----
 if [ "$MODE" = native ]; then
   certs=""
   as_root test -d /etc/b2s/certs && certs="etc/b2s/certs"
   # shellcheck disable=SC2086
-  as_root tar -czf - -C "$PWD" .env ${certs:+-C / $certs} > "$TARGET/config.tar.gz"
+  analytics=""
+  [ -d analytics-certs ] && analytics="analytics-certs"
+  as_root tar -czf - -C "$PWD" .env ${analytics:+"$analytics"} ${certs:+-C / $certs} > "$TARGET/config.tar.gz"
 else
   # shellcheck disable=SC2046
-  tar -czf "$TARGET/config.tar.gz" .env $(find capsule-runner/certs -maxdepth 1 -type f \( -name '*.crt' -o -name '*.key' -o -name '*.pem' \) 2>/dev/null)
+  tar -czf "$TARGET/config.tar.gz" .env $(find capsule-runner/certs analytics-certs -maxdepth 1 -type f \( -name '*.crt' -o -name '*.key' -o -name '*.pem' \) 2>/dev/null)
 fi
 if [ -n "$PASSPHRASE" ]; then
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$PASSPHRASE" -in "$TARGET/config.tar.gz" -out "$TARGET/config.tar.gz.enc"
@@ -96,7 +112,7 @@ rmdir "$TARGET/.secrets"
   echo "version=$(git rev-parse --short HEAD 2>/dev/null || echo inconnue)"
   echo "mode=$MODE"
   echo "databases=$DATABASES"
-  (cd "$TARGET" && sha256sum -- *.sql.gz config.tar.gz* secrets.tar.gz*)
+  (cd "$TARGET" && sha256sum -- *.sql.gz config.tar.gz* secrets.tar.gz* && { [ ! -f fives-analytics.tar ] || sha256sum -- fives-analytics.tar; })
 } > "$TARGET/MANIFEST"
 complete=1
 echo "Sauvegarde complète : $TARGET"

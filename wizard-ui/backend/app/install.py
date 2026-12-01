@@ -44,7 +44,7 @@ AUDIT_RIGHTS = "SELECT, INSERT, DELETE"
 SECRET_NAMES = {"migrate": "b2s_db_migrate", "core": "b2s_db_core", "fives": "b2s_db_fives"}
 # What podman-compose.yml and the scripts take when the line is not in .env
 ENV_DEFAULTS = {"DB_PORT": "3306", "DB_NAME": "borntoshare", "LOGGING_DB_NAME": "borntoshare_logging", "DB_USER": "b2s_core",
-                "DB_MIGRATE_USER": "b2s_migrate", "FIVES_DB_NAME": "b2s_fives", "FIVES_INVENTORY_DB_NAME": "b2s_fives_inventory",
+                "DB_MIGRATE_USER": "b2s_migrate", "FIVES_DB_NAME": "b2s_fives",
                 "FIVES_DB_USER": "b2s_fives"}
 
 
@@ -108,8 +108,8 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
         if not out["license"] or "fives" not in out["license"].features:
             raise InstallError("Module 5S : la clé de licence ne l'ouvre pas.")
         out["fives"] = {"db_name": check_identifier(fives.get("db_name"), "Base du module 5S"),
-                        "inventory_db_name": check_identifier(fives.get("inventory_db_name"), "Base d'inventaire du module 5S"),
-                        "user": check_identifier(fives.get("user"), "Compte du module 5S")}
+                        "user": check_identifier(fives.get("user"), "Compte du module 5S"),
+                        "analytics": deploy_plan.validate_analytics(fives.get("analytics"), out["server"]["host"])}
     else:
         out["fives"] = None
     # An installation for the 5S only: the governance stays off (no access request, nothing created in the directory)
@@ -120,7 +120,7 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     users = [out["app"]["user"], out["app"]["migrate_user"]] + ([out["fives"]["user"]] if out["fives"] else [])
     if len({user.lower() for user in users}) != len(users) or out["server"]["user"].lower() in {user.lower() for user in users}:
         raise InstallError("Chaque usage a son propre compte SQL, distinct du compte administrateur : choisir des noms différents.")
-    names = [out["app"]["db_name"], out["app"]["logging_db_name"]] + ([out["fives"]["db_name"], out["fives"]["inventory_db_name"]] if out["fives"] else [])
+    names = [out["app"]["db_name"], out["app"]["logging_db_name"]] + ([out["fives"]["db_name"]] if out["fives"] else [])
     if len({name.lower() for name in names}) != len(names):
         raise InstallError("Chaque base doit avoir son propre nom.")
     # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
@@ -188,7 +188,7 @@ def _databases_and_accounts(server: dict[str, Any], app: dict[str, Any], fives: 
                             passwords: dict[str, str]) -> list[str]:
     """Create the databases (those already there are kept) and the accounts; the names of the databases created."""
     app_dbs = [app["db_name"], app["logging_db_name"]]
-    module_dbs = [fives["db_name"], fives["inventory_db_name"]] if fives else []
+    module_dbs = [fives["db_name"]] if fives else []
     conn = get_connection(root_cfg=server)
     cur = conn.cursor()
     try:
@@ -253,7 +253,7 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     """Every action in order; stops at the first failure. {ok, steps: [{key, label, ok, detail}], env: [[name, value]]}."""
     server, app, admin, lic, fives = plan["server"], plan["app"], plan["admin"], plan["license"], plan["fives"]
     app_dbs = [app["db_name"], app["logging_db_name"]]
-    module_dbs = [fives["db_name"], fives["inventory_db_name"]] if fives else []
+    module_dbs = [fives["db_name"]] if fives else []
     passwords = {"migrate": generate_password(), "core": generate_password()}
     if fives:
         passwords["fives"] = generate_password()
@@ -290,7 +290,7 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
         audit = run_logging_schema_pack(app["logging_db_name"], migrate)
         detail = f"{count} paquets sur {app['db_name']}, {audit} sur {app['logging_db_name']}"
         if fives:
-            module = run_fives_packs(fives["db_name"], fives["inventory_db_name"], migrate)
+            module = run_fives_packs(fives["db_name"], migrate)
             detail += f", {module} pour le module 5S"
         return detail + f" (compte {app['migrate_user']})"
 
@@ -348,9 +348,11 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     chosen = [("DB_PORT", str(server["port"])), ("DB_NAME", app["db_name"]), ("LOGGING_DB_NAME", app["logging_db_name"]),
               ("DB_USER", app["user"]), ("DB_MIGRATE_USER", app["migrate_user"])]
     if fives:
-        chosen += [("FIVES_DB_NAME", fives["db_name"]), ("FIVES_INVENTORY_DB_NAME", fives["inventory_db_name"]), ("FIVES_DB_USER", fives["user"])]
+        chosen += [("FIVES_DB_NAME", fives["db_name"]), ("FIVES_DB_USER", fives["user"])]
     env += [[name, value] for name, value in chosen if value != ENV_DEFAULTS[name]]
     env += deploy_plan.env_lines(plan.get("deploy"))
+    if fives:
+        env += deploy_plan.analytics_env_lines(fives["analytics"], server["host"])
     if ok:
         signal_installed(env)
     return {"ok": ok, "steps": steps, "env": env, "secrets": [SECRET_NAMES[key] for key in passwords]}

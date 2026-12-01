@@ -140,8 +140,8 @@ function valid(id) {
       if (!state.mods.gov && !state.mods.fives) return false;
       if (!state.mods.fives) return true;
       if (!fivesOpen()) return false;
-      const ok = ["m_db", "m_inv", "m_user"].map((f) => mark(f, ident(f))).every(Boolean);
-      return ok && new Set([val("a_db"), val("a_log"), val("m_db"), val("m_inv")].map((n) => n.toLowerCase())).size === 4
+      const ok = ["m_db", "m_user"].map((f) => mark(f, ident(f))).every(Boolean);
+      return ok && new Set([val("a_db"), val("a_log"), val("m_db")].map((n) => n.toLowerCase())).size === 3
         && new Set([val("a_user"), val("a_migrate"), val("m_user")].map((n) => n.toLowerCase())).size === 3;
     }
     case "smtp": return mark("e_host", HOST.test(val("e_host"))) && port("e_port") && mark("e_sender", EMAIL.test(val("e_sender")));
@@ -252,6 +252,12 @@ function refreshWeb() {
   $("w_hint").textContent = annex() ? "Le serveur web de l’entreprise (une DMZ par exemple) : seuls les ports des services lui sont ouverts ici." : "httpd, Node.js et les services sur la même machine : rien à ouvrir entre serveurs.";
 }
 $$("[data-web]").forEach((b) => b.addEventListener("click", () => { state.web = b.dataset.web; render(); }));
+
+/* ---------- 5S inventory (DuckDB): here, or on the server of the database ---------- */
+function refreshAnalytics() {
+  $$("[data-if-analytics-remote]").forEach((el) => (el.hidden = $("m_where").value !== "database"));
+}
+$("m_where").addEventListener("input", refreshAnalytics);
 
 /* ---------- Network (annex) ---------- */
 function refreshNetwork() {
@@ -364,7 +370,8 @@ function plan() {
     admin: { username: val("u_name"), email: val("u_email") || null, password: $("u_password").value },
     modules: { governance: state.mods.gov, fives: fivesOn() },
     license: fivesOn() ? $("l_key").value : null,
-    fives: fivesOn() ? { db_name: val("m_db"), inventory_db_name: val("m_inv"), user: val("m_user") } : null,
+    fives: fivesOn() ? { db_name: val("m_db"), user: val("m_user"),
+      analytics: { where: $("m_where").value, ssh_user: val("m_ssh_user"), ssh_key: val("m_ssh_key") } } : null,
     deploy: deployPlan(),
     smtp: state.mods.smtp ? smtpForm() : null,
     syslog: state.mods.syslog ? syslogForm() : null,
@@ -390,7 +397,7 @@ function refreshReady() {
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
       : card("Accès", "", [["Adresse", escape(originOf())], ["Certificat", state.mode === "containers" ? "celui de votre proxy" : escape(val("h_cert"))]]))
-    + card("MariaDB", `${p.server?.host || ""}:${p.server?.port || ""}`, [["Bases", [p.app.db_name, p.app.logging_db_name].concat(p.fives ? [p.fives.db_name, p.fives.inventory_db_name] : []).map(escape).join(", ")],
+    + card("MariaDB", `${p.server?.host || ""}:${p.server?.port || ""}`, [["Bases", [p.app.db_name, p.app.logging_db_name].concat(p.fives ? [p.fives.db_name] : []).map(escape).join(", ")],
       ["Comptes", [p.app.user, p.app.migrate_user].concat(p.fives ? [p.fives.user] : []).map(escape).join(", ") + " · mots de passe générés"]])
     + card("Réglages", "", [["Modules", [p.modules.governance && "Gouvernance", p.modules.fives && "5S"].filter(Boolean).join(" + ")],
       ["E-mails", p.smtp ? escape(`${p.smtp.host}:${p.smtp.port}`) : "plus tard"], ["Syslog", p.syslog ? escape(`${p.syslog.host}:${p.syslog.port}/${p.syslog.transport}`) : "plus tard"],
@@ -514,7 +521,9 @@ function followDeploy() {
     $("s_host").value = d.server.host;
     $("s_port").value = d.server.port;
     $("a_db").value = d.app.db_name; $("a_log").value = d.app.logging_db_name; $("a_user").value = d.app.user; $("a_migrate").value = d.app.migrate_user;
-    $("m_db").value = d.fives.db_name; $("m_inv").value = d.fives.inventory_db_name; $("m_user").value = d.fives.user;
+    $("m_db").value = d.fives.db_name; $("m_user").value = d.fives.user;
+    $("m_where").value = d.fives.analytics.where; $("m_ssh_user").value = d.fives.analytics.ssh_user; $("m_ssh_key").value = d.fives.analytics.ssh_key;
+    refreshAnalytics();
     const dep = d.deploy || {};
     const web = dep.web || {};
     const net = dep.network || {};

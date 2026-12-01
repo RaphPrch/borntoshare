@@ -26,6 +26,10 @@ CACHE="${B2S_LAB_CACHE:-$HOME/.cache/b2s-install-lab}"
 PRODUCT_IMAGES=(localhost/b2s-core-service:latest localhost/b2s-auth-service:latest localhost/b2s-capsule-runner:latest
   localhost/b2s-frontend-service:latest localhost/b2s-wizard-ui:latest docker.io/library/redis:8.10 docker.io/library/mariadb:11.4)
 CONTROLLER_IMAGE="${B2S_LAB_CONTROLLER_IMAGE:-localhost/b2s-pw:latest}"
+# Scenario « fives »: the licensed 5S module (its code beside this one, gitignored here: fives-service, fives-scanner,
+# wizard-ui/backend/app/sql/fives) and its lab license (B2S_LAB_LICENSE, a file; the key of the CORP lab by default)
+FIVES_IMAGES=(localhost/b2s-fives-service:latest localhost/b2s-fives-scanner:latest)
+LAB_LICENSE="${B2S_LAB_LICENSE:-$HOME/.b2s-license/license_corp.txt}"
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -42,10 +46,12 @@ images() {
     # The compose file requires INTERNAL_TOKEN and DB_HOST even to build (a working copy without .env): any value,
     # never used by a build
     (cd "$REPO" && export INTERNAL_TOKEN="${INTERNAL_TOKEN:-lab-build-only}" DB_HOST="${DB_HOST:-lab-build-only}" && podman-compose -f podman-compose.yml build core-service auth-service capsule-runner frontend-service >/dev/null &&
-      podman-compose --profile wizard -f podman-compose.yml build wizard-ui >/dev/null)
+      podman-compose --profile wizard -f podman-compose.yml build wizard-ui >/dev/null &&
+      if [ "${LAB_FIVES:-}" = 1 ]; then podman-compose --profile fives -f podman-compose.yml build fives-service fives-scanner >/dev/null; fi)
   fi
   # The product images under test, saved once per set of image ids (the archive is reloaded in each simulated host)
   local ids
+  [ "${LAB_FIVES:-}" = 1 ] && PRODUCT_IMAGES+=("${FIVES_IMAGES[@]}")
   ids=$(podman image inspect --format '{{.Id}}' "${PRODUCT_IMAGES[@]}" | sha256sum | cut -c1-16)
   if [ "$(cat "$CACHE/product-images.id" 2>/dev/null)" != "$ids" ]; then
     say "archive des images produit ($ids)"
@@ -77,7 +83,8 @@ setup_scenario() {
   # TOPO: the hosts of the scenario; « faults » breaks a hybrid installation one way at a time
   case "$SCEN" in containers) NET_N=31; TOPO=containers ;; hybrid) NET_N=32; TOPO=hybrid ;; faults) NET_N=33; TOPO=hybrid ;;
     native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade)" >&2; exit 1 ;; esac
+    fives) NET_N=37; TOPO=containers ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives)" >&2; exit 1 ;; esac
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
@@ -132,6 +139,11 @@ up() {
   podman run -d --name "$P-db" --hostname lab-db --network "$NET:ip=$IP_DB,alias=lab-db" \
     -e MARIADB_ROOT_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
     docker.io/library/mariadb:11.4 >/dev/null
+  # The database answers before the wizard checks it (a first start initialises its files: up to a minute)
+  for _ in $(seq 1 45); do
+    podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb-admin -uroot ping' >/dev/null 2>&1 && break
+    sleep 2
+  done
 
   # The code under test (the report gives its commit, « -dirty » when it is not committed yet)
   # The working copy as it is (tracked and staged files, untracked ones left out): a lot is tried before its commit.
@@ -146,6 +158,12 @@ up() {
   else
     git -C "$REPO" archive "${tree:-HEAD}" | tar -x -C "$RUN/repo"
     git -C "$REPO" describe --always --dirty > "$RUN/commit"
+  fi
+  # The 5S module: copied beside, as its documentation says (docs/module-5s.md)
+  if [ "${LAB_FIVES:-}" = 1 ]; then
+    (cd "$REPO" && tar -cf - --exclude=__pycache__ --exclude=.pytest_cache fives-service fives-scanner \
+      wizard-ui/backend/app/sql/fives wizard-ui/backend/app/sql/fives_inventory) | tar -x -C "$RUN/repo"
+    echo "module 5S : $(git -C "${FIVES_REPO:-$HOME/b2s-fives-module}" describe --always --dirty 2>/dev/null || echo copie)" >> "$RUN/commit"
   fi
   # Native: the wizard as its single executable when it is built (make wizard-binary), as a customer may receive it
   if [ "$TOPO" = native ] && [ -x "$REPO/dist/b2s-wizard" ]; then install -D -m 0755 "$REPO/dist/b2s-wizard" "$RUN/repo/dist/b2s-wizard"; fi
@@ -203,13 +221,16 @@ plan_json() {
   fi
   # B2S_LAB_DRIVE: « screens » (default) plays the wizard by its screens in a browser, « api » calls its API
   jq -n --arg root "$(cat "$RUN/db-root.pw")" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
-     --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" '{
+     --arg drive "$(if [ "${LAB_FIVES:-}" = 1 ]; then echo api; else case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac; fi)" \
+     --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080",
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
-    plan: {server: {host: "lab-db", port: 3306, user: "root", password: $root},
+    plan: ({server: {host: "lab-db", port: 3306, user: "root", password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
-           modules: {governance: true}, deploy: $deploy}}'
+           modules: {governance: true}, deploy: $deploy}
+          + (if $license != "" then {modules: {governance: true, fives: true}, license: $license,
+                                     fives: {db_name: "b2s_fives", user: "b2s_fives", analytics: {where: "here"}}} else {} end))}'
 }
 
 checks_after_install() {
@@ -384,9 +405,32 @@ checks_native() {
     for i in $(seq 1 40); do sleep 3; new=$(systemctl show -p MainPID --value b2s-core); if [ "$new" != 0 ] && [ "$new" != "$pid" ] && curl -sf -o /dev/null http://127.0.0.1:8102/health; then echo "relancé (pid $pid → $new) en $((i*3)) s"; exit 0; fi; done; systemctl status b2s-core --no-pager -n 0 | head -6; journalctl -u b2s-core --no-pager -n 12 -o cat; exit 1'
   check "natif : arrêt puis démarrage (borntoshare.target)" app sh -c 'systemctl stop borntoshare.target && systemctl start borntoshare.target &&
     for i in $(seq 1 40); do curl -sf -o /dev/null http://127.0.0.1:8102/health && echo "core sain après $((i*3)) s" && exit 0; sleep 3; done; systemctl status b2s-core --no-pager -n 0 | head -6; journalctl -u b2s-core --no-pager -n 12 -o cat; exit 1'
+  [ "${LAB_FIVES:-}" = 1 ] && checks_fives_native
   check "natif : réinstallation (make deploy)" app bash -c 'make deploy > /tmp/deploy.out 2>&1; rc=$?; tail -6 /tmp/deploy.out; exit $rc'
   check "natif : point de retour (.previous) après réinstallation" app sh -c 'ls -d /opt/borntoshare/app/*.previous'
   checks_uninstall
+}
+
+# ---- native with the 5S module: units, fives-analytics on 127.0.0.1, inventory read and written, backup ----
+checks_fives_native() {
+  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
+  check "natif 5S : unités b2s-analytics, b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-analytics b2s-fives b2s-scanner'
+  check "natif 5S : fives-analytics sur 127.0.0.1 seulement" app sh -c 'curl -sf http://127.0.0.1:8460/health && ! ss -ltn | grep -E "0.0.0.0:8460|\*:8460"'
+  check "natif 5S : copie de l'inventaire marquée, aucune base d'inventaire" podman exec "$P-db" sh -c \
+    "$db_root -e \"SELECT CONCAT('marque : ', COUNT(*)) FROM b2s_fives.module_settings WHERE setting_key = 'analytics_migrated'
+                     UNION ALL SELECT CONCAT('bases d inventaire : ', COUNT(*)) FROM information_schema.schemata WHERE schema_name LIKE '%inventory%'\" | tee /dev/stderr | grep -q 'marque : 1'"
+  check "natif 5S : l'inventaire écrit puis relu (scripts/analytics/client.sh)" app scripts/analytics/client.sh python -c "
+from datetime import datetime
+from app.analytics_client import analytics
+with analytics() as db:
+    db.insert('content_history', ['storage_root_id', 'measured_at', 'bytes'], [[1, datetime(2026, 11, 30, 10), 4321]])
+    db.commit()
+with analytics() as db:
+    value = db.execute('SELECT bytes FROM content_history WHERE storage_root_id = 1').scalar()
+print('relu :', value)
+assert value == 4321"
+  check "natif 5S : make backup contient l'inventaire" app sh -c \
+    'make backup > /tmp/backup.out 2>&1 || { tail /tmp/backup.out; exit 1; }; b=$(ls -1d backups/2* | tail -1); grep -q "fives-analytics.tar" "$b/MANIFEST" && echo "$b"'
 }
 
 # ---- uninstall, then reinstall on the same databases (every mode) ----
@@ -448,6 +492,40 @@ PY
 
 # ---- backup, loss of the server, restore (8.3): the data and the key of the stored passwords come back ----
 core_py() { app podman exec -i core-service python3 -; }
+
+# ---- the 5S module and its inventory in DuckDB (fives-analytics), on the same server ----
+checks_fives() {
+  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
+  check "5S : fives-analytics, fives-service, fives-scanner en service" app sh -c \
+    'for c in fives-analytics fives-service fives-scanner; do podman inspect --format "$c {{.State.Health.Status}}" $c; done | tee /dev/stderr | grep -vc healthy | grep -qx 0'
+  check "5S : schéma du module complet (MariaDB et DuckDB)" app sh -c 'podman logs fives-service 2>&1 | grep -m1 "Module schema ready"'
+  check "5S : copie de l'inventaire marquée (installation neuve : rien à copier)" podman exec "$P-db" sh -c \
+    "$db_root -e \"SELECT setting_key FROM b2s_fives.module_settings WHERE setting_key = 'analytics_migrated'\" | grep -q analytics_migrated"
+  check "5S : aucune base d'inventaire MariaDB, aucune table d'inventaire" podman exec "$P-db" sh -c \
+    "$db_root -e \"SELECT CONCAT('bases : ', COUNT(*)) FROM information_schema.schemata WHERE schema_name LIKE '%inventory%'
+                     UNION ALL SELECT CONCAT('tables : ', COUNT(*)) FROM information_schema.tables WHERE table_schema = 'b2s_fives'
+                       AND table_name IN ('file_inventory','fingerprints','folder_stats','content_history','score_history')\" | tee /dev/stderr | grep -c ': 0$' | grep -qx 2"
+  check "5S : l'inventaire écrit puis relu dans DuckDB" app scripts/analytics/client.sh python -c "
+from datetime import datetime
+from app.analytics_client import analytics
+with analytics() as db:
+    db.insert('content_history', ['storage_root_id', 'measured_at', 'bytes'], [[1, datetime(2026, 11, 30, 10), 1234]])
+    db.commit()
+with analytics() as db:
+    value = db.execute('SELECT bytes FROM content_history WHERE storage_root_id = 1').scalar()
+print('relu :', value)
+assert value == 1234"
+  check "5S : make backup contient l'inventaire (fives-analytics.tar, dans le MANIFEST)" app sh -c \
+    'make backup > /tmp/backup.out 2>&1 || { tail /tmp/backup.out; exit 1; }; b=$(ls -1d backups/2* | tail -1); grep -q "fives-analytics.tar" "$b/MANIFEST" && tar -tf "$b/fives-analytics.tar" | tr "\n" " "'
+  check "5S : l'inventaire de la sauvegarde rendu" app sh -c \
+    'b=$(ls -1d backups/2* | tail -1); scripts/analytics/client.sh restore < "$b/fives-analytics.tar"'
+  check "5S : un nouveau déploiement garde tout (paquets rejoués, inventaire intact)" redeploy
+  check "5S : l'inventaire toujours là après le déploiement" app scripts/analytics/client.sh python -c "
+from app.analytics_client import analytics
+with analytics() as db:
+    assert db.execute('SELECT bytes FROM content_history WHERE storage_root_id = 1').scalar() == 1234
+print('inventaire intact')"
+}
 checks_restore() {
   local proof db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
   check "restauration : mot de passe chiffré en base (preuve de la clé)" core_py <<'PY'
@@ -496,6 +574,11 @@ down() {
 
 run_scenario() {
   [ "$1" = upgrade ] && images_from
+  if [ "$1" = fives ] || [ "${B2S_LAB_WITH_FIVES:-}" = 1 ]; then
+    LAB_FIVES=1
+    [ -d "$REPO/fives-service" ] && [ -d "$REPO/fives-scanner" ] || { echo "module 5S absent de $REPO (copier fives-service, fives-scanner)" >&2; exit 1; }
+    [ -s "$LAB_LICENSE" ] || { echo "licence de labo introuvable : $LAB_LICENSE (B2S_LAB_LICENSE)" >&2; exit 1; }
+  fi
   images
   setup_scenario "$1"
   down "$SCEN" 2>/dev/null || true
@@ -516,7 +599,7 @@ run_scenario() {
     checks_native
   else
     checks_after_install
-    case "$SCEN" in faults) checks_faults ;; restore) checks_restore ;; upgrade) checks_upgrade ;; *) checks_resilience; checks_uninstall ;; esac
+    case "$SCEN" in faults) checks_faults ;; restore) checks_restore ;; upgrade) checks_upgrade ;; fives) checks_fives ;; *) checks_resilience; checks_uninstall ;; esac
   fi
   echo "$((SECONDS - t0))" > "$RUN/duration"
   say "$SCEN : nettoyage"
@@ -531,7 +614,7 @@ run_scenario() {
 
 case "${1:-}" in
   images) images ;;
-  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore ou upgrade}" ;;
+  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade ou fives}" ;;
   down) down "${2:?scénario}" ;;
   report) python3 "$LAB/report.py" "$CACHE" ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
