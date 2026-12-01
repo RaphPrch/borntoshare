@@ -2,7 +2,7 @@
 # Pinned: the same library has the same version in every service. Update them together.
 fastapi==0.165.0
 pydantic==2.14.4
-httpx==0.28.1
+httpx==0.29.0
 ldap3==2.9.1
 # DFS referrals (namespaces and their targets)
 smbprotocol==1.17.0
