@@ -125,6 +125,36 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
     return out
 
 
+# The inventory of the 5S module in DuckDB (fives-analytics): on this server, or on the server of the database
+# (scripts/analytics/push.sh over SSH, account prepared by scripts/analytics/prepare-host.sh)
+ANALYTICS_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def validate_analytics(raw: dict[str, Any] | None, db_host: str) -> dict[str, Any]:
+    raw = raw or {}
+    where = str(raw.get("where") or "here")
+    if where not in ("here", "database"):
+        raise PlanError("Inventaire 5S : sur ce serveur ou sur le serveur de la base.")
+    # The database on this very server: « here » is the same place
+    if where == "here" or str(db_host or "").strip().lower() in ANALYTICS_LOCAL_HOSTS:
+        return {"where": "here"}
+    user = str(raw.get("ssh_user") or "b2s-deploy").strip()
+    if not re.match(r"^[a-z_][a-z0-9_-]{0,31}$", user):
+        raise PlanError("Inventaire 5S : compte SSH (lettres, chiffres, - et _).")
+    key = str(raw.get("ssh_key") or "~/.ssh/b2s_analytics_ed25519").strip()
+    if not re.match(r"^(~/|/)[A-Za-z0-9._/-]{1,250}$", key):
+        raise PlanError("Inventaire 5S : clé SSH, un chemin sur ce serveur (~/.ssh/b2s_analytics_ed25519).")
+    return {"where": "database", "ssh_user": user, "ssh_key": key}
+
+
+def analytics_env_lines(analytics: dict[str, Any], db_host: str) -> list[list[str]]:
+    """The .env lines of fives-analytics: none when it runs here (podman-compose.yml, profile fives-analytics-local)."""
+    if analytics.get("where") != "database":
+        return []
+    return [["B2S_ANALYTICS_HOST", str(db_host)], ["B2S_ANALYTICS_SSH_USER", analytics["ssh_user"]],
+            ["B2S_ANALYTICS_SSH_KEY", analytics["ssh_key"]]]
+
+
 def _is_ip(value: Any) -> bool:
     try:
         ipaddress.ip_address(str(value or "").strip())

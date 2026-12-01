@@ -42,10 +42,21 @@ SERVICES="core-service capsule-runner auth-service"
 COMPOSE="podman-compose -f podman-compose.yml"
 [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
 FIVES=""
+ANALYTICS_HOST=""
 if has_secret b2s_db_fives; then
   FIVES=1
   SERVICES="$SERVICES fives-service fives-scanner"
   COMPOSE="${COMPOSE/podman-compose /podman-compose --profile fives }"
+  # The inventory of the module in DuckDB (fives-analytics): on this server, or on the database server
+  # (B2S_ANALYTICS_HOST, pushed over SSH by scripts/analytics/push.sh)
+  ANALYTICS_HOST="$(env_value B2S_ANALYTICS_HOST)"
+  if [ -n "$ANALYTICS_HOST" ]; then
+    # Read by podman-compose.yml and scripts/analytics/ready.sh: HTTPS, checked with the authority of this installation
+    export B2S_ANALYTICS_URL="https://$ANALYTICS_HOST:$(env_value B2S_ANALYTICS_PORT 8460)"
+    export B2S_ANALYTICS_CA_IN_CONTAINER=/run/secrets/b2s_analytics_ca
+  else
+    COMPOSE="${COMPOSE/--profile fives /--profile fives --profile fives-analytics-local }"
+  fi
 fi
 # A 5S measure running would be cut by the restart (its walk is lost, its result may not reach the core): wait
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
@@ -72,11 +83,10 @@ for view in $VIEWS; do
   b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "$(env_value DB_NAME borntoshare)" < "wizard-ui/backend/app/sql/views/$view.sql" >/dev/null
 done
 if [ -n "$FIVES" ]; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"; INVENTORY_DB="$(env_value FIVES_INVENTORY_DB_NAME)"
+  FIVES_DB="$(env_value FIVES_DB_NAME)"
   for pack in wizard-ui/backend/app/sql/fives/*.sql; do b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "${FIVES_DB:-b2s_fives}" < "$pack" >/dev/null; done
-  for pack in wizard-ui/backend/app/sql/fives_inventory/*.sql; do
-    b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "${INVENTORY_DB:-b2s_fives_inventory}" < "$pack" >/dev/null
-  done
+  # No more inventory database (the inventory is in fives-analytics, DuckDB): its packs create nothing, an older
+  # installation keeps it empty, a new one has none
 fi
 
 # ---- rollback point ---------------------------------------------------------------------------------------------
@@ -100,7 +110,11 @@ fi
 # ---- services -----------------------------------------------------------------------------------------------------
 if [ "$MODE" = native ]; then
   phase services "unités systemd"
+  # fives-analytics on the database server, pushed before the units start (here: the unit b2s-analytics)
+  if [ -n "$FIVES" ] && [ -n "$ANALYTICS_HOST" ]; then scripts/analytics/push.sh; fi
   as_root scripts/native/install-services.sh services
+  # The inventory copied from MariaDB once, or given back by make restore (the module waits for it at its start)
+  if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
 else
   phase services "build + recreate: $SERVICES"
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
@@ -109,6 +123,16 @@ else
   $COMPOSE build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
+  # fives-analytics before the module (it reads and writes its inventory there), then its inventory copied from
+  # MariaDB once (checked by counts, marked in b2s_fives)
+  if [ -n "$FIVES" ]; then
+    if [ -z "$ANALYTICS_HOST" ]; then
+      $COMPOSE up -d --force-recreate --no-deps fives-analytics
+    else
+      scripts/analytics/push.sh
+    fi
+    scripts/analytics/ready.sh "$COMPOSE"
+  fi
   $COMPOSE up -d --force-recreate --no-deps $SERVICES
   # Hybrid: the container of the interface of an earlier installation in containers is stopped (httpd replaces it)
   if [ "$MODE" = hybrid ] && podman container exists frontend-service; then
