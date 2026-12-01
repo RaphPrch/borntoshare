@@ -18,7 +18,7 @@ Ensuite, on l'arrête : les mises à jour du schéma passent par `make deploy`.
 ## Utilisation
 
 ```bash
-make wizard          # http://<hôte>:8080, et le déploiement qui suivra l'installation
+make wizard          # affiche le lien http://<hôte>:8080/?token=…, et le déploiement qui suivra l'installation
 # … les cinq étapes : .env, make deploy et l'arrêt du wizard suivent d'eux-mêmes
 ```
 
@@ -98,4 +98,6 @@ SQL qui existe déjà reçoit un nouveau mot de passe généré.
 - Le wizard n'écrit pas `.env` lui-même : `scripts/after-wizard.sh`, sur l'hôte, y ajoute ses lignes (des noms seulement).
 - Le conteneur tourne en root pour que les fichiers de `secrets/` appartiennent à l'utilisateur de l'hôte (podman
   sans privilèges : root du conteneur = cet utilisateur).
-- Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`).
+- Il ne répond qu'à qui a son lien (jeton de `secrets/.wizard-token`, puis un cookie HttpOnly) : sans lui, rien
+  d'autre que `/health`.
+- Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`), son jeton retiré.

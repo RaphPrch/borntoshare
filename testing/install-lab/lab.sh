@@ -251,9 +251,10 @@ plan_json() {
   fi
   # B2S_LAB_DRIVE: « screens » (default) plays the wizard by its screens in a browser, « api » calls its API
   jq -n --arg root "$(cat "$RUN/db-root.pw")" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
+     --arg token "$(app cat secrets/.wizard-token 2>/dev/null)" \
      --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
-    scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080",
+    scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080", wizard_token: $token,
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
     plan: ({server: {host: "lab-db", port: 5432, user: "postgres", password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
@@ -333,8 +334,10 @@ expect_failure() {
 # The wizard's check of a PostgreSQL server, from the host itself; the JSON (with the password) goes on stdin
 server_check_must_fail() {  # json → output; status 0 only when the wizard accepted the server
   local out
-  out=$(printf '%s' "$1" | podman exec -i "$P-app" curl -s -w ' HTTP%{http_code}' -X POST -H 'content-type: application/json' \
-    --data-binary @- http://127.0.0.1:8080/api/server/check)
+  # The token of the wizard from a header file of the host (never an argument)
+  app sh -c 'umask 077; printf "X-Wizard-Token: %s\n" "$(cat secrets/.wizard-token)" > secrets/.wizard-header'
+  out=$(printf '%s' "$1" | podman exec -i -w /srv/borntoshare "$P-app" curl -s -w ' HTTP%{http_code}' -X POST -H 'content-type: application/json' \
+    -H @secrets/.wizard-header --data-binary @- http://127.0.0.1:8080/api/server/check)
   echo "$out"
   case "$out" in *HTTP200) return 0 ;; *) return 1 ;; esac
 }

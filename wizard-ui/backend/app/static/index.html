@@ -99,7 +99,8 @@
             <label class="fl"><span>Compte de l’application</span><input id="a_user" spellcheck="false" /></label>
             <label class="fl"><span>Compte de migration</span><input id="a_migrate" spellcheck="false" /></label>
           </div>
-          <div id="a_exists" class="callout is-warn" hidden></div>
+          <div id="a_exists" class="callout is-warn" hidden><span id="a_exists_text"></span>
+            <label class="cb" id="a_keep_row" hidden><input type="checkbox" id="a_keep" />Je garde ces données : l’installation les complète sans rien effacer</label></div>
           <div class="table">
             <div class="tr th"><span>Compte</span><span>Droits</span><span>Son mot de passe</span></div>
             <div class="tr"><span><code data-name="a_user"></code></span><span>lecture et écriture sur <code data-name="a_db"></code> ; ajout, lecture et purge sur <code data-name="a_log"></code></span><span class="muted" data-secret-where></span></div>
@@ -145,6 +146,8 @@
             <label class="fl" data-if-fives><span>Port du module 5S</span><input id="n_fives" type="number" value="8105" /></label>
           </div>
           <p class="hint" id="n_fw"></p>
+          <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check2">Vérifier depuis l’annexe</button><span class="hint" id="n_check2_hint">Le certificat et la clé sur l’annexe, le nom publié, son adresse IP, et le nom de ce serveur vu d’elle.</span></div>
+          <div class="list" id="n_list" hidden></div>
         </section>
 
         <!-- Modules -->
