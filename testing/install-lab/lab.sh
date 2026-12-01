@@ -139,6 +139,11 @@ up() {
   podman run -d --name "$P-db" --hostname lab-db --network "$NET:ip=$IP_DB,alias=lab-db" \
     -e MARIADB_ROOT_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
     docker.io/library/mariadb:11.4 >/dev/null
+  # The database answers before the wizard checks it (a first start initialises its files: up to a minute)
+  for _ in $(seq 1 45); do
+    podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb-admin -uroot ping' >/dev/null 2>&1 && break
+    sleep 2
+  done
 
   # The code under test (the report gives its commit, « -dirty » when it is not committed yet)
   # The working copy as it is (tracked and staged files, untracked ones left out): a lot is tried before its commit.
