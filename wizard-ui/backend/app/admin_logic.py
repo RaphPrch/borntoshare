@@ -68,10 +68,11 @@ def create_local_admin_if_needed(
                     status
                 )
                 VALUES ('local', %s, %s, 1, 'active')
+                RETURNING id
                 """,
                 ("Local", '{"auth": true, "import_groups": false, "auth_mode": "local"}'),
             )
-            source_id = int(cur.lastrowid)
+            source_id = int(cur.fetchone()[0])
 
         # ----------------------------------------------------
         # Identity
@@ -118,10 +119,11 @@ def create_local_admin_if_needed(
                     provisioning_source
                 )
                 VALUES (%s, %s, 'user', %s, %s, %s, 'local', 1, 'system')
+                RETURNING id
                 """,
                 (source_id, username, username, email, username),
             )
-            identity_id = int(cur.lastrowid)
+            identity_id = int(cur.fetchone()[0])
             logger.info("[ADMIN] New identity created (id=%s)", identity_id)
 
         # ----------------------------------------------------
@@ -133,9 +135,9 @@ def create_local_admin_if_needed(
             VALUES
               ('user', 'User', 'Standard application access within BornToShare'),
               ('platform_admin', 'Platform administrator', 'Full administrative access within BornToShare')
-            ON DUPLICATE KEY UPDATE
-              label = VALUES(label),
-              description = VALUES(description)
+            ON CONFLICT (code) DO UPDATE SET
+              label = EXCLUDED.label,
+              description = EXCLUDED.description
             """
         )
 
@@ -198,7 +200,7 @@ def create_local_admin_if_needed(
                 UPDATE local_credentials
                 SET password_hash = %s,
                     password_version = 'b2s$v=1$bcrypt',
-                    last_rotated_at = NOW(6),
+                    last_rotated_at = LOCALTIMESTAMP,
                     must_change_password = 1
                 WHERE identity_id = %s
                 """,
@@ -215,7 +217,7 @@ def create_local_admin_if_needed(
                     last_rotated_at,
                     must_change_password
                 )
-                VALUES (%s, %s, 'b2s$v=1$bcrypt', NOW(6), 1)
+                VALUES (%s, %s, 'b2s$v=1$bcrypt', LOCALTIMESTAMP, 1)
                 """,
                 (identity_id, pwd_hash),
             )

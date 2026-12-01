@@ -14,7 +14,7 @@ def read_payload_raw(db: Session) -> Any:
 
 def write_payload_raw(db: Session, payload_json: str) -> None:
     db.execute(text("""INSERT INTO advanced_settings_config (id, payload_json) VALUES (1, :payload)
-                       ON DUPLICATE KEY UPDATE payload_json = :payload, updated_at = CURRENT_TIMESTAMP"""), {"payload": payload_json})
+                       ON CONFLICT (id) DO UPDATE SET payload_json = :payload, updated_at = CURRENT_TIMESTAMP"""), {"payload": payload_json})
     db.commit()
 
 

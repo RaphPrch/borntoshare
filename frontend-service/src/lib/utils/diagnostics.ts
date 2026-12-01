@@ -48,13 +48,13 @@ const TEXTS: Record<string, Texts> = {
     title: () => t('Application database'),
     ok: (v) => t('Answers in {latency_ms} ms ({message}).', v),
     problem: (v) => String(v.message ?? ''),
-    action: () => t('Check that MariaDB runs and is reachable (DB_HOST, DB_PORT of .env) and its load.')
+    action: () => t('Check that PostgreSQL runs and is reachable (DB_HOST, DB_PORT of .env) and its load.')
   },
   'database.audit': {
     title: () => t('Audit database'),
     ok: (v) => t('Answers in {latency_ms} ms ({message}).', v),
     problem: (v) => String(v.message ?? ''),
-    action: () => t('Check that MariaDB runs and is reachable (DB_HOST, DB_PORT of .env) and its load.')
+    action: () => t('Check that PostgreSQL runs and is reachable (DB_HOST, DB_PORT of .env) and its load.')
   },
   'queue.redis': {
     title: () => t('Job queue (Redis)'),

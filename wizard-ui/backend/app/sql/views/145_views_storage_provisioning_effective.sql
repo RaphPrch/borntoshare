@@ -1,5 +1,6 @@
 -- Storage provisioning effective read-model views
 
+/* Storage provisioning effective read-model views */
 CREATE OR REPLACE VIEW v_storage_endpoint_provisioning_effective AS
 SELECT
   se.id AS storage_endpoint_id,
@@ -24,9 +25,11 @@ SELECT
     NULLIF(zpp.static_ou_dn, ''),
     NULLIF(ids.default_group_ou_dn, '')
   ) AS effective_ou_dn
-FROM storage_endpoints se
-LEFT JOIN zone_provisioning_policy zpp ON zpp.zone_id = se.zone_id
-LEFT JOIN identity_sources ids ON ids.id = se.identity_source_id;
+FROM storage_endpoints AS se
+LEFT JOIN zone_provisioning_policy AS zpp
+  ON zpp.zone_id = se.zone_id
+LEFT JOIN identity_sources AS ids
+  ON ids.id = se.identity_source_id;
 
 CREATE OR REPLACE VIEW v_storage_root_provisioning_effective AS
 SELECT
@@ -57,7 +60,10 @@ SELECT
     NULLIF(zpp.static_ou_dn, ''),
     NULLIF(ids.default_group_ou_dn, '')
   ) AS effective_ou_dn
-FROM storage_roots sr
-JOIN storage_endpoints se ON se.id = sr.storage_endpoint_id
-LEFT JOIN zone_provisioning_policy zpp ON zpp.zone_id = se.zone_id
-LEFT JOIN identity_sources ids ON ids.id = se.identity_source_id;
+FROM storage_roots AS sr
+JOIN storage_endpoints AS se
+  ON se.id = sr.storage_endpoint_id
+LEFT JOIN zone_provisioning_policy AS zpp
+  ON zpp.zone_id = se.zone_id
+LEFT JOIN identity_sources AS ids
+  ON ids.id = se.identity_source_id;

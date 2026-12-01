@@ -271,6 +271,7 @@ def create_zone(payload: ZoneCreate, db: Session = Depends(get_db), request: Req
             "code": data.get("code"),
             "description": data.get("description"),
         })
+    zone_id = int(result.scalar_one())
 
     try:
         db.commit()
@@ -281,9 +282,6 @@ def create_zone(payload: ZoneCreate, db: Session = Depends(get_db), request: Req
             detail={"code": "ZONE_EXISTS", "message": "Une zone porte déjà ce nom ou ce code."},
         )
 
-    zone_id = int(getattr(result, "lastrowid", 0) or 0)
-    if zone_id <= 0:
-        zone_id = int(zones_sql.create_zone_2(db).scalar() or 0)
 
     # Activity (same transaction)
     log_activity(

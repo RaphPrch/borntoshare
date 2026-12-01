@@ -223,11 +223,8 @@ class AccessRequestsViewsRepo:
             """
             SELECT
               srr.root_id AS storage_root_id,
-              GROUP_CONCAT(
-                COALESCE(i.display_name, i.username, i.email, CONCAT('Identity #', srr.identity_id))
-                ORDER BY COALESCE(i.display_name, i.username, i.email, CAST(srr.identity_id AS CHAR))
-                SEPARATOR ', '
-              ) AS guardian_name
+              string_agg(CAST(COALESCE(i.display_name, i.username, i.email, CONCAT('Identity #', srr.identity_id)) AS TEXT), ', '
+                ORDER BY COALESCE(i.display_name, i.username, i.email, CAST(srr.identity_id AS TEXT))) AS guardian_name
             FROM storage_root_roles srr
             LEFT JOIN identities i ON i.id = srr.identity_id
             WHERE srr.root_id IN :ids
@@ -454,7 +451,7 @@ class AccessRequestsViewsRepo:
                                 SELECT
                                   z.id AS zone_id,
                                   z.name AS zone_name,
-                                  z.classification AS sensitivity_zone,
+                                  NULL AS sensitivity_zone,
                                   ids.id AS identity_source_id,
                                   ids.name AS identity_source_name,
                                   ids.default_group_ou_dn,

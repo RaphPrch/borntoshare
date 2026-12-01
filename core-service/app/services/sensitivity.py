@@ -55,7 +55,7 @@ def mark_requested(db: Session, storage_root_id: int, job_id: int | None) -> Non
             """
             INSERT INTO storage_root_sensitivity (storage_root_id, status, job_id, requested_at)
             VALUES (:id, 'running', :job, :now)
-            ON DUPLICATE KEY UPDATE status = 'running', job_id = VALUES(job_id), requested_at = VALUES(requested_at), error_message = NULL
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = 'running', job_id = EXCLUDED.job_id, requested_at = EXCLUDED.requested_at, error_message = NULL
             """
         ),
         {"id": int(storage_root_id), "job": job_id, "now": _now()},
@@ -118,11 +118,11 @@ def _merge(previous: list[dict], scan: dict, same_rules: bool) -> list[dict]:
 def wide_groups(db: Session) -> dict[str, int]:
     """The directory groups large enough to count as everyone: name (and code) in lower case → members."""
     try:
-        users = int(db.execute(text("SELECT COUNT(*) FROM directory_users WHERE deleted_at IS NULL")).scalar() or 0)
+        users = int(db.execute(text("SELECT COUNT(*) FROM directory_users")).scalar() or 0)
         rows = db.execute(text("""
             SELECT g.name, g.code, COUNT(DISTINCT m.directory_user_id) AS n FROM directory_effective_memberships m
             JOIN directory_groups g ON g.id = m.directory_group_id WHERE g.deleted_at IS NULL
-            GROUP BY g.id HAVING n >= :floor"""), {"floor": max(BROAD_GROUP_MIN, int(users * BROAD_GROUP_SHARE + 0.999))}).all()
+            GROUP BY g.id, g.name, g.code HAVING COUNT(DISTINCT m.directory_user_id) >= :floor"""), {"floor": max(BROAD_GROUP_MIN, int(users * BROAD_GROUP_SHARE + 0.999))}).all()
     except Exception:
         db.rollback()
         return {}
@@ -332,11 +332,11 @@ def record_result(db: Session, storage_root_id: int, job_id: int | None, result_
               (storage_root_id, status, files_flagged, counts_json, findings_json, summary_json, job_id, scanned_at, error_message,
                content_since, content_cursor, content_pending, content_complete, rules_version)
             VALUES (:id, 'done', :flagged, :counts, :findings, :summary, :job, :now, NULL, :since, :cursor, :pending, :complete, :rules)
-            ON DUPLICATE KEY UPDATE status = 'done', files_flagged = VALUES(files_flagged), counts_json = VALUES(counts_json),
-              findings_json = VALUES(findings_json), summary_json = VALUES(summary_json), job_id = VALUES(job_id),
-              scanned_at = VALUES(scanned_at), error_message = NULL, content_since = VALUES(content_since),
-              content_cursor = VALUES(content_cursor), content_pending = VALUES(content_pending),
-              content_complete = VALUES(content_complete), rules_version = VALUES(rules_version)
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = 'done', files_flagged = EXCLUDED.files_flagged, counts_json = EXCLUDED.counts_json,
+              findings_json = EXCLUDED.findings_json, summary_json = EXCLUDED.summary_json, job_id = EXCLUDED.job_id,
+              scanned_at = EXCLUDED.scanned_at, error_message = NULL, content_since = EXCLUDED.content_since,
+              content_cursor = EXCLUDED.content_cursor, content_pending = EXCLUDED.content_pending,
+              content_complete = EXCLUDED.content_complete, rules_version = EXCLUDED.rules_version
             """
         ),
         {
@@ -388,7 +388,7 @@ def record_failure(db: Session, storage_root_id: int, job_id: int | None, messag
             """
             INSERT INTO storage_root_sensitivity (storage_root_id, status, job_id, error_message)
             VALUES (:id, 'failed', :job, :message)
-            ON DUPLICATE KEY UPDATE status = 'failed', job_id = VALUES(job_id), error_message = VALUES(error_message)
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = 'failed', job_id = EXCLUDED.job_id, error_message = EXCLUDED.error_message
             """
         ),
         {"id": int(storage_root_id), "job": job_id, "message": str(message or "The scan failed")[:500]},

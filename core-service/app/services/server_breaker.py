@@ -92,8 +92,8 @@ def _rows(db: Session, key: str, sql_status: str, limit: int) -> list[Any]:
         text(f"""
             SELECT status, error_message, finished_at, created_at, error_code FROM provisioning_jobs
             WHERE created_at > :since AND status IN ({sql_status})
-              AND (LOWER(COALESCE(JSON_VALUE(payload_json, '$.payload.target.host'), JSON_VALUE(payload_json, '$.payload.host'))) = :key
-                   OR LOWER(COALESCE(JSON_VALUE(payload_json, '$.payload.target.host'), JSON_VALUE(payload_json, '$.payload.host'))) LIKE :like)
+              AND (LOWER(COALESCE((CAST(payload_json AS JSONB) #>> '{{payload,target,host}}'), (CAST(payload_json AS JSONB) #>> '{{payload,host}}'))) = :key
+                   OR LOWER(COALESCE((CAST(payload_json AS JSONB) #>> '{{payload,target,host}}'), (CAST(payload_json AS JSONB) #>> '{{payload,host}}'))) LIKE :like)
             ORDER BY COALESCE(finished_at, created_at) DESC LIMIT {int(limit)}"""),
         {"since": _now() - timedelta(days=1), "key": key, "like": f"{key}.%" if not _is_ip(key) else key},
     ).all()

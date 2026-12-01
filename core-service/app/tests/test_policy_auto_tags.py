@@ -39,7 +39,7 @@ class _Db:
             return _Result(scalar=self.tag_name)
         if text.startswith("SELECT storage_root_id FROM storage_root_tags"):
             return _Result([(2,)])  # folder 2 carries the tag
-        if text.startswith("INSERT IGNORE INTO storage_root_tags"):
+        if text.startswith("INSERT INTO storage_root_tags"):
             return _Result(rowcount=1)
         if text.startswith("DELETE FROM storage_root_tags"):
             return _Result(rowcount=len(params["ids"]))

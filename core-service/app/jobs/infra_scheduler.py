@@ -17,6 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal, engine
+from app.services.named_lock import try_lock, unlock
 
 logger = logging.getLogger("core.infra_scheduler")
 
@@ -35,8 +36,8 @@ async def run_task(db: Session, task: str, *, trigger: str) -> dict[str, Any]:
         text(
             """
             UPDATE infra_schedules
-            SET last_status = 'running', last_run_at = UTC_TIMESTAMP(),
-                next_run_at = UTC_TIMESTAMP() + INTERVAL interval_minutes MINUTE
+            SET last_status = 'running', last_run_at = LOCALTIMESTAMP,
+                next_run_at = LOCALTIMESTAMP + (interval_minutes * INTERVAL '1 minute')
             WHERE task = :task
             """
         ),
@@ -168,12 +169,12 @@ async def run_task(db: Session, task: str, *, trigger: str) -> dict[str, Any]:
 async def _tick() -> None:
     # The lock belongs to a connection: a dedicated one, the session commits on its own
     with engine.connect() as lock_conn:
-        if not lock_conn.execute(text("SELECT GET_LOCK(:name, 0)"), {"name": LOCK_NAME}).scalar():
+        if not try_lock(lock_conn, LOCK_NAME):
             return
         try:
             await _run_due_tasks()
         finally:
-            lock_conn.execute(text("SELECT RELEASE_LOCK(:name)"), {"name": LOCK_NAME})
+            unlock(lock_conn, LOCK_NAME)
 
 
 async def _run_due_tasks() -> None:
@@ -185,7 +186,7 @@ async def _run_due_tasks() -> None:
                 text(
                     """
                     SELECT task FROM infra_schedules
-                    WHERE is_enabled = 1 AND (next_run_at IS NULL OR next_run_at <= UTC_TIMESTAMP())
+                    WHERE is_enabled = 1 AND (next_run_at IS NULL OR next_run_at <= LOCALTIMESTAMP)
                     ORDER BY task
                     """
                 )

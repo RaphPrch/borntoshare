@@ -50,7 +50,7 @@ def suggestions(db: Session, identity_id: int | None, limit: int = 8) -> dict[st
     popular = _rows(db, f"""
         SELECT ari.target_id, COUNT(DISTINCT ar.requester_identity_id) AS n
         FROM access_request_items ari JOIN access_requests ar ON ar.id = ari.access_request_id
-        WHERE ari.target_type = 'storage_root' AND {GRANTED} AND ar.created_at > UTC_TIMESTAMP() - INTERVAL 180 DAY
+        WHERE ari.target_type = 'storage_root' AND {GRANTED} AND ar.created_at > LOCALTIMESTAMP - INTERVAL '180 days'
         GROUP BY ari.target_id ORDER BY n DESC LIMIT 30""", {})
 
     def keep(rows: list[tuple[int, int]]) -> list[dict[str, int]]:

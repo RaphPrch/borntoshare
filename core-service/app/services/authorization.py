@@ -73,7 +73,7 @@ def get_guardian_storage_root_ids(db: Session, actor: ActorContext) -> list[int]
                     OR srr.identity_id IN (
                       SELECT gs.identity_id FROM guardian_substitutes gs
                       WHERE gs.substitute_identity_id = :identity_id AND gs.revoked_at IS NULL
-                        AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
+                        AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP
                     )
                   )
                 ORDER BY srr.root_id
@@ -105,7 +105,7 @@ def replaced_guardians(db: Session, actor: ActorContext, storage_root_id: int) -
             SELECT DISTINCT COALESCE(NULLIF(g.display_name, ''), g.username) AS name
             FROM storage_root_roles srr
             JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.substitute_identity_id = :me
-              AND gs.revoked_at IS NULL AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
+              AND gs.revoked_at IS NULL AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP
             JOIN identities g ON g.id = srr.identity_id
             WHERE srr.root_id = :root AND LOWER(srr.role) = 'guardian'
             ORDER BY name

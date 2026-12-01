@@ -64,9 +64,9 @@ def identity_source_dependency_counts_1(db: Session, params: Any, *, column_name
 
 
 def get_identity_source_overview_2(db: Session, params: Any, *, _LATEST_USERS: Any) -> Any:
-    """SELECT COUNT(*) AS total, SUM(email IS NOT NULL AND email <> '') AS with_email FROM directory_users WHERE id I"""
+    """SELECT COUNT(*) AS total, SUM(CASE WHEN email IS NOT NULL AND email <> '' THEN 1 ELSE 0 END) AS with_email FROM directory_users WHERE id I"""
     return db.execute(
-        text(f"SELECT COUNT(*) AS total, SUM(email IS NOT NULL AND email <> '') AS with_email FROM directory_users WHERE id IN ({_LATEST_USERS})"),
+        text(f"SELECT COUNT(*) AS total, SUM(CASE WHEN email IS NOT NULL AND email <> '' THEN 1 ELSE 0 END) AS with_email FROM directory_users WHERE id IN ({_LATEST_USERS})"),
         params,
     )
 

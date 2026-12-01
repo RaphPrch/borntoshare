@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta
 
 
@@ -8,20 +7,24 @@ from app.services import infrastructure_service as infra
 
 
 class _Conn:
-    """A connection answering the queries of database_info."""
+    """A connection answering the queries of database_info (one database)."""
 
-    def __init__(self, grants):
-        self.grants = grants
+    def __init__(self, database, rights, schema_rights, tables):
+        self.database, self.rights, self.schema_rights, self.tables = database, rights, schema_rights, tables
 
     def execute(self, statement, params=None):
         sql = str(statement)
-        if "VERSION()" in sql:
-            return _Scalar("11.4.13-MariaDB")
-        if "GROUP BY table_schema" in sql:
-            return _All([("borntoshare", 53), ("borntoshare_logging", 1)])
-        if "SHOW GRANTS" in sql:
-            return _All([(g,) for g in self.grants])
-        return _All([(name,) for name in infra.REQUIRED_TABLES])
+        if "server_version" in sql:
+            return _Scalar("17.12")
+        if "role_table_grants" in sql:
+            return _One(("b2s_core", self.database, self.rights, self.schema_rights))
+        return _All([(name,) for name in self.tables])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
 
 
 class _Scalar:
@@ -30,6 +33,14 @@ class _Scalar:
 
     def scalar(self):
         return self.value
+
+
+class _One:
+    def __init__(self, row):
+        self.row = row
+
+    def one(self):
+        return self.row
 
 
 class _All:
@@ -44,28 +55,32 @@ class _All:
 
 
 class _Db:
-    def __init__(self, grants):
-        self.conn = _Conn(grants)
+    def __init__(self, conn):
+        self.conn = conn
 
     def connection(self):
         return self.conn
 
 
+def _audit(monkeypatch, schema_rights=False):
+    audit = _Conn("borntoshare_logging", "DELETE, INSERT, SELECT", schema_rights, ["audit_event"])
+    monkeypatch.setattr(infra, "_logging_connection", lambda: audit)
+
+
 def test_database_info_shows_the_rights_of_the_account_without_its_password(monkeypatch) -> None:
     monkeypatch.setenv("DB_PASSWORD_FILE", "/run/secrets/b2s_db_core")
-    info = infra.database_info(_Db([
-        "GRANT USAGE ON *.* TO `b2s_core`@`%` IDENTIFIED BY PASSWORD '*ABCDEF0123'",
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON `borntoshare`.* TO `b2s_core`@`%`",
-        "GRANT SELECT, INSERT, DELETE ON `borntoshare_logging`.* TO `b2s_core`@`%`",
-    ]))
-    assert info["ok"] is True and info["tables"] == 53 and info["logging_tables"] == 1
+    _audit(monkeypatch)
+    info = infra.database_info(_Db(_Conn("borntoshare", "DELETE, INSERT, SELECT, UPDATE", False, list(infra.REQUIRED_TABLES))))
+    assert info["ok"] is True and info["tables"] == len(set(infra.REQUIRED_TABLES)) and info["logging_tables"] == 1
+    assert info["version"] == "PostgreSQL 17.12"
     assert info["schema_rights"] is False and info["password_from"] == "secret"
-    assert len(info["grants"]) == 2
-    assert "ABCDEF" not in json.dumps(info)
+    assert info["grants"] == ["GRANT DELETE, INSERT, SELECT, UPDATE ON borntoshare (tables) TO b2s_core",
+                              "GRANT DELETE, INSERT, SELECT ON borntoshare_logging (tables) TO b2s_core"]
 
 
-def test_database_info_warns_when_the_account_can_change_the_schema() -> None:
-    info = infra.database_info(_Db(["GRANT ALL PRIVILEGES ON `borntoshare`.* TO `app_user`@`%`"]))
+def test_database_info_warns_when_the_account_can_change_the_schema(monkeypatch) -> None:
+    _audit(monkeypatch)
+    info = infra.database_info(_Db(_Conn("borntoshare", "SELECT", True, list(infra.REQUIRED_TABLES))))
     assert info["schema_rights"] is True
 
 
@@ -135,8 +150,7 @@ class _WorkerDb:
     def first(self):
         return (1,) if self.existing else None
 
-    @property
-    def lastrowid(self) -> int:
+    def scalar_one(self) -> int:
         return 1
 
     def commit(self) -> None:

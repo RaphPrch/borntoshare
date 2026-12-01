@@ -4,10 +4,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, IntBool
 
 if TYPE_CHECKING:
     from .access_request import AccessRequest
@@ -80,7 +80,7 @@ class Identity(Base, TimestampMixin):
     # ============================================================
 
     is_active: Mapped[bool] = mapped_column(
-        Boolean,
+        IntBool,
         nullable=False,
         default=True,
     )

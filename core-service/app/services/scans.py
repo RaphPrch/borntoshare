@@ -38,7 +38,7 @@ def mark_requested(db: Session, storage_root_id: int, job_id: int | None) -> Non
             """
             INSERT INTO storage_root_scans (storage_root_id, status, job_id, requested_at, error_message)
             VALUES (:id, 'running', :job, :now, NULL)
-            ON DUPLICATE KEY UPDATE status = 'running', job_id = VALUES(job_id), requested_at = VALUES(requested_at), error_message = NULL
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = 'running', job_id = EXCLUDED.job_id, requested_at = EXCLUDED.requested_at, error_message = NULL
             """
         ),
         {"id": int(storage_root_id), "job": job_id, "now": _now()},
@@ -165,10 +165,10 @@ def record_module_state(db: Session, storage_root_id: int, *, status: str, stats
             """
             INSERT INTO storage_root_scans (storage_root_id, status, method, requested_at, finished_at, elapsed_ms, files, error_message, progress_json, mode)
             VALUES (:id, :status, :method, :now, :finished, :elapsed, :files, :error, :progress, :mode)
-            ON DUPLICATE KEY UPDATE status = VALUES(status), method = COALESCE(VALUES(method), method),
-              finished_at = VALUES(finished_at), elapsed_ms = COALESCE(VALUES(elapsed_ms), elapsed_ms), files = COALESCE(VALUES(files), files),
-              error_message = VALUES(error_message), progress_json = VALUES(progress_json), mode = COALESCE(VALUES(mode), mode),
-              fallback_reason = IF(VALUES(status) = 'running', fallback_reason, NULL)
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = EXCLUDED.status, method = COALESCE(EXCLUDED.method, storage_root_scans.method),
+              finished_at = EXCLUDED.finished_at, elapsed_ms = COALESCE(EXCLUDED.elapsed_ms, storage_root_scans.elapsed_ms), files = COALESCE(EXCLUDED.files, storage_root_scans.files),
+              error_message = EXCLUDED.error_message, progress_json = EXCLUDED.progress_json, mode = COALESCE(EXCLUDED.mode, storage_root_scans.mode),
+              fallback_reason = CASE WHEN EXCLUDED.status = 'running' THEN storage_root_scans.fallback_reason ELSE NULL END
             """
         ),
         {"id": int(storage_root_id), "status": status, "method": method or ("module" if status == "running" else None), "now": now,

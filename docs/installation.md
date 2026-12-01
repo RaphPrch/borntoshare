@@ -5,11 +5,48 @@
 | Élément | Attendu |
 |---|---|
 | Hôte | Linux (RHEL 9 ou équivalent), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum. Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis, Node.js 26+, httpd et mod_ssl |
-| Base | MariaDB 10.6+ ou 11.x, joignable en 3306 ; un compte avec les droits de création (root) le temps du wizard |
+| Base | PostgreSQL 17 (16 au minimum), joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
 | Serveurs de fichiers | SMB 3 (445) et WinRM (5985, Kerberos) ; un compte administrateur local par serveur, sans droit dans l'AD (voir [droits-ad.md](droits-ad.md)) |
 | Accès des utilisateurs | En conteneurs : un proxy inverse HTTPS devant le port 3000 ; `FRONTEND_PUBLIC_ORIGIN` = son URL. En hybride ou sans conteneur : httpd publié par l'installateur, avec votre certificat |
+
+## Serveur PostgreSQL
+
+BornToShare garde ses données dans trois bases PostgreSQL (`borntoshare`, `borntoshare_logging`, et `b2s_fives`
+avec le module 5S), sur un serveur à part ou sur ce serveur. Le wizard crée les bases et les comptes ; le serveur
+doit seulement être prêt. Deux façons de le préparer :
+
+**Par le script** (EL 9 : AlmaLinux, Rocky, RHEL), en root sur le serveur de la base :
+
+```bash
+scripts/db/prepare-postgres.sh <adresse du serveur BornToShare> [autres adresses…]
+```
+
+Il installe PostgreSQL 17 (dépôt PGDG, avec `contrib` pour l'extension `citext`), initialise le serveur en UTF-8,
+le fait écouter sur le réseau avec des mots de passe SCRAM-SHA-256 seulement, n'ouvre le port 5432 (pg_hba.conf et
+firewalld) qu'aux adresses données, et crée le compte du wizard `b2s_admin` (`CREATEDB CREATEROLE`, pas
+superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamais affiché. Il peut être relancé.
+
+**À la main**, sur n'importe quel serveur PostgreSQL 16 ou plus récent :
+
+1. Paquets : le serveur et `contrib` (l'extension `citext` doit être disponible ; elle est « trusted » : le
+   propriétaire d'une base la crée lui-même).
+2. `postgresql.conf` : `listen_addresses` sur l'interface joignable par BornToShare,
+   `password_encryption = 'scram-sha-256'`, `timezone = 'UTC'` (les bases sont aussi réglées en UTC par le wizard).
+3. `pg_hba.conf` : `host all all <adresse du serveur BornToShare>/32 scram-sha-256`, rien de plus large ; puis
+   recharger. Pare-feu : 5432 ouvert à cette adresse seulement.
+4. Le compte du wizard, sans mot de passe en argument (dans `psql`, `\password b2s_admin`) :
+   `CREATE ROLE b2s_admin LOGIN CREATEDB CREATEROLE;` (ou utiliser `postgres`).
+5. Pour `make deploy`, `make backup` et `make restore` sans conteneur : le client PostgreSQL de la même version que
+   le serveur (`pg_dump` refuse un serveur plus récent que lui), par exemple `postgresql17` du dépôt PGDG. En
+   conteneurs et en hybride, le client vient de l'image `postgres:17`.
+
+Ce que fait ensuite le wizard avec ce compte : il crée les comptes `b2s_migrate` (propriétaire des bases : schéma et
+données, utilisé par le wizard et `make deploy` seulement), `b2s_core` et `b2s_fives` (lecture et écriture sur leurs
+tables, rien d'autre : ni création de table, ni accès aux autres bases), crée les bases (UTF-8, UTC), les ferme à
+tout autre compte, et donne aux comptes des services les droits sur les tables présentes et à venir
+(`ALTER DEFAULT PRIVILEGES`). Après l'installation, `b2s_admin` peut être désactivé : `ALTER ROLE b2s_admin NOLOGIN;`.
 
 ## 1. Le fichier `.env`
 
@@ -25,7 +62,7 @@ chmod 600 .env
 |---|---|---|
 | `INTERNAL_TOKEN` | tous | Jeton partagé entre les services, 32 caractères aléatoires au moins |
 | `PRINCIPAL_SIGNING_KEY` | auth-service, frontend | Clé de signature du cookie de session, 32 caractères aléatoires au moins ; la clé par défaut est refusée |
-| `DB_HOST` | tous | Serveur MariaDB : la seule ligne requise pour la base (`DB_PORT` : 3306 par défaut) |
+| `DB_HOST` | tous | Serveur PostgreSQL : la seule ligne requise pour la base (`DB_PORT` : 5432 par défaut) |
 | `DB_NAME`, `LOGGING_DB_NAME` | core-service | Facultatifs (`borntoshare`, `borntoshare_logging`) : bases des données et de l'audit, créées par le wizard |
 | `DB_USER` | core-service | Facultatif (`b2s_core`) : compte SQL de l'application, lecture et écriture, créé par le wizard |
 | `DB_MIGRATE_USER` | `make deploy`, `make backup` | Facultatif (`b2s_migrate`) : compte de migration, schéma et données, créé par le wizard |
@@ -70,20 +107,21 @@ Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le 
 paquets SQL ; il peut être livré seul à côté du dépôt. 
 
 `make wizard` lit d'abord ce que le serveur offre (`scripts/host-check.sh` → `secrets/.host-check.json` : podman,
-Python, Node.js, httpd, mod_ssl, Redis, client MariaDB, SELinux, firewalld, sudo, disque, ports). L'installateur
+Python, Node.js, httpd, mod_ssl, Redis, client PostgreSQL, SELinux, firewalld, sudo, disque, ports). L'installateur
 s'ouvre sur le choix de la façon d'installer :
 
 | Façon | Ce serveur | Interface web | Demande |
 |---|---|---|---|
 | **Tout en conteneurs** (recommandé) | Podman : services, Redis, interface | conteneur publié sur `FRONTEND_PUBLISHED_PORT`, ou derrière votre reverse proxy | podman, podman-compose |
 | **Hybride** | Podman : services, Redis | service Node.js `b2s-web` publié par Apache httpd, **sur ce serveur ou sur un serveur web annexe** | en plus : httpd, mod_ssl, Node.js 26+ (là où tourne l'interface) |
-| **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Redis du système | idem hybride | Python 3.12+, Redis, client MariaDB, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
+| **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Redis du système | idem hybride | Python 3.12+, Redis, client PostgreSQL 17, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
 
 Puis, étape par étape (seules celles qui servent à la façon choisie apparaissent) :
 
 1. **Prérequis** : ce que le serveur offre pour cette façon ; un point rouge bloque, un orange se règle pendant le
    déploiement. En hybride et sans conteneur, on y choisit si l'interface est publiée ici ou sur un serveur annexe.
-2. **Serveur MariaDB** : adresse et compte administrateur (root), testés ; utilisé pour cette installation seulement.
+2. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; utilisé pour cette
+   installation seulement.
 3. **Bases et comptes SQL** : `DB_NAME`, `LOGGING_DB_NAME`, `DB_USER` (lecture et écriture), `DB_MIGRATE_USER`
    (schéma) ; mots de passe générés.
 4. **Interface** : en conteneurs, l'adresse publique (`FRONTEND_PUBLIC_ORIGIN`) et le port publié ; sinon le nom
@@ -97,7 +135,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    (`dist/borntoshare-web.tar.gz`, puis `sudo borntoshare-web/install-web.sh` sur l'annexe ; il contient le jeton des
    services : à transférer par un canal sûr, puis à supprimer). Le trafic entre les deux serveurs est en HTTP sur le
    réseau interne ; TLS entre eux : plus tard.
-6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, ses deux bases et son compte),
+6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, sa base et son compte),
    **Messagerie (SMTP)** et **Journal syslog**. Ces deux derniers ajoutent chacun une étape, avec un envoi de test
    et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
 7. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
@@ -118,7 +156,7 @@ sudo dit la commande à lancer ; `make deploy` reprend ensuite tout, sans rien e
 | Façon | Où sont les secrets | Retour arrière |
 |---|---|---|
 | Conteneurs, hybride | secrets podman (`scripts/secrets.sh`) | images `rollback-<date>` (3 gardées par service) |
-| Sans conteneur | `/etc/borntoshare/secrets` (0400, compte `b2s`) ; `<secret>.cnf` pour le client MariaDB (root) | `/opt/borntoshare/app/<service>.previous` |
+| Sans conteneur | `/etc/borntoshare/secrets` (0400, compte `b2s`) ; `<secret>.pgpass` pour le client PostgreSQL (root) | `/opt/borntoshare/app/<service>.previous` |
 | Interface sous httpd | `/etc/borntoshare/web.env` et `web.secrets` (0640 root:b2s-web) | `/opt/borntoshare/web.previous` |
 
 Sans conteneur, l'agent du worker écoute sur `127.0.0.1:8180` (`B2S_AGENT_PORT`) : c'est l'adresse à déclarer dans
@@ -171,8 +209,9 @@ La sauvegarde (avec le compte de migration ; les bases du module 5S aussi) **ne 
 `b2s_master_key` ni le `.env`. Conservez-les ailleurs, de manière sûre (`podman secret inspect --showsecret --format '{{.SecretData}}' b2s_master_key`) : une base restaurée sans sa clé laisse tous les mots de passe stockés illisibles. Le Dashboard
 signale alors « mot de passe introuvable » pour chaque objet touché, et il faut les ressaisir.
 
-Restauration : recharger les deux dumps dans une base vide (`gzip -dc … | mariadb …`), remettre le même
-`.env` (même clé), puis `make up`. Détails dans [infrastructure.md](infrastructure.md).
+Restauration : `make restore FROM=backups/<date>` (les dumps `pg_dump` remplacent le contenu des bases, avec le
+compte de migration ; sur un nouveau serveur, le wizard crée d'abord bases et comptes), avec le même `.env` (même
+clé). Détails dans [exploitation.md](exploitation.md).
 
 ## 5 bis. Désinstaller
 

@@ -272,7 +272,7 @@ def _resolved(host: str) -> set[str]:
 
 @contextmanager
 def _declaration_lock():
-    """One declaration of a file server at a time (a MariaDB named lock, app.services.named_lock)."""
+    """One declaration of a file server at a time (a PostgreSQL advisory lock, app.services.named_lock)."""
     from app.services.named_lock import LockBusy, named_lock
 
     try:

@@ -76,9 +76,9 @@ def _derive_sensitivity(db: Session, parent: Any, child: Any) -> bool:
     db.execute(text("""INSERT INTO storage_root_sensitivity (storage_root_id, status, files_flagged, counts_json, findings_json, summary_json,
                          scanned_at, content_complete, rules_version)
                        VALUES (:id, 'done', :flagged, :counts, :findings, :summary, :at, :complete, :rules)
-                       ON DUPLICATE KEY UPDATE status = 'done', files_flagged = VALUES(files_flagged), counts_json = VALUES(counts_json),
-                         findings_json = VALUES(findings_json), summary_json = VALUES(summary_json), scanned_at = VALUES(scanned_at),
-                         content_complete = VALUES(content_complete), rules_version = VALUES(rules_version), error_message = NULL"""),
+                       ON CONFLICT (storage_root_id) DO UPDATE SET status = 'done', files_flagged = EXCLUDED.files_flagged, counts_json = EXCLUDED.counts_json,
+                         findings_json = EXCLUDED.findings_json, summary_json = EXCLUDED.summary_json, scanned_at = EXCLUDED.scanned_at,
+                         content_complete = EXCLUDED.content_complete, rules_version = EXCLUDED.rules_version, error_message = NULL"""),
                {"id": int(child.id), "flagged": flagged, "counts": json.dumps(counts), "findings": json.dumps(mine[:500]),
                 "summary": json.dumps(summary), "at": row["scanned_at"], "complete": row["content_complete"], "rules": row["rules_version"]})
     return True
@@ -105,8 +105,8 @@ def derive(db: Session, root_id: int) -> bool:
                                         "content_updated_at": measured_at.replace("Z", "+00:00"), "content_interim": False,
                                         "content_derived_from": int(parent.id)})
     db.execute(text("""INSERT INTO storage_root_scans (storage_root_id, status, method, finished_at, files, error_message)
-                       VALUES (:id, 'done', 'derived', UTC_TIMESTAMP(), :files, NULL)
-                       ON DUPLICATE KEY UPDATE status = 'done', method = 'derived', finished_at = VALUES(finished_at), files = VALUES(files), error_message = NULL"""),
+                       VALUES (:id, 'done', 'derived', LOCALTIMESTAMP, :files, NULL)
+                       ON CONFLICT (storage_root_id) DO UPDATE SET status = 'done', method = 'derived', finished_at = EXCLUDED.finished_at, files = EXCLUDED.files, error_message = NULL"""),
                {"id": int(root.id), "files": int(stats.get("files") or 0)})
     try:
         _derive_sensitivity(db, parent, root)

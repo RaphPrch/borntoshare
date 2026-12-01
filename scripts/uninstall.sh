@@ -5,7 +5,7 @@
 #   CONFIRM=yes make uninstall        removes it
 #   CONFIRM=yes PURGE=1 make uninstall   also the secrets, the data of Redis, the images and the system accounts
 #
-# Never removed: the databases (on the MariaDB server: the SQL to drop them is printed), this working copy and its .env.
+# Never removed: the databases (on the PostgreSQL server: the SQL to drop them is printed), this working copy and its .env.
 # Kept unless PURGE=1: the secrets, the key of the stored passwords (b2s_master_key) included. Without that key the
 # passwords kept encrypted in the database can no longer be read: make backup (which saves it) before a purge. A later
 # make deploy (or make wizard) reinstalls on the same databases.
@@ -44,9 +44,9 @@ else
   COMPOSE="podman-compose -f podman-compose.yml"
   [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
   say "- conteneurs et réseaux de BornToShare (podman-compose down)$([ "$PURGE" = 1 ] && echo ", avec le volume de Redis")"
-  # Every profile, so that the 5S module and the wizard go too
+  # Every profile, so that the 5S module (fives-analytics on this server included) and the wizard go too
   # shellcheck disable=SC2086
-  act $COMPOSE --profile fives --profile wizard down $([ "$PURGE" = 1 ] && echo -v)
+  act $COMPOSE --profile fives --profile fives-analytics-local --profile wizard down $([ "$PURGE" = 1 ] && echo -v)
 fi
 
 # ---- web interface (hybrid, native) ----------------------------------------------------------------------------------
@@ -103,11 +103,11 @@ fi
 
 # ---- databases: never removed here ------------------------------------------------------------------------------------
 dbs="$(env_value DB_NAME borntoshare) $(env_value LOGGING_DB_NAME)"
-has_secret b2s_db_fives 2>/dev/null && dbs="$dbs $(env_value FIVES_DB_NAME) $(env_value FIVES_INVENTORY_DB_NAME)"
+has_secret b2s_db_fives 2>/dev/null && dbs="$dbs $(env_value FIVES_DB_NAME)"
 users="$(env_value DB_USER) $(env_value DB_MIGRATE_USER) $(env_value FIVES_DB_USER)"
-say "- conservées : les bases sur $(env_value DB_HOST) ($(echo $dbs)). Pour les supprimer, un administrateur MariaDB :"
-for db in $dbs; do echo "    DROP DATABASE \`$db\`;"; done
-for user in $users; do echo "    DROP USER '$user'@'%';"; done
+say "- conservées : les bases sur $(env_value DB_HOST) ($(echo $dbs)). Pour les supprimer, un administrateur PostgreSQL :"
+for db in $dbs; do echo "    DROP DATABASE \"$db\";"; done
+for user in $users; do echo "    DROP ROLE \"$user\";"; done
 
 if [ "$DO" = 0 ]; then
   say ""

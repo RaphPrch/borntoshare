@@ -682,10 +682,13 @@ def _apply_infrastructure_results(db: Session, *, job_row: Any, result_json: dic
 _SNAPSHOT_STORE_ATTEMPTS = 3
 
 
+RETRYABLE_PGCODES = frozenset({"40P01", "55P03", "40001"})
+
+
 def _lock_conflict(exc: OperationalError) -> bool:
-    """MariaDB deadlock (1213) or lock wait timeout (1205): the transaction may simply be replayed."""
-    args = getattr(getattr(exc, "orig", None), "args", None) or ()
-    return bool(args) and args[0] in (1205, 1213)
+    """PostgreSQL deadlock (40P01), lock not available (55P03) or serialization failure (40001): the transaction may
+    simply be replayed."""
+    return getattr(getattr(exc, "orig", None), "pgcode", None) in RETRYABLE_PGCODES
 
 
 def _apply_directory_snapshot_success(
@@ -719,7 +722,7 @@ def _apply_directory_snapshot_success(
             if not _lock_conflict(exc) or attempt == _SNAPSHOT_STORE_ATTEMPTS:
                 raise
             logger.warning("DIRECTORY_SNAPSHOT_STORE_RETRY", extra={"snapshot_id": int(snapshot_id), "attempt": attempt,
-                                                                    "mariadb_error": exc.orig.args[0]})
+                                                                    "db_error": getattr(exc.orig, "pgcode", None)})
             time.sleep(0.3 * attempt)
 
     repo.patch_status(
@@ -938,7 +941,7 @@ def list_provisioning_jobs(
         params["storage_root_access_profile_id"] = int(storage_root_access_profile_id)
 
     if int(updated_before_seconds or 0) > 0:
-        conds.append("TIMESTAMPDIFF(SECOND, COALESCE(pj.updated_at, pj.created_at), UTC_TIMESTAMP()) >= :updated_before_seconds")
+        conds.append("CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - COALESCE(pj.updated_at, pj.created_at))) / 1) AS BIGINT) >= :updated_before_seconds")
         params["updated_before_seconds"] = int(updated_before_seconds)
 
     rows = provisioning_internal_sql.list_provisioning_jobs_1(db, params, conds=conds).mappings().all()

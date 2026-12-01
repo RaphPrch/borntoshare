@@ -31,7 +31,7 @@ def snapshot(db: Session) -> list[dict[str, Any]]:
         ("b2s_access_requests_pending", "Access requests waiting for a decision", "SELECT COUNT(*) FROM access_requests WHERE status = 'pending'"),
         ("b2s_storage_roots", "Governed folders", "SELECT COUNT(*) FROM storage_roots WHERE deleted_at IS NULL"),
         ("b2s_extension_deliveries_failed_24h", "Extension sends that failed in the last 24 hours",
-         "SELECT COUNT(*) FROM extension_deliveries WHERE status = 'failed' AND created_at >= NOW() - INTERVAL 24 HOUR"),
+         "SELECT COUNT(*) FROM extension_deliveries WHERE status = 'failed' AND created_at >= NOW() - INTERVAL '24 hours'"),
     )
     for name, help_text, sql in figures:
         value = one(sql)
