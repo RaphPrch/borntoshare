@@ -12,22 +12,23 @@ has_secret() {
   podman secret inspect "$1" >/dev/null 2>&1
 }
 
-# A MariaDB client tool (mariadb, mariadb-dump) with the account USER, whose password is the podman secret SECRET:
+# A PostgreSQL client tool (psql, pg_dump) with the account USER, whose password is the podman secret SECRET:
 # mounted in the client container, read there; it is never in an argument nor in the environment of the host.
-#   b2s_db SECRET USER TOOL [arguments…]     (stdin and stdout are the tool's)
+#   b2s_db SECRET USER TOOL [arguments…] [DATABASE]     (stdin and stdout are the tool's)
 b2s_db() {
   local secret=$1 user=$2 tool=$3
   shift 3
-  # Without container: the client of the host, its password in a root-only option file (never an argument)
+  # Without container: the client of the host, its password in a root-only password file (never an argument)
   if [ "$(deploy_mode)" = native ]; then
-    as_root "$tool" --defaults-extra-file="$NATIVE_SECRETS/$secret.cnf" --skip-ssl -h "$(env_value DB_HOST)" -P "$(env_value DB_PORT 3306)" -u "$user" "$@"
+    as_root env PGPASSFILE="$NATIVE_SECRETS/$secret.pgpass" PGTZ=UTC \
+      "$tool" -w -h "$(env_value DB_HOST)" -p "$(env_value DB_PORT 5432)" -U "$user" "$@"
     return
   fi
 
   # B2S_DB_NETWORK: network of the client container, when the server is a container (tests); the host's otherwise
-  podman run --rm -i ${B2S_DB_NETWORK:+--network "$B2S_DB_NETWORK"} --secret "$secret" docker.io/library/mariadb:11.4 sh -c \
-    'MYSQL_PWD="$(cat "/run/secrets/$0")" exec "$@"' "$secret" \
-    "$tool" --skip-ssl -h "$(env_value DB_HOST)" -P "$(env_value DB_PORT 3306)" -u "$user" "$@"
+  podman run --rm -i ${B2S_DB_NETWORK:+--network "$B2S_DB_NETWORK"} --secret "$secret" -e PGTZ=UTC docker.io/library/postgres:17 sh -c \
+    'PGPASSWORD="$(cat "/run/secrets/$0")" exec "$@"' "$secret" \
+    "$tool" -w -h "$(env_value DB_HOST)" -p "$(env_value DB_PORT 5432)" -U "$user" "$@"
 }
 
 # How this installation runs (the wizard writes it): containers | hybrid | native

@@ -11,7 +11,8 @@
 #     reinstalled with the wizard keeps the passwords of its new SQL accounts;
 #   - .env and the certificates of the worker: only when this server has none (otherwise .env of the backup is
 #     left in .env.from-backup, to compare).
-# The databases and the SQL accounts must exist (the wizard creates them on a new MariaDB server).
+# The databases and the SQL accounts must exist (the wizard creates them on a new PostgreSQL server): the tables
+# restored by the migration account get the rights of the application accounts from its default privileges.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FROM="${1:-${FROM:-}}"
@@ -113,8 +114,7 @@ fi
 for db in $DATABASES; do
   echo "- base $db sur $(env_value DB_HOST) : remplacée par celle de la sauvegarde"
   if [ "$DO" = 1 ]; then
-    # LOCK TABLES of the backups made before --skip-add-locks: the migration account may not lock
-    gzip -dc "$FROM/$db.sql.gz" | sed -E '/^(UN)?LOCK TABLES/d' | b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "$db" ||
+    gzip -dc "$FROM/$db.sql.gz" | b2s_db b2s_db_migrate "$MIGRATE_USER" psql -q -v ON_ERROR_STOP=1 --single-transaction "$db" >/dev/null ||
       { echo "Restauration de $db échouée (la base et le compte $MIGRATE_USER existent-ils ? make wizard sur un nouveau serveur)." >&2
         echo "Les services restent arrêtés : corriger, puis relancer CONFIRM=yes make restore FROM=$FROM" >&2; exit 1; }
   fi
