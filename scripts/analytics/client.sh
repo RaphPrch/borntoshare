@@ -2,7 +2,7 @@
 # « python -m app.analytics <command> » of the 5S module in the environment of fives-service, stdin and stdout passed:
 # a one-off container of its image (containers, hybrid), or its Python environment (native, as root).
 #   scripts/analytics/client.sh snapshot > inventory.tar    scripts/analytics/client.sh restore < inventory.tar
-#   scripts/analytics/client.sh migrate                     scripts/analytics/client.sh python -c "…"
+#   scripts/analytics/client.sh python -c "…"
 # Where fives-analytics is: B2S_ANALYTICS_URL / B2S_ANALYTICS_CA_IN_CONTAINER (set by make deploy), or .env.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -68,7 +68,7 @@ def database_check():
     code, body = http("POST", f"{wizard}/api/server/check", plan["server"])
     if code != 200 or not body.get("ready"):
         raise RuntimeError(f"HTTP {code} : {body}")
-    return f"MariaDB {body['version']}, {body['latency_ms']} ms, droits complets"
+    return f"{body['version']}, {body['latency_ms']} ms, droits complets"
 
 
 def install():
@@ -162,7 +162,7 @@ def fives_page():
 
 
 def drive_screens() -> None:
-    """The wizard played by its screens, as a person would: mode, prerequisites, MariaDB (a wrong password first),
+    """The wizard played by its screens, as a person would: mode, prerequisites, PostgreSQL (a wrong password first),
     bases, interface, network (annex), modules, administrator (a weak password first), summary, then both stages."""
     from playwright.sync_api import sync_playwright
 
@@ -307,7 +307,7 @@ def drive_screens() -> None:
             return f"{phases} · {page.locator('#d2_url').inner_text()}"
 
         sequence = [("écran : choix du mode", choose_mode), ("écran Prérequis : aucun point bloquant", prerequisites),
-                    ("écran MariaDB : mauvais mot de passe refusé", wrong_db_password), ("écran MariaDB : connexion testée", database),
+                    ("écran PostgreSQL : mauvais mot de passe refusé", wrong_db_password), ("écran PostgreSQL : connexion testée", database),
                     ("écran Bases et comptes SQL", bases), ("écran Interface", web_screen)]
         if annex:
             sequence.append(("écran Réseau entre serveurs (SSH)", network))
@@ -325,7 +325,7 @@ def drive_screens() -> None:
 step("wizard: démarré", wizard_up)
 if run.get("drive", "screens") == "screens":
     drive_screens()
-elif step("wizard: serveur MariaDB vérifié", database_check) is not None and step("wizard: installation", install) is not None:
+elif step("wizard: serveur PostgreSQL vérifié", database_check) is not None and step("wizard: installation", install) is not None:
     step("déploiement automatique (after-wizard + deploy.sh)", deploy)
 step("interface: page de connexion", login_page)
 step("parcours: première connexion de l'administrateur", first_sign_in)

@@ -46,7 +46,8 @@ trap cleanup EXIT
 for db in $DATABASES; do
   # One consistent snapshot (pg_dump reads in one transaction); DROP … IF EXISTS before each object for the restore
   b2s_db b2s_db_migrate "$MIGRATE_USER" pg_dump --clean --if-exists --no-owner --no-privileges "$db" | gzip > "$TARGET/$db.sql.gz"
-  gzip -dc "$TARGET/$db.sql.gz" | tail -3 | grep -q "PostgreSQL database dump complete" || { echo "Dump incomplet : $db" >&2; exit 1; }
+  # Its end mark (pg_dump 17.6+ writes its \unrestrict line after it)
+  gzip -dc "$TARGET/$db.sql.gz" | tail -8 | grep -q "^-- PostgreSQL database dump complete" || { echo "Dump incomplet : $db" >&2; exit 1; }
   echo "$TARGET/$db.sql.gz"
 done
 
