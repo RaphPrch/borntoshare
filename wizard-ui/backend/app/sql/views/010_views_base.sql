@@ -6,6 +6,14 @@
 -- ============================================================
 -- Capsules views removed in V1 contract
 
+-- Every view is dropped, then the packs of views create them again, in order (make deploy replays them in one
+-- transaction): a changed definition, or column types changed by a restore, never block CREATE VIEW
+DO $$ DECLARE v record; BEGIN
+  FOR v IN SELECT viewname FROM pg_views WHERE schemaname = 'public' LOOP
+    EXECUTE format('DROP VIEW IF EXISTS %I CASCADE', v.viewname);
+  END LOOP;
+END $$;
+
 /* ============================================================ */
 /* BornToShare — Views BASE (tables only) */
 /* ============================================================ */
