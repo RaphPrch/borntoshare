@@ -10,6 +10,8 @@
 #   .deploy.log      the output of deploy.sh (it never prints a password)
 #   .deploy-phases   the phases deploy.sh announces (« PHASES: … »), shown by the wizard
 #   .host-check.request  written by the wizard (« Relire » of the prerequisites): the server is read again here
+#   .annex-check.request written by the wizard (« Vérifier l'annexe »): {"host", "user", "key"}; the annex is read
+#                        through SSH by scripts/web/check-annex.sh, its answer in .annex-check.json
 # (.smtp-password, written by the wizard when an SMTP password is given, is read by scripts/post-install.sh only)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -45,6 +47,16 @@ until [ -f "$DIR/.installed" ]; do
   if [ -f "$DIR/.host-check.request" ]; then
     rm -f "$DIR/.host-check.request"
     scripts/host-check.sh >/dev/null 2>&1 || true
+  fi
+  # « Vérifier l'annexe »: the key of the deployment is on this host, not in the container of the wizard
+  if [ -f "$DIR/.annex-check.request" ]; then
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+for k in ("host", "user", "key"):
+    print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.annex-check.request" 2>/dev/null)
+    rm -f "$DIR/.annex-check.request"
+    (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
+      mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json"
   fi
   sleep 2
 done

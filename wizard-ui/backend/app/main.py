@@ -89,6 +89,38 @@ def refresh_host_check() -> dict[str, Any]:
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
 
 
+class Annex(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    key: str = Field(pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$")
+
+
+@app.post("/api/annex/check")
+def check_annex(annex: Annex) -> dict[str, Any]:
+    """« Vérifier l'annexe »: the host reads the annex web server through SSH with the key of the deployment
+    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read. No password, never."""
+    import json
+    import time
+
+    if annex.user == "root":
+        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte avec sudo sans mot de passe).")
+    directory = install.secrets_dir()
+    result = directory / ".annex-check.json"
+    before = result.stat().st_mtime if result.exists() else 0.0
+    request = directory / ".annex-check.request.tmp"
+    request.write_text(json.dumps(annex.model_dump()), encoding="utf-8")
+    request.replace(directory / ".annex-check.request")
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        if result.exists() and result.stat().st_mtime > before:
+            try:
+                return json.loads(result.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        time.sleep(0.5)
+    raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
+
+
 class Server(BaseModel):
     host: str = Field(min_length=1, max_length=255)
     port: int = Field(default=5432, ge=1, le=65535)

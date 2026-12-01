@@ -193,12 +193,29 @@ def drive_screens() -> None:
             return page.locator("#w_mode").inner_text()
 
         def prerequisites():
+            checked = ""
             if annex:
+                net = deploy_plan["network"]
                 page.click('section[data-id="prereq"] [data-web="annex"]')
+                page.locator("#p_annex:not([hidden])").wait_for()
+                page.fill("#n_host", net["web_host"]); page.fill("#n_ip", str(net["web_ip"]))
+                page.fill("#n_user", net["ssh_user"]); page.fill("#n_key", net["ssh_key"])
+                page.wait_for_timeout(300)
+                if can_go():
+                    raise RuntimeError("« Suivant » ouvert avant la vérification de l'annexe")
+                # The annex read through SSH from the host (scripts/web/check-annex.sh), its prerequisites in the list
+                page.click("#n_check")
+                page.locator("#p_list").get_by_text("Connexion SSH à l’annexe").wait_for(timeout=60000)
+                page.wait_for_timeout(500)
+                rows = page.locator("#p_list .row").all_inner_texts()
+                bad = [" ".join(r.split()) for r in page.locator("#p_list .row:has(.dot.is-bad)").all_inner_texts()]
+                checked = " · annexe vérifiée : " + "; ".join(" ".join(r.split())[:70] for r in rows if "(annexe)" in r or "SSH à l’annexe" in r)
+                if not can_go():
+                    raise RuntimeError(f"« Suivant » bloqué après la vérification de l'annexe : {bad[:3]}")
             page.wait_for_timeout(500)
             detail = text("prereq")
             next_to("db")
-            return detail
+            return detail[:300] + checked
 
         def wrong_db_password():
             server = plan["server"]
@@ -237,8 +254,8 @@ def drive_screens() -> None:
 
         def network():
             net = deploy_plan["network"]
-            for field, key in (("n_host", "web_host"), ("n_ip", "web_ip"), ("n_api", "api_host"), ("n_auth", "auth_port"),
-                               ("n_core", "core_port"), ("n_fives", "fives_port"), ("n_user", "ssh_user"), ("n_key", "ssh_key")):
+            # The annex itself (server, address, SSH) was given and checked in the prerequisites
+            for field, key in (("n_api", "api_host"), ("n_auth", "auth_port"), ("n_core", "core_port"), ("n_fives", "fives_port")):
                 # The port of the 5S module shows only when the module is chosen
                 if page.locator(f"#{field}").is_visible():
                     page.fill(f"#{field}", str(net[key]))
