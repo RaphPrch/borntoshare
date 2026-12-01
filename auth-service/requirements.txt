@@ -6,4 +6,4 @@ pydantic==2.14.4
 pydantic-settings==2.16.3
 httpx==0.28.1
 ldap3==2.9.1
-redis==8.1.0
+redis==8.2.0
