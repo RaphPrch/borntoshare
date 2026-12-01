@@ -126,13 +126,13 @@ def _jobs(db: Session) -> list[dict[str, Any]]:
     from app.services import job_board
 
     waiting = db.execute(text("""
-        SELECT COUNT(*) AS n, MAX(TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP())) AS oldest
+        SELECT COUNT(*) AS n, MAX(CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - created_at)) / 1) AS BIGINT)) AS oldest
         FROM provisioning_jobs WHERE status IN ('QUEUED', 'RETRYING')""")).mappings().first() or {}
     stuck_queue = int(db.execute(text("""
         SELECT COUNT(*) FROM provisioning_jobs WHERE status IN ('QUEUED', 'RETRYING')
-          AND TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()) > :limit"""), {"limit": job_board.QUEUE_STUCK_SECONDS}).scalar() or 0)
+          AND CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - created_at)) / 1) AS BIGINT) > :limit"""), {"limit": job_board.QUEUE_STUCK_SECONDS}).scalar() or 0)
     running = [dict(r) for r in db.execute(text("""
-        SELECT id, job_type, status, TIMESTAMPDIFF(SECOND, started_at, UTC_TIMESTAMP()) AS run_seconds
+        SELECT id, job_type, status, CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - started_at)) / 1) AS BIGINT) AS run_seconds
         FROM provisioning_jobs WHERE status = 'RUNNING' AND started_at IS NOT NULL""")).mappings()]
     grace = get_settings().JOB_WATCHDOG_RUNNING_GRACE_SECONDS
     abandoned = [row for row in running if job_board.abandoned(row, grace)]

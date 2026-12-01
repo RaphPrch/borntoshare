@@ -235,7 +235,7 @@ def test_a_declaration_holds_the_lock_and_always_releases_it(monkeypatch) -> Non
             raise ValueError("refused by a check")
     except ValueError:
         pass
-    assert conn.calls == ["GET_LOCK", "RELEASE_LOCK"]
+    assert conn.calls == ["pg_try_advisory_lock", "pg_advisory_unlock"]
 
 
 def test_a_declaration_waiting_too_long_is_told_to_try_again(monkeypatch) -> None:
@@ -245,10 +245,16 @@ def test_a_declaration_waiting_too_long_is_told_to_try_again(monkeypatch) -> Non
     import app.core.db as core_db
     from app.api import storage_endpoints as endpoints
 
+    import itertools
+
+    from app.services import named_lock
+
     conn = _LockConn(False)
     monkeypatch.setattr(core_db, "engine", SimpleNamespace(connect=lambda: conn))
+    clock = itertools.count(0, 100)  # the wait is over at the second look
+    monkeypatch.setattr(named_lock, "time", SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _s: None))
     with pytest.raises(_HTTPException) as exc:
         with endpoints._declaration_lock():
             raise AssertionError("must not run without the lock")
     assert exc.value.status_code == 409 and exc.value.detail["code"] == "STORAGE_ENDPOINT_DECLARATION_BUSY"
-    assert conn.calls == ["GET_LOCK"]
+    assert conn.calls == ["pg_try_advisory_lock"]

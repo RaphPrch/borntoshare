@@ -34,9 +34,9 @@ class DashboardViewsRepo(SQLViewRepo):
               (SELECT COUNT(*) FROM governance_alerts
                 WHERE LOWER(status) = 'open' AND LOWER(severity) IN ('critical', 'high')) AS critical_alerts_count,
               (SELECT COUNT(*) FROM provisioning_jobs
-                WHERE status = 'FAILED' AND COALESCE(finished_at, updated_at) >= NOW() - INTERVAL 1 DAY) AS failed_jobs_24h_count,
+                WHERE status = 'FAILED' AND COALESCE(finished_at, updated_at) >= NOW() - INTERVAL '1 days') AS failed_jobs_24h_count,
               (SELECT COUNT(*) FROM access_requests
-                WHERE status = 'pending' AND created_at < UTC_TIMESTAMP() - INTERVAL :overdue_days DAY) AS stale_pending_requests_count
+                WHERE status = 'pending' AND created_at < LOCALTIMESTAMP - (:overdue_days * INTERVAL '1 day')) AS stale_pending_requests_count
             """,
             {"overdue_days": int(decision_days)},
         ) or {}
@@ -51,7 +51,7 @@ class DashboardViewsRepo(SQLViewRepo):
               COUNT(*) AS submitted,
               SUM(CASE WHEN status IN ('executed', 'approved', 'enforced') THEN 1 ELSE 0 END) AS applied
             FROM access_requests
-            WHERE created_at >= CURDATE() - INTERVAL 29 DAY
+            WHERE created_at >= CURRENT_DATE - INTERVAL '29 days'
             GROUP BY DATE(created_at)
             ORDER BY day
             """

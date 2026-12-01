@@ -66,7 +66,7 @@ def save_accounts(db: Session, source_id: int, accounts: dict[str, Any]) -> None
                 """
                 INSERT INTO identity_source_service_accounts (identity_source_id, purpose, bind_dn, bind_password_ref)
                 VALUES (:sid, :purpose, :bind_dn, :ref)
-                ON DUPLICATE KEY UPDATE bind_dn = VALUES(bind_dn), bind_password_ref = VALUES(bind_password_ref)
+                ON CONFLICT (identity_source_id, purpose) DO UPDATE SET bind_dn = EXCLUDED.bind_dn, bind_password_ref = EXCLUDED.bind_password_ref
                 """
             ),
             {"sid": int(source_id), "purpose": purpose, "bind_dn": bind_dn, "ref": ref},

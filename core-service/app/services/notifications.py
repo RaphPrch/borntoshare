@@ -80,7 +80,7 @@ def _deliver(key: str, recipients: list[str], subject: str, body: str, html: str
             text(
                 """
                 INSERT INTO notification_log (notice_key, recipients, status, detail) VALUES (:key, :to, :status, :detail)
-                ON DUPLICATE KEY UPDATE status = VALUES(status), detail = VALUES(detail), sent_at = CURRENT_TIMESTAMP
+                ON CONFLICT (notice_key) DO UPDATE SET status = EXCLUDED.status, detail = EXCLUDED.detail, sent_at = CURRENT_TIMESTAMP
                 """
             ),
             {"key": key[:190], "to": ", ".join(recipients)[:500], "status": status, "detail": detail},
@@ -131,8 +131,8 @@ def _request(db: Session, request_id: int) -> dict[str, Any] | None:
                    -- The person the access is for (a request may be made for someone else): their e-mail, if known
                    (SELECT i.email FROM identities i
                      WHERE i.email IS NOT NULL AND i.email <> ''
-                       AND (i.id = JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.identity_id'))
-                            OR LOWER(i.username) = LOWER(JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.username'))))
+                       AND (CAST(i.id AS TEXT) = (CAST(ar.requested_principal_json AS JSONB) #>> '{identity_id}')
+                            OR LOWER(i.username) = LOWER((CAST(ar.requested_principal_json AS JSONB) #>> '{username}')))
                      ORDER BY i.id LIMIT 1) AS beneficiary_email
             FROM access_requests ar
             LEFT JOIN identities req ON req.id = ar.requester_identity_id
@@ -183,7 +183,7 @@ def request_created(db: Session, request_id: int) -> None:
                     -- The backup guardians in force are told as well
                     SELECT s.email FROM storage_root_roles srr
                     JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.revoked_at IS NULL
-                      AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
+                      AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP
                     JOIN identities s ON s.id = gs.substitute_identity_id AND s.is_active = 1
                     WHERE srr.root_id = :root AND LOWER(srr.role) = 'guardian' AND s.email IS NOT NULL
                     """
@@ -367,7 +367,7 @@ def expiry_reminders(db: Session) -> int:
             JOIN storage_roots sr ON sr.id = ari.target_id
             WHERE LOWER(ar.status) IN ('approved', 'applied', 'active')
               AND ari.expires_at IS NOT NULL
-              AND ari.expires_at BETWEEN NOW() AND NOW() + INTERVAL :days DAY
+              AND ari.expires_at BETWEEN NOW() AND NOW() + (:days * INTERVAL '1 day')
             """
         ),
         {"days": days},

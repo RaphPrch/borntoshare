@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, IntBool, JSONText
 
 if TYPE_CHECKING:
     from .storage_root import StorageRoot
@@ -108,7 +108,7 @@ class StorageEndpoint(Base, TimestampMixin):
     )
 
     capabilities: Mapped[dict] = mapped_column(
-        JSON,
+        JSONText,
         nullable=False,
         default=dict,
     )
@@ -144,7 +144,7 @@ class StorageEndpoint(Base, TimestampMixin):
     )
 
     is_active: Mapped[bool] = mapped_column(
-        Boolean,
+        IntBool,
         nullable=False,
         default=True,
     )

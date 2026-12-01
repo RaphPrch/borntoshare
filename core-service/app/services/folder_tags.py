@@ -126,8 +126,9 @@ def apply(db: Session, policy_id: int, tag_id: int, root_id: int, paths: list[st
         {"root": int(root_id), "tag": int(tag_id), "policy": int(policy_id)}).all()}
     new = [{"root": int(root_id), "path": wanted[h][:1024], "hash": h, "tag": int(tag_id), "policy": int(policy_id)} for h in wanted if h not in current]
     if new:
-        db.execute(text("""INSERT IGNORE INTO folder_tags (storage_root_id, path, path_hash, tag_id, policy_id)
-                           VALUES (:root, :path, :hash, :tag, :policy)"""), new)
+        db.execute(text("""INSERT INTO folder_tags (storage_root_id, path, path_hash, tag_id, policy_id)
+                           VALUES (:root, :path, :hash, :tag, :policy) ON CONFLICT DO NOTHING
+"""), new)
     gone = [current[h] for h in current if h not in wanted]
     if remove and gone:
         db.execute(text("DELETE FROM folder_tags WHERE id IN :ids").bindparams(bindparam("ids", expanding=True)), {"ids": gone})

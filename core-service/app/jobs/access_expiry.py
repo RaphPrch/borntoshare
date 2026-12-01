@@ -46,7 +46,7 @@ def due_request_ids(db: Session, *, limit: int = BATCH_SIZE) -> list[int]:
             WHERE LOWER(COALESCE(ar.status, '')) IN ('approved', 'executed')
               AND ar.revoked_at IS NULL
             GROUP BY ar.id
-            HAVING SUM(ari.expires_at IS NULL) = 0 AND MAX(ari.expires_at) <= UTC_TIMESTAMP()
+            HAVING SUM(CASE WHEN ari.expires_at IS NULL THEN 1 ELSE 0 END) = 0 AND MAX(ari.expires_at) <= LOCALTIMESTAMP
             ORDER BY MAX(ari.expires_at)
             LIMIT :limit
             """
@@ -62,8 +62,8 @@ def _labels(db: Session, req_id: int) -> dict[str, str]:
         text(
             """
             SELECT
-              COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.display_name')),
-                       JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.username'))) AS user,
+              COALESCE((CAST(ar.requested_principal_json AS JSONB) #>> '{display_name}'),
+                       (CAST(ar.requested_principal_json AS JSONB) #>> '{username}')) AS user,
               sr.name AS root
             FROM access_requests ar
             JOIN access_request_items ari ON ari.access_request_id = ar.id

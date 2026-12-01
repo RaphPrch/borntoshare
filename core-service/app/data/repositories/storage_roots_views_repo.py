@@ -346,7 +346,7 @@ class StorageRootsViewsRepo(SQLViewRepo):
             SELECT r.root_id, i.id AS identity_id, COALESCE(NULLIF(i.display_name, ''), i.username) AS name, i.username,
               -- A backup guardian in force stands in for them now
               EXISTS (SELECT 1 FROM guardian_substitutes gs WHERE gs.identity_id = i.id AND gs.revoked_at IS NULL
-                      AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()) AS has_backup
+                      AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP) AS has_backup
             FROM storage_root_roles r JOIN identities i ON i.id = r.identity_id
             WHERE LOWER(r.role) = 'guardian' AND r.root_id IN ({in_clause})
             """,
@@ -391,7 +391,7 @@ class StorageRootsViewsRepo(SQLViewRepo):
               storage_root_id,
               COUNT(*) AS open_alerts_count,
               SUM(CASE WHEN LOWER(severity) IN ('critical', 'high') THEN 1 ELSE 0 END) AS open_alerts_error_count,
-              GROUP_CONCAT(DISTINCT alert_type ORDER BY alert_type SEPARATOR ',') AS open_alert_types
+              string_agg(DISTINCT CAST(alert_type AS TEXT), ',' ORDER BY CAST(alert_type AS TEXT)) AS open_alert_types
             FROM governance_alerts
             WHERE status = 'open'
               AND storage_root_id IN ({in_clause})
@@ -761,7 +761,7 @@ class StorageRootsViewsRepo(SQLViewRepo):
             LEFT JOIN identities i ON i.id = srr.identity_id
             WHERE srr.root_id = :storage_root_id
               AND LOWER(srr.role) = 'guardian'
-            ORDER BY COALESCE(i.display_name, i.username, i.email, CAST(srr.identity_id AS CHAR))
+            ORDER BY COALESCE(i.display_name, i.username, i.email, CAST(srr.identity_id AS TEXT))
             """,
             {"storage_root_id": int(storage_root_id)},
         )
@@ -1095,7 +1095,7 @@ class StorageRootsViewsRepo(SQLViewRepo):
               actor_id AS identity_id,
               MAX(actor_display_name) AS display_name,
               COALESCE(MAX(actor_external_id), MAX(actor_display_name)) AS username,
-              CAST(NULL AS CHAR(255)) AS email,
+              CAST(NULL AS TEXT) AS email,
               MAX(actor_external_id) AS upn,
               MAX(identity_source_id) AS identity_source_id,
               MAX(directory_snapshot_id) AS directory_snapshot_id,

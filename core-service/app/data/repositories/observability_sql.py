@@ -39,7 +39,7 @@ def alerts_2(db: Session, params: Any) -> Any:
         text(
                     """
                     SELECT COUNT(*) FROM governance_alerts
-                    WHERE severity IN ('critical', 'high') AND first_seen_at >= UTC_TIMESTAMP() - INTERVAL :hours HOUR
+                    WHERE severity IN ('critical', 'high') AND first_seen_at >= LOCALTIMESTAMP - (:hours * INTERVAL '1 hour')
                     """
                 ),
         params,
@@ -47,15 +47,15 @@ def alerts_2(db: Session, params: Any) -> Any:
 
 
 def jobs_1(db: Session, params: Any) -> Any:
-    """SELECT COUNT(*) AS total, SUM(UPPER(status) = 'FAILED') AS failed FROM provisioning_jobs WHERE created_at >= N"""
+    """SELECT COUNT(*) AS total, SUM(CASE WHEN UPPER(status) = 'FAILED' THEN 1 ELSE 0 END) AS failed FROM provisioning_jobs WHERE created_at >= N"""
     return db.execute(
         text(
                     """
                     SELECT
                       COUNT(*) AS total,
-                      SUM(UPPER(status) = 'FAILED') AS failed
+                      SUM(CASE WHEN UPPER(status) = 'FAILED' THEN 1 ELSE 0 END) AS failed
                     FROM provisioning_jobs
-                    WHERE created_at >= NOW() - INTERVAL :hours HOUR
+                    WHERE created_at >= NOW() - (:hours * INTERVAL '1 hour')
                     """
                 ),
         params,
@@ -63,13 +63,13 @@ def jobs_1(db: Session, params: Any) -> Any:
 
 
 def jobs_2(db: Session) -> Any:
-    """SELECT id, status, payload_json, TIMESTAMPDIFF(SECOND, created_at, COALESCE(started_at, UTC_TIMESTAMP())) AS w"""
+    """SELECT id, status, payload_json, CAST(TRUNC(EXTRACT(EPOCH FROM (COALESCE(started_at, LOCALTIMESTAMP) - created_at)) / 1) AS BIGINT) AS w"""
     return db.execute(
         text(
                     """
                     SELECT id, status, payload_json,
-                           TIMESTAMPDIFF(SECOND, created_at, COALESCE(started_at, UTC_TIMESTAMP())) AS wait_seconds,
-                           CASE WHEN started_at IS NULL THEN NULL ELSE TIMESTAMPDIFF(SECOND, started_at, UTC_TIMESTAMP()) END AS run_seconds
+                           CAST(TRUNC(EXTRACT(EPOCH FROM (COALESCE(started_at, LOCALTIMESTAMP) - created_at)) / 1) AS BIGINT) AS wait_seconds,
+                           CASE WHEN started_at IS NULL THEN NULL ELSE CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - started_at)) / 1) AS BIGINT) END AS run_seconds
                     FROM provisioning_jobs WHERE status IN ('CREATED', 'QUEUED', 'RETRYING', 'RUNNING')
                     """
                 ),
@@ -84,7 +84,7 @@ def jobs_3(db: Session, params: Any) -> Any:
                         (SELECT id, job_type, action, status, error_code, error_message, identity_source_id,
                                 storage_root_access_profile_id, updated_at
                          FROM provisioning_jobs
-                         WHERE UPPER(status) = 'FAILED' AND created_at >= NOW() - INTERVAL :hours HOUR
+                         WHERE UPPER(status) = 'FAILED' AND created_at >= NOW() - (:hours * INTERVAL '1 hour')
                          ORDER BY updated_at DESC LIMIT 4)
                         UNION ALL
                         (SELECT id, job_type, action, status, error_code, error_message, identity_source_id,
@@ -108,7 +108,7 @@ def get_badge_1(db: Session) -> Any:
 def sign_in_counts(logging_db: Session, hours: int) -> list:
     """Sign-ins of the last hours by result and reason (audit log database)."""
     return logging_db.execute(
-        text("""SELECT result, JSON_UNQUOTE(JSON_EXTRACT(metadata_json, '$.reason')) AS reason, COUNT(*) AS n FROM audit_event
-                WHERE action = 'auth.login' AND event_time >= UTC_TIMESTAMP() - INTERVAL :hours HOUR GROUP BY result, reason"""),
+        text("""SELECT result, (CAST(metadata_json AS JSONB) #>> '{reason}') AS reason, COUNT(*) AS n FROM audit_event
+                WHERE action = 'auth.login' AND event_time >= LOCALTIMESTAMP - (:hours * INTERVAL '1 hour') GROUP BY result, reason"""),
         {"hours": hours},
     ).mappings().all()

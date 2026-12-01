@@ -768,7 +768,7 @@ async def update_identity(
 
     if subject_type == "group":
         if group_updates:
-            group_updates.append("updated_at = NOW(6)")
+            group_updates.append("updated_at = LOCALTIMESTAMP")
             identity_list_sql.update_identity_5(db, group_params, group_updates=group_updates)
         if application_role is not None:
             _set_subject_application_role(
@@ -779,7 +779,7 @@ async def update_identity(
             )
     else:
         if updates or application_role is not None:
-            updates.append("updated_at = NOW(6)")
+            updates.append("updated_at = LOCALTIMESTAMP")
             identity_list_sql.update_identity_6(db, params, updates=updates)
         if application_role is not None:
             _set_subject_application_role(
@@ -995,8 +995,8 @@ def _create_substitution(db: Session, request: Request, identity_id: int, payloa
     actor_id, actor_display = actor_ids(request)
     result = identity_list_sql.create_substitute_5(db, {"id": int(identity_id), "sub": substitute_id, "starts": starts_at, "ends": ends_at,
          "reason": (str(payload.get("reason") or "").strip()[:300] or None), "by": actor_display})
+    substitution_id = int(result.scalar_one())
     db.commit()
-    substitution_id = int(result.lastrowid)
     log_activity(
         db, actor_type="user" if actor_id is not None else "system", actor_id=actor_id, actor_display=actor_display,
         action="identity.substitute_set", outcome="success", target_type="identity", target_id=int(identity_id),

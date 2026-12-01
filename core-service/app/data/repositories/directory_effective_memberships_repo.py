@@ -279,8 +279,8 @@ class DirectoryEffectiveMembershipsRepo:
                         :depth,
                         :path_hash,
                         :resolution_type,
-                        NOW(6),
-                        NOW(6)
+                        LOCALTIMESTAMP,
+                        LOCALTIMESTAMP
                     )
                     """
                 ),

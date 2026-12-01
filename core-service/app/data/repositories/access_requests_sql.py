@@ -36,7 +36,7 @@ def granted_level_from_requests_1(db: Session, params: Any) -> Any:
                       AND ar.revoked_at IS NULL
                       AND LOWER(COALESCE(ari.target_type, '')) = 'storage_root'
                       AND ari.target_id = :storage_root_id
-                      AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+                      AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
                     """
                 ),
         params,
@@ -94,7 +94,7 @@ def resolve_principal_from_identity_id_1(db: Session, params: Any) -> Any:
                         NULLIF(TRIM(du.display_name), ''),
                         NULLIF(TRIM(i.username), ''),
                         NULLIF(TRIM(du.username), ''),
-                        CAST(i.id AS CHAR)
+                        CAST(i.id AS TEXT)
                       ) AS principal_display
                     FROM identities i
                     LEFT JOIN identity_bindings ib
@@ -124,7 +124,7 @@ def insert_item_execution_1(db: Session, params: Any) -> Any:
                             OR access_request_item_id = :access_request_item_id
                           )
                           AND UPPER(COALESCE(status, '')) = :status
-                          AND JSON_UNQUOTE(JSON_EXTRACT(requested_payload_json, '$.correlation_id')) = :correlation_id
+                          AND (CAST(requested_payload_json AS JSONB) #>> '{correlation_id}') = :correlation_id
                         ORDER BY id DESC
                         LIMIT 1
                         """
@@ -156,10 +156,10 @@ def insert_item_execution_2(db: Session, params: Any) -> Any:
                       :error_message,
                       :requested_payload_json,
                       :result_json,
-                      NOW(6),
-                      NOW(6),
-                      NOW(6),
-                      NOW(6)
+                      LOCALTIMESTAMP,
+                      LOCALTIMESTAMP,
+                      LOCALTIMESTAMP,
+                      LOCALTIMESTAMP
                     )
                     """
                 ),
@@ -328,7 +328,7 @@ def other_active_request_for_level_2(db: Session, params: Any) -> Any:
                       AND ar.revoked_at IS NULL
                       AND LOWER(COALESCE(ari.target_type, '')) = 'storage_root'
                       AND ari.target_id = :root_id
-                      AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+                      AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
                     """
                 ),
         params,
@@ -390,7 +390,7 @@ def change_access_request_permission_3(db: Session, params: Any) -> Any:
                         permission = :permission,
                         permission_changed_by = :actor_id,
                         permission_changed_by_display = :actor_display,
-                        permission_changed_at = UTC_TIMESTAMP(),
+                        permission_changed_at = LOCALTIMESTAMP,
                         permission_change_reason = :reason
                     WHERE access_request_id = :id AND LOWER(COALESCE(target_type, '')) = 'storage_root'
                     """
@@ -421,7 +421,7 @@ def extend_access_request_1(db: Session, params: Any) -> Any:
         text(
                     """
                     SELECT ar.status, ar.revoked_at, MIN(ari.expires_at) AS expires_at, COUNT(ari.id) AS items,
-                           SUM(ari.expires_at IS NULL) AS permanent
+                           SUM(CASE WHEN ari.expires_at IS NULL THEN 1 ELSE 0 END) AS permanent
                     FROM access_requests ar JOIN access_request_items ari ON ari.access_request_id = ar.id
                     WHERE ar.id = :id GROUP BY ar.status, ar.revoked_at
                     """
@@ -431,12 +431,12 @@ def extend_access_request_1(db: Session, params: Any) -> Any:
 
 
 def extend_access_request_2(db: Session, params: Any) -> Any:
-    """UPDATE access_request_items SET expires_at = GREATEST(expires_at, UTC_TIMESTAMP()) + INTERVAL :days DAY WHERE """
+    """UPDATE access_request_items SET expires_at = GREATEST(expires_at, LOCALTIMESTAMP) + (:days * INTERVAL '1 day') WHERE """
     return db.execute(
         text(
                     """
                     UPDATE access_request_items
-                    SET expires_at = GREATEST(expires_at, UTC_TIMESTAMP()) + INTERVAL :days DAY
+                    SET expires_at = GREATEST(expires_at, LOCALTIMESTAMP) + (:days * INTERVAL '1 day')
                     WHERE access_request_id = :id AND expires_at IS NOT NULL
                     """
                 ),

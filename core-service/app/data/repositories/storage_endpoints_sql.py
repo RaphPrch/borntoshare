@@ -30,7 +30,7 @@ def assert_host_free_1(db: Session) -> Any:
     change of address reads the server before waiting for the lock of the declarations: without it, it would check
     against what the database was before the other declaration it waited for."""
     return db.execute(
-        text("SELECT id, name, host FROM storage_endpoints WHERE host IS NOT NULL AND LOWER(endpoint_type) <> 'dfs' LOCK IN SHARE MODE"),
+        text("SELECT id, name, host FROM storage_endpoints WHERE host IS NOT NULL AND LOWER(endpoint_type) <> 'dfs' FOR SHARE"),
     )
 
 

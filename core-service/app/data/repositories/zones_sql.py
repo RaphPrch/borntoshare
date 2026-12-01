@@ -36,12 +36,12 @@ def put_zone_provisioning_policy_1(db: Session, params: Any) -> Any:
                       (zone_id, enabled, policy_mode, ou_strategy, base_ou_dn, static_ou_dn)
                     VALUES
                       (:zone_id, :enabled, :policy_mode, :ou_strategy, :base_ou_dn, :static_ou_dn)
-                    ON DUPLICATE KEY UPDATE
-                      enabled = VALUES(enabled),
-                      policy_mode = VALUES(policy_mode),
-                      ou_strategy = VALUES(ou_strategy),
-                      base_ou_dn = VALUES(base_ou_dn),
-                      static_ou_dn = VALUES(static_ou_dn)
+                    ON CONFLICT (zone_id) DO UPDATE SET
+                      enabled = EXCLUDED.enabled,
+                      policy_mode = EXCLUDED.policy_mode,
+                      ou_strategy = EXCLUDED.ou_strategy,
+                      base_ou_dn = EXCLUDED.base_ou_dn,
+                      static_ou_dn = EXCLUDED.static_ou_dn
                     """
                 ),
         params,
@@ -69,16 +69,10 @@ def create_zone_1(db: Session, params: Any) -> Any:
                     """
                     INSERT INTO zones (name, code, description)
                     VALUES (:name, :code, :description)
+                    RETURNING id
                     """
                 ),
         params,
-    )
-
-
-def create_zone_2(db: Session) -> Any:
-    """SELECT LAST_INSERT_ID()"""
-    return db.execute(
-        text("SELECT LAST_INSERT_ID()"),
     )
 
 

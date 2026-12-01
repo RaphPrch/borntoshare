@@ -214,7 +214,7 @@ class StorageRootPermissions:
             return []
         return self._all(
             """
-            SELECT DISTINCT du.username, du.display_name, du.upn, du.dn, du.email, MIN(dem.depth) AS depth
+            SELECT du.username, du.display_name, du.upn, du.dn, du.email, MIN(dem.depth) AS depth
             FROM directory_groups dg
             JOIN directory_effective_memberships dem
               ON dem.directory_group_id = dg.id AND dem.identity_source_id = dg.identity_source_id
@@ -263,7 +263,7 @@ class StorageRootPermissions:
             WHERE LOWER(COALESCE(ari.target_type, '')) = 'storage_root' AND ari.target_id = :id
               AND LOWER(COALESCE(ar.status, '')) IN ('approved', 'executed')
               AND ar.revoked_at IS NULL
-              AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+              AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
             ORDER BY ar.decided_at DESC
             """,
             {"id": int(root_id)},
@@ -293,9 +293,9 @@ class StorageRootPermissions:
             SELECT status, error_message, finished_at
             FROM provisioning_jobs
             WHERE job_type = 'ACL_APPLY'
-              AND created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY
-              AND JSON_VALUE(payload_json, '$.payload.context.acl_propagation') IN ('true', '1')
-              AND JSON_VALUE(payload_json, '$.payload.context.storage_root_id') = :root_id
+              AND created_at > LOCALTIMESTAMP - INTERVAL '30 days'
+              AND (CAST(payload_json AS JSONB) #>> '{payload,context,acl_propagation}') IN ('true', '1')
+              AND (CAST(payload_json AS JSONB) #>> '{payload,context,storage_root_id}') = :root_id
             ORDER BY id DESC
             LIMIT 4
             """,
