@@ -23,7 +23,7 @@ masqués) et le journal du déploiement restent dans `~/.cache/b2s-install-lab/r
 
 | Hôte | Rôle | Image |
 |---|---|---|
-| `lab-db` | MariaDB 11.4, mot de passe root propre à l'exécution | `mariadb:11.4` |
+| `lab-db` | PostgreSQL 17, mot de passe de postgres propre à l'exécution | `postgres:17` |
 | `lab-app` | serveur BornToShare : Podman imbriqué, `podman-compose`, `make` | `Containerfile.app-host` |
 | `lab-app` (natif) | systemd, Python 3.12, Redis du système, Node.js 26 + npm, httpd, gcc et krb5 pour le worker | `Containerfile.native-host` |
 | `lab-web` | serveur web annexe (hybride) : systemd, httpd + mod_ssl, Node.js 26, sshd, compte `labdeploy` (sudo) | `Containerfile.web-host` |

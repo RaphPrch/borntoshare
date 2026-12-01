@@ -55,8 +55,7 @@ for suite in "${suites[@]}"; do
       pytest_in "$suite" "localhost/b2s-$suite:latest" \
         -v "$FIVES/fives-service:/r/fives-service:ro,z" -v "$FIVES/fives-scanner:/r/fives-scanner:ro,z" \
         -v "$ROOT/capsule-runner:/r/capsule-runner:ro,z" -v "$ROOT/wizard-ui:/r/wizard-ui:ro,z" \
-        -v "$FIVES/wizard-sql/fives:/r/wizard-ui/backend/app/sql/fives:ro,z" \
-        -v "$FIVES/wizard-sql/fives_inventory:/r/wizard-ui/backend/app/sql/fives_inventory:ro,z" -- "/r/$suite" ;;
+        -v "$FIVES/wizard-sql/fives:/r/wizard-ui/backend/app/sql/fives:ro,z" -- "/r/$suite" ;;
     frontend-service)
       # A copy (node_modules is installed in the container, never in the working copy), npm cache kept between runs
       # Laid out as in the repository: some tests read the core next to it (../core-service)
