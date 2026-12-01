@@ -124,6 +124,43 @@ def first_sign_in():
         return f"connecté, redirigé vers /{path}" + (f" · erreurs console : {errors[:2]}" if errors else "")
 
 
+def fives_page():
+    """The 5S module working after the installation: its page shows the folders (from fives-analytics), no error page."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_context(ignore_https_errors=True).new_page()
+        answers: dict[str, int] = {}
+        page.on("response", lambda r: "/api/modules/fives/" in r.url and answers.setdefault(r.url.split("/api/modules/fives/")[1].split("?")[0], r.status))
+        page.goto(f"{app}/login", wait_until="load")
+        page.fill("input[name=username]", plan["admin"]["username"])
+        page.fill("input[name=password]", plan["admin"]["password"])
+        page.click(".lg__submit")
+        page.wait_for_timeout(4000)
+        # A temporary password (native installation): changed first, as a person does; the new one kept for what follows
+        if "/password" in page.url:
+            renewed = plan["admin"]["password"] + "-5S"
+            page.fill("#pw-current", plan["admin"]["password"])
+            page.fill("#pw-next", renewed)
+            page.fill("#pw-confirm", renewed)
+            page.click("button.b2s-btn-primary")
+            page.wait_for_timeout(4000)
+            plan["admin"]["password"] = renewed
+        # A new installation has no storage root yet: the pages lead to /setup, so the module is asked as they ask it,
+        # through the BFF with the session — its health, then a search that reads the inventory (fives-analytics)
+        for route in ("health", "files/search?q=x"):
+            answers[route.split("?")[0]] = page.request.get(f"{app}/api/modules/fives/{route}").status
+        page.goto(f"{app}/five-s/explore", wait_until="load")
+        page.wait_for_timeout(3000)
+        failed = page.get_by_text("Une erreur est survenue").count()
+        where = page.url.split("/", 3)[-1]
+        browser.close()
+        if failed or any(code >= 400 for code in answers.values()):
+            raise RuntimeError(f"page 5S : /{where}, réponses du module {answers}")
+        return f"/{where}, réponses du module : {answers}"
+
+
 def drive_screens() -> None:
     """The wizard played by its screens, as a person would: mode, prerequisites, MariaDB (a wrong password first),
     bases, interface, network (annex), modules, administrator (a weak password first), summary, then both stages."""
@@ -209,8 +246,30 @@ def drive_screens() -> None:
             return f"annexe {net['web_host']} ({net['web_ip']}), API {net['api_host']}, SSH {net['ssh_user']}"
 
         def modules():
+            fives = plan.get("fives")
+            if not fives:
+                next_to("admin")
+                return "gouvernance des accès"
+            # The 5S module: its license checked here (offline), then its database, its account, where its inventory is
+            page.click('button.mod[data-mod="fives"]')
+            page.fill("#l_key", plan["license"])
+            page.click("#l_check")
+            page.locator("#m_fields:not([hidden])").wait_for(timeout=15000)
+            page.fill("#m_db", fives["db_name"])
+            page.fill("#m_user", fives["user"])
+            analytics = fives.get("analytics") or {"where": "here"}
+            page.select_option("#m_where", analytics["where"])
+            if analytics["where"] == "database":
+                page.fill("#m_ssh_user", analytics["ssh_user"])
+                page.fill("#m_ssh_key", analytics["ssh_key"])
+            if page.locator("#m_inv").count():
+                raise RuntimeError("le champ « Inventaire » (base MariaDB) est encore là")
+            remote = page.locator("[data-if-analytics-remote]:not([hidden])").count()
+            page.screenshot(path=str(shots / "modules-5s.png"), full_page=True)
             next_to("admin")
-            return "gouvernance des accès"
+            return (f"gouvernance + 5S (licence vérifiée), base {fives['db_name']}, inventaire DuckDB : "
+                    + ("serveur de la base" if analytics["where"] == "database" else "ce serveur")
+                    + f", champs SSH {'affichés' if remote else 'masqués'}")
 
         def weak_admin_password():
             admin = plan["admin"]
@@ -270,3 +329,5 @@ elif step("wizard: serveur MariaDB vérifié", database_check) is not None and s
     step("déploiement automatique (after-wizard + deploy.sh)", deploy)
 step("interface: page de connexion", login_page)
 step("parcours: première connexion de l'administrateur", first_sign_in)
+if plan.get("fives"):
+    step("parcours: page 5S (fives-analytics)", fives_page)
