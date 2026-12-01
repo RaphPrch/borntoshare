@@ -1,5 +1,5 @@
 # Simulated application host of the install lab: its own Podman (nested, rootless outside), podman-compose, make,
-# the MariaDB client tools of scripts/lib.sh run in containers. Test only: never part of an installation.
+# the PostgreSQL client tools of scripts/lib.sh run in containers. Test only: never part of an installation.
 FROM quay.io/podman/stable:v5.6
 RUN dnf -y install podman-compose make git jq python3 openssh-clients findutils procps-ng curl iproute hostname openssl \
     && dnf clean all

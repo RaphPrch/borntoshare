@@ -12,7 +12,7 @@
 #   B2S_LAB_SKIP_BUILD=1 …                          the :latest product images as they are (no build from the code)
 #
 # Scenarios
-#   containers  lab-db (MariaDB) + lab-app (every service and the interface in Podman)
+#   containers  lab-db (PostgreSQL) + lab-app (every service and the interface in Podman)
 #   hybrid      lab-db + lab-app (services in Podman, ports open to the annex) + lab-web (annex web server: systemd,
 #               httpd, Node.js; the interface is pushed to it over SSH with a key made for this run)
 #
@@ -24,7 +24,7 @@ LAB="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$LAB" rev-parse --show-toplevel)"
 CACHE="${B2S_LAB_CACHE:-$HOME/.cache/b2s-install-lab}"
 PRODUCT_IMAGES=(localhost/b2s-core-service:latest localhost/b2s-auth-service:latest localhost/b2s-capsule-runner:latest
-  localhost/b2s-frontend-service:latest localhost/b2s-wizard-ui:latest docker.io/library/redis:8.10 docker.io/library/mariadb:11.4)
+  localhost/b2s-frontend-service:latest localhost/b2s-wizard-ui:latest docker.io/library/redis:8.10 docker.io/library/postgres:17)
 CONTROLLER_IMAGE="${B2S_LAB_CONTROLLER_IMAGE:-localhost/b2s-pw:latest}"
 # Scenario « fives »: the licensed 5S module (its code beside this one, gitignored here: fives-service, fives-scanner,
 # wizard-ui/backend/app/sql/fives) and its lab license (B2S_LAB_LICENSE, a file; the key of the CORP lab by default)
@@ -120,6 +120,35 @@ check() {
 }
 
 app() { podman exec -w /srv/borntoshare "$P-app" "$@"; }
+# SQL on lab-db as its administrator (a local connection inside its container): db_sql DATABASE STATEMENT…
+db_sql() { local database=$1; shift; podman exec "$P-db" psql -U postgres -At -v ON_ERROR_STOP=1 -d "$database" -c "$*"; }
+db_tables() { db_sql "$1" "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'"; }
+# The local administrator still there (its data kept): fails when it is not
+db_admin_kept() { local n; n=$(db_sql borntoshare "SELECT COUNT(*) FROM identities WHERE username = 'admin'"); echo "administrateurs : $n"; [ "$n" = 1 ]; }
+db_installed() { echo "borntoshare : $(db_tables borntoshare) tables, borntoshare_logs : $(db_tables borntoshare_logs) tables"; db_admin_kept; }
+# No database nor table of the former inventory of the 5S module in PostgreSQL (it is in fives-analytics)
+db_no_inventory() {
+  local bases tables
+  bases=$(db_sql postgres "SELECT COUNT(*) FROM pg_database WHERE datname LIKE '%inventory%'")
+  tables=$(db_sql b2s_fives "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'
+    AND tablename IN ('file_inventory', 'fingerprints', 'folder_stats', 'content_history', 'score_history')")
+  echo "bases d'inventaire : $bases, tables d'inventaire : $tables"
+  [ "$bases" = 0 ] && [ "$tables" = 0 ]
+}
+# Every table and view dropped, the databases, their accounts and their rights kept (a server reinstalled by the wizard)
+db_wipe() {
+  local d
+  for d in borntoshare borntoshare_logs; do
+    podman exec -i "$P-db" psql -U postgres -q -v ON_ERROR_STOP=1 -d "$d" <<'SQL'
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', r.tablename);
+  END LOOP;
+END $$;
+SQL
+  done
+  echo "tables : $(db_tables borntoshare) et $(db_tables borntoshare_logs)"
+}
 web() { podman exec "$P-web" "$@"; }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
 
@@ -137,11 +166,11 @@ up() {
   (umask 077; secret 24 > "$RUN/db-root.pw"; secret 20 > "$RUN/admin.pw")
 
   podman run -d --name "$P-db" --hostname lab-db --network "$NET:ip=$IP_DB,alias=lab-db" \
-    -e MARIADB_ROOT_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
-    docker.io/library/mariadb:11.4 >/dev/null
+    -e POSTGRES_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
+    docker.io/library/postgres:17 >/dev/null
   # The database answers before the wizard checks it (a first start initialises its files: up to a minute)
   for _ in $(seq 1 45); do
-    podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb-admin -uroot ping' >/dev/null 2>&1 && break
+    podman exec "$P-db" pg_isready -q -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
     sleep 2
   done
 
@@ -162,7 +191,7 @@ up() {
   # The 5S module: copied beside, as its documentation says (docs/module-5s.md)
   if [ "${LAB_FIVES:-}" = 1 ]; then
     (cd "$REPO" && tar -cf - --exclude=__pycache__ --exclude=.pytest_cache fives-service fives-scanner \
-      wizard-ui/backend/app/sql/fives wizard-ui/backend/app/sql/fives_inventory) | tar -x -C "$RUN/repo"
+      wizard-ui/backend/app/sql/fives) | tar -x -C "$RUN/repo"
     echo "module 5S : $(git -C "${FIVES_REPO:-$HOME/b2s-fives-module}" describe --always --dirty 2>/dev/null || echo copie)" >> "$RUN/commit"
   fi
   # Native: the wizard as its single executable when it is built (make wizard-binary), as a customer may receive it
@@ -225,7 +254,7 @@ plan_json() {
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080",
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
-    plan: ({server: {host: "lab-db", port: 3306, user: "root", password: $root},
+    plan: ({server: {host: "lab-db", port: 5432, user: "postgres", password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
            modules: {governance: true}, deploy: $deploy}
@@ -250,9 +279,7 @@ checks_after_install() {
 import urllib.request
 for url in ('http://auth-service:8000/health', 'http://capsule-runner:8080/health'):
     print(url, urllib.request.urlopen(url, timeout=5).status)"
-  check "bases initialisées (tables, administrateur)" podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N -e "
-    SELECT CONCAT(table_schema, \": \", COUNT(*), \" tables\") FROM information_schema.tables WHERE table_schema IN (\"borntoshare\", \"borntoshare_logs\") GROUP BY table_schema;
-    SELECT CONCAT(\"administrateurs : \", COUNT(*)) FROM borntoshare.identities WHERE username = \"admin\";"'
+  check "bases initialisées (tables, administrateur)" db_installed
   if [ "$TOPO" = hybrid ]; then
     check "hybride : services publiés pour l'annexe (B2S_API_BIND)" app sh -c "podman port auth-service; podman port core-service"
     check "hybride : lab-web joint auth et core sur lab-app" web sh -c 'curl -s -o /dev/null -w "auth %{http_code}\n" http://lab-app:8101/health && curl -s -o /dev/null -w "core %{http_code}\n" http://lab-app:8102/health'
@@ -266,7 +293,7 @@ for url in ('http://auth-service:8000/health', 'http://capsule-runner:8080/healt
 checks_resilience() {
   # Repeated installation: make deploy again on the installed host (idempotent packs, data kept)
   check "réinstallation : make deploy une 2e fois" app sh -c 'FORCE=1 make deploy > /tmp/redeploy.log 2>&1; rc=$?; tail -4 /tmp/redeploy.log; exit $rc'
-  check "réinstallation : l'administrateur et ses données restent" podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N -e "SELECT CONCAT(\"administrateurs : \", COUNT(*)) FROM borntoshare.identities WHERE username = \"admin\""'
+  check "réinstallation : l'administrateur et ses données restent" db_admin_kept
   # Restart of the services after a stop
   check "redémarrage : arrêt puis reprise des services" app sh -c 'podman stop -t 10 core-service auth-service redis >/dev/null && podman start redis auth-service core-service >/dev/null &&
     for i in $(seq 1 40); do [ "$(podman inspect -f "{{.State.Health.Status}}" core-service)" = healthy ] && echo "core sain après $((i*3)) s" && exit 0; sleep 3; done; exit 1'
@@ -302,7 +329,7 @@ expect_failure() {
   return 0
 }
 
-# The wizard's check of a MariaDB server, from the host itself; the JSON (with the password) goes on stdin
+# The wizard's check of a PostgreSQL server, from the host itself; the JSON (with the password) goes on stdin
 server_check_must_fail() {  # json → output; status 0 only when the wizard accepted the server
   local out
   out=$(printf '%s' "$1" | podman exec -i "$P-app" curl -s -w ' HTTP%{http_code}' -X POST -H 'content-type: application/json' \
@@ -315,10 +342,10 @@ faults_before_install() {
   local root
   root=$(cat "$RUN/db-root.pw")
   for _ in $(seq 1 40); do app curl -sf -o /dev/null http://127.0.0.1:8080/health && break; sleep 3; done
-  expect_failure "panne : DNS faux (serveur MariaDB inconnu)" "Unknown (MySQL|MariaDB) server host|Name or service not known|lab-nodb" \
-    server_check_must_fail "$(jq -nc --arg p "$root" '{host: "lab-nodb", port: 3306, user: "root", password: $p}')"
-  expect_failure "panne : port fermé (3307)" "Can't connect|Connection refused|2003" \
-    server_check_must_fail "$(jq -nc --arg p "$root" '{host: "lab-db", port: 3307, user: "root", password: $p}')"
+  expect_failure "panne : DNS faux (serveur PostgreSQL inconnu)" "could not translate host name|Name or service not known|lab-nodb" \
+    server_check_must_fail "$(jq -nc --arg p "$root" '{host: "lab-nodb", port: 5432, user: "postgres", password: $p}')"
+  expect_failure "panne : port fermé (5433)" "Connection refused|could not connect" \
+    server_check_must_fail "$(jq -nc --arg p "$root" '{host: "lab-db", port: 5433, user: "postgres", password: $p}')"
 }
 
 redeploy() { app bash -c 'FORCE=1 make deploy > /tmp/deploy.out 2>&1; rc=$?; tail -25 /tmp/deploy.out; exit $rc'; }
@@ -333,7 +360,7 @@ except urllib.error.HTTPError as e:
 checks_faults() {
   # Database stopped during a deployment, then back
   podman stop -t 5 "$P-db" >/dev/null
-  expect_failure "panne : base arrêtée pendant le déploiement" "lab-db|Can't connect|Unknown server|MariaDB|mysql" redeploy
+  expect_failure "panne : base arrêtée pendant le déploiement" "lab-db|could not connect|could not translate|Connection refused|psql" redeploy
   podman start "$P-db" >/dev/null; sleep 5
   check "reprise : make deploy après le retour de la base" redeploy
 
@@ -413,12 +440,9 @@ checks_native() {
 
 # ---- native with the 5S module: units, fives-analytics on 127.0.0.1, inventory read and written, backup ----
 checks_fives_native() {
-  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
   check "natif 5S : unités b2s-analytics, b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-analytics b2s-fives b2s-scanner'
   check "natif 5S : fives-analytics sur 127.0.0.1 seulement" app sh -c 'curl -sf http://127.0.0.1:8460/health && ! ss -ltn | grep -E "0.0.0.0:8460|\*:8460"'
-  check "natif 5S : copie de l'inventaire marquée, aucune base d'inventaire" podman exec "$P-db" sh -c \
-    "$db_root -e \"SELECT CONCAT('marque : ', COUNT(*)) FROM b2s_fives.module_settings WHERE setting_key = 'analytics_migrated'
-                     UNION ALL SELECT CONCAT('bases d inventaire : ', COUNT(*)) FROM information_schema.schemata WHERE schema_name LIKE '%inventory%'\" | tee /dev/stderr | grep -q 'marque : 1'"
+  check "natif 5S : aucune base ni table d'inventaire dans PostgreSQL" db_no_inventory
   check "natif 5S : l'inventaire écrit puis relu (scripts/analytics/client.sh)" app scripts/analytics/client.sh python -c "
 from datetime import datetime
 from app.analytics_client import analytics
@@ -449,7 +473,7 @@ checks_uninstall() {
   if [ "$TOPO" = hybrid ]; then
     check "désinstallation : interface retirée de l'annexe (SSH)" web sh -c '! systemctl list-unit-files b2s-web.service --no-legend | grep -q . && [ ! -f /etc/httpd/conf.d/borntoshare.conf ] && [ ! -d /opt/borntoshare/web ] && echo "b2s-web, vhost et /opt/borntoshare/web retirés"'
   fi
-  check "désinstallation : bases conservées" podman exec "$P-db" sh -c 'MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N -e "SELECT CONCAT(\"administrateurs : \", COUNT(*)) FROM borntoshare.identities WHERE username = \"admin\""'
+  check "désinstallation : bases conservées" db_admin_kept
   check "réinstallation après désinstallation : make deploy" app bash -c 'FORCE=1 make deploy > /tmp/deploy.out 2>&1; rc=$?; tail -4 /tmp/deploy.out; exit $rc'
   case "$TOPO" in
     containers) check "réinstallation : interface de nouveau servie" app sh -c 'for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3000/login && echo "http://lab-app:3000/login 200" && exit 0; sleep 3; done; exit 1' ;;
@@ -460,7 +484,6 @@ checks_uninstall() {
 
 # ---- upgrade (8.2): the previous version installed and in use, then this one by make deploy ----
 checks_upgrade() {
-  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
   check "mise à jour : version de départ en service" sh -c "cat '$RUN/commit'"
   check "mise à jour : mot de passe chiffré en base avant (preuve de la clé)" core_py <<'PY'
 from app.core.db import SessionLocal
@@ -469,7 +492,7 @@ db = SessionLocal()
 print(store(db, "lab/upgrade-proof", "valeur-de-preuve"))
 db.commit()
 PY
-  podman exec "$P-db" sh -c "$db_root -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='borntoshare'\"" > "$RUN/tables-before" || true
+  db_tables borntoshare > "$RUN/tables-before" || true
   # The new code over the old one, as an administrator does: .env, secrets/ and backups/ stay
   check "mise à jour : code remplacé (.env, secrets et sauvegardes gardés)" sh -c "
     cd '$RUN/repo' && find . -mindepth 1 -maxdepth 1 ! -name .env ! -name secrets ! -name backups -exec podman unshare rm -rf {} + &&
@@ -477,8 +500,8 @@ PY
   check "mise à jour : images de la nouvelle version chargées" app podman load -q -i /lab/images-new.tar
   check "mise à jour : make deploy" app bash -c 'FORCE=1 make deploy > /tmp/deploy.out 2>&1; rc=$?; tail -6 /tmp/deploy.out; exit $rc'
   checks_after_install
-  check "mise à jour : schéma complété par les paquets" podman exec "$P-db" sh -c "$db_root -e \"SELECT CONCAT('tables : $(cat "$RUN/tables-before" 2>/dev/null) avant, ', COUNT(*), ' après') FROM information_schema.tables WHERE table_schema='borntoshare'\""
-  check "mise à jour : données gardées (administrateur)" podman exec "$P-db" sh -c "$db_root -e \"SELECT CONCAT('administrateurs : ', COUNT(*)) FROM borntoshare.identities WHERE username = 'admin'\" | tee /dev/stderr | grep -q ': 1'"
+  check "mise à jour : schéma complété par les paquets" sh -c "echo tables : $(cat "$RUN/tables-before" 2>/dev/null) avant, \$1 après" _ "$(db_tables borntoshare)"
+  check "mise à jour : données gardées (administrateur)" db_admin_kept
   check "mise à jour : mot de passe d'avant relu" core_py <<'PY'
 from app.core.db import SessionLocal
 from app.services.secret_store import resolve
@@ -495,16 +518,10 @@ core_py() { app podman exec -i core-service python3 -; }
 
 # ---- the 5S module and its inventory in DuckDB (fives-analytics), on the same server ----
 checks_fives() {
-  local db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
   check "5S : fives-analytics, fives-service, fives-scanner en service" app sh -c \
     'for c in fives-analytics fives-service fives-scanner; do podman inspect --format "$c {{.State.Health.Status}}" $c; done | tee /dev/stderr | grep -vc healthy | grep -qx 0'
-  check "5S : schéma du module complet (MariaDB et DuckDB)" app sh -c 'podman logs fives-service 2>&1 | grep -m1 "Module schema ready"'
-  check "5S : copie de l'inventaire marquée (installation neuve : rien à copier)" podman exec "$P-db" sh -c \
-    "$db_root -e \"SELECT setting_key FROM b2s_fives.module_settings WHERE setting_key = 'analytics_migrated'\" | grep -q analytics_migrated"
-  check "5S : aucune base d'inventaire MariaDB, aucune table d'inventaire" podman exec "$P-db" sh -c \
-    "$db_root -e \"SELECT CONCAT('bases : ', COUNT(*)) FROM information_schema.schemata WHERE schema_name LIKE '%inventory%'
-                     UNION ALL SELECT CONCAT('tables : ', COUNT(*)) FROM information_schema.tables WHERE table_schema = 'b2s_fives'
-                       AND table_name IN ('file_inventory','fingerprints','folder_stats','content_history','score_history')\" | tee /dev/stderr | grep -c ': 0$' | grep -qx 2"
+  check "5S : schéma du module complet (PostgreSQL et DuckDB)" app sh -c 'podman logs fives-service 2>&1 | grep -m1 "Module schema ready"'
+  check "5S : aucune base ni table d'inventaire dans PostgreSQL" db_no_inventory
   check "5S : l'inventaire écrit puis relu dans DuckDB" app scripts/analytics/client.sh python -c "
 from datetime import datetime
 from app.analytics_client import analytics
@@ -527,7 +544,7 @@ with analytics() as db:
 print('inventaire intact')"
 }
 checks_restore() {
-  local proof db_root='MYSQL_PWD="$(cat /run/lab/root.pw)" mariadb -N'
+  local proof
   check "restauration : mot de passe chiffré en base (preuve de la clé)" core_py <<'PY'
 from app.core.db import SessionLocal
 from app.services.secret_store import store
@@ -543,13 +560,13 @@ PY
   check "sauvegarde : une sauvegarde altérée est refusée" app sh -c 'd=$(ls -d backups/*/ | tail -1); rm -rf /tmp/bad; cp -a "$d" /tmp/bad; echo x >> /tmp/bad/config.tar.gz; ./scripts/restore.sh /tmp/bad > /tmp/r.out 2>&1; rc=$?; tail -2 /tmp/r.out; rm -rf /tmp/bad; [ $rc != 0 ] && grep -q altérée /tmp/r.out'
   # The server lost: BornToShare purged (services, secrets, images), .env gone, and the databases emptied
   check "perte du serveur : CONFIRM=yes PURGE=1 make uninstall, .env retiré" app sh -c 'CONFIRM=yes PURGE=1 make uninstall > /tmp/u.out 2>&1; rc=$?; rm -f .env; tail -3 /tmp/u.out; podman secret ls --format "{{.Name}}" | grep -c b2s_ | grep -qx 0 && exit $rc'
-  check "perte des données : bases vidées sur lab-db" podman exec "$P-db" sh -c "$db_root -e \"DROP DATABASE borntoshare; CREATE DATABASE borntoshare; DROP DATABASE borntoshare_logs; CREATE DATABASE borntoshare_logs; SELECT CONCAT('tables : ', COUNT(*)) FROM information_schema.tables WHERE table_schema IN ('borntoshare','borntoshare_logs')\""
+  check "perte des données : bases vidées sur lab-db" db_wipe
   app podman load -q -i /lab/images.tar >/dev/null
   check "restauration : make restore sans CONFIRM ne change rien" app sh -c 'd=$(ls -d backups/*/ | tail -1); make restore FROM="$d" > /tmp/r.out 2>&1; rc=$?; tail -12 /tmp/r.out; [ $rc = 0 ] && grep -q "Rien n.a été restauré" /tmp/r.out && [ ! -f .env ]'
   check "restauration : CONFIRM=yes make restore" app bash -c 'd=$(ls -d backups/*/ | tail -1); CONFIRM=yes make restore FROM="$d" > /tmp/r.out 2>&1; rc=$?; tail -10 /tmp/r.out; exit $rc'
   check "restauration : .env et secrets de retour" app sh -c 'test -f .env && podman secret ls --format "{{.Name}}" | sort | tr "\n" " " | tee /dev/stderr | grep -q b2s_master_key'
   check "restauration : services sains" app sh -c 'for i in $(seq 1 40); do podman exec core-service python3 -c "import urllib.request;print(urllib.request.urlopen(\"http://127.0.0.1:8000/health\", timeout=5).read().decode())" 2>/dev/null && exit 0; sleep 3; done; exit 1'
-  check "restauration : données de retour (administrateur)" podman exec "$P-db" sh -c "$db_root -e \"SELECT CONCAT('administrateurs : ', COUNT(*)) FROM borntoshare.identities WHERE username = 'admin'\" | tee /dev/stderr | grep -q ': 1'"
+  check "restauration : données de retour (administrateur)" db_admin_kept
   check "restauration : mot de passe stocké relu avec la clé restaurée" core_py <<'PY'
 from app.core.db import SessionLocal
 from app.services.secret_store import resolve
