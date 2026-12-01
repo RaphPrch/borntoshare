@@ -44,9 +44,9 @@ else
   COMPOSE="podman-compose -f podman-compose.yml"
   [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
   say "- conteneurs et réseaux de BornToShare (podman-compose down)$([ "$PURGE" = 1 ] && echo ", avec le volume de Redis")"
-  # Every profile, so that the 5S module and the wizard go too
+  # Every profile, so that the 5S module (fives-analytics on this server included) and the wizard go too
   # shellcheck disable=SC2086
-  act $COMPOSE --profile fives --profile wizard down $([ "$PURGE" = 1 ] && echo -v)
+  act $COMPOSE --profile fives --profile fives-analytics-local --profile wizard down $([ "$PURGE" = 1 ] && echo -v)
 fi
 
 # ---- web interface (hybrid, native) ----------------------------------------------------------------------------------
