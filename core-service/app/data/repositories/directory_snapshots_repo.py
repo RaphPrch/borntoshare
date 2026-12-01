@@ -161,9 +161,9 @@ class DirectorySnapshotsRepo:
                             :initiated_by,
                             :correlation_id,
                             :summary_json,
-                            NOW(6),
-                            NOW(6),
-                            NOW(6)
+                            LOCALTIMESTAMP,
+                            LOCALTIMESTAMP,
+                            LOCALTIMESTAMP
                         )
                         """
                     ),
@@ -194,7 +194,7 @@ class DirectorySnapshotsRepo:
                 SELECT identity_source_id, MAX(id) AS snapshot_id
                 FROM directory_snapshots
                 WHERE UPPER(status) IN ('QUEUED', 'RUNNING')
-                  AND COALESCE(updated_at, created_at) >= NOW() - INTERVAL :stale_minutes MINUTE
+                  AND COALESCE(updated_at, created_at) >= NOW() - (:stale_minutes * INTERVAL '1 minute')
                   AND (:identity_source_id IS NULL OR identity_source_id = :identity_source_id)
                 GROUP BY identity_source_id
                 """
@@ -330,14 +330,14 @@ class DirectorySnapshotsRepo:
                     summary_json = :summary_json,
                     error_message = :error_message,
                     started_at = CASE
-                        WHEN started_at IS NULL AND :status = 'RUNNING' THEN NOW(6)
+                        WHEN started_at IS NULL AND :status = 'RUNNING' THEN LOCALTIMESTAMP
                         ELSE started_at
                     END,
                     finished_at = CASE
-                        WHEN :status IN ('SUCCEEDED','FAILED','ACTIVE','ARCHIVED') THEN COALESCE(finished_at, NOW(6))
+                        WHEN :status IN ('SUCCEEDED','FAILED','ACTIVE','ARCHIVED') THEN COALESCE(finished_at, LOCALTIMESTAMP)
                         ELSE finished_at
                     END,
-                    updated_at = NOW(6)
+                    updated_at = LOCALTIMESTAMP
                 WHERE id = :id
                 """
             ),
@@ -353,7 +353,7 @@ class DirectorySnapshotsRepo:
                 text(
                     """
                     UPDATE directory_snapshots
-                    SET finished_at = COALESCE(finished_at, NOW(6))
+                    SET finished_at = COALESCE(finished_at, LOCALTIMESTAMP)
                     WHERE id = :id
                     """
                 ),
@@ -456,23 +456,23 @@ class DirectorySnapshotsRepo:
                             :source,
                             :snapshot_version,
                             :is_active,
-                            NOW(6),
-                            NOW(6)
+                            LOCALTIMESTAMP,
+                            LOCALTIMESTAMP
                         )
-                        ON DUPLICATE KEY UPDATE
-                            object_guid = VALUES(object_guid),
-                            object_sid = VALUES(object_sid),
-                            upn = VALUES(upn),
-                            dn = VALUES(dn),
-                            when_changed = VALUES(when_changed),
-                            usn_changed = VALUES(usn_changed),
-                            username = VALUES(username),
-                            display_name = VALUES(display_name),
-                            email = VALUES(email),
-                            source = VALUES(source),
-                            snapshot_version = VALUES(snapshot_version),
-                            is_active = VALUES(is_active),
-                            updated_at = NOW(6)
+                        ON CONFLICT (snapshot_id, external_id) DO UPDATE SET
+                            object_guid = EXCLUDED.object_guid,
+                            object_sid = EXCLUDED.object_sid,
+                            upn = EXCLUDED.upn,
+                            dn = EXCLUDED.dn,
+                            when_changed = EXCLUDED.when_changed,
+                            usn_changed = EXCLUDED.usn_changed,
+                            username = EXCLUDED.username,
+                            display_name = EXCLUDED.display_name,
+                            email = EXCLUDED.email,
+                            source = EXCLUDED.source,
+                            snapshot_version = EXCLUDED.snapshot_version,
+                            is_active = EXCLUDED.is_active,
+                            updated_at = LOCALTIMESTAMP
                         """
                     ),
                     user_rows,
@@ -545,19 +545,19 @@ class DirectorySnapshotsRepo:
                             :description,
                             :snapshot_version,
                             :is_active,
-                            NOW(6),
-                            NOW(6)
+                            LOCALTIMESTAMP,
+                            LOCALTIMESTAMP
                         )
-                        ON DUPLICATE KEY UPDATE
-                            dn = VALUES(dn),
-                            when_changed = VALUES(when_changed),
-                            usn_changed = VALUES(usn_changed),
-                            name = VALUES(name),
-                            code = VALUES(code),
-                            description = VALUES(description),
-                            snapshot_version = VALUES(snapshot_version),
-                            is_active = VALUES(is_active),
-                            updated_at = NOW(6)
+                        ON CONFLICT (snapshot_id, external_id) DO UPDATE SET
+                            dn = EXCLUDED.dn,
+                            when_changed = EXCLUDED.when_changed,
+                            usn_changed = EXCLUDED.usn_changed,
+                            name = EXCLUDED.name,
+                            code = EXCLUDED.code,
+                            description = EXCLUDED.description,
+                            snapshot_version = EXCLUDED.snapshot_version,
+                            is_active = EXCLUDED.is_active,
+                            updated_at = LOCALTIMESTAMP
                         """
                     ),
                     group_rows,
@@ -604,12 +604,12 @@ class DirectorySnapshotsRepo:
                         :group_external_id,
                         :member_external_id,
                         :member_type,
-                        NOW(6),
-                        NOW(6)
+                        LOCALTIMESTAMP,
+                        LOCALTIMESTAMP
                     )
-                    ON DUPLICATE KEY UPDATE
-                        member_type = VALUES(member_type),
-                        updated_at = NOW(6)
+                    ON CONFLICT (snapshot_id, group_external_id, member_external_id, member_type) DO UPDATE SET
+                        member_type = EXCLUDED.member_type,
+                        updated_at = LOCALTIMESTAMP
                     """
                 ),
                 [
@@ -661,8 +661,8 @@ class DirectorySnapshotsRepo:
                 """
                 UPDATE directory_snapshots
                 SET status = 'ARCHIVED',
-                    archived_at = COALESCE(archived_at, NOW(6)),
-                    updated_at = NOW(6)
+                    archived_at = COALESCE(archived_at, LOCALTIMESTAMP),
+                    updated_at = LOCALTIMESTAMP
                 WHERE identity_source_id = :identity_source_id
                   AND id <> :snapshot_id
                   AND status = 'ACTIVE'
@@ -680,9 +680,9 @@ class DirectorySnapshotsRepo:
                 UPDATE directory_snapshots
                 SET status = 'ACTIVE',
                     initiated_by = COALESCE(:activated_by, initiated_by),
-                    activated_at = COALESCE(activated_at, NOW(6)),
-                    finished_at = COALESCE(finished_at, NOW(6)),
-                    updated_at = NOW(6)
+                    activated_at = COALESCE(activated_at, LOCALTIMESTAMP),
+                    finished_at = COALESCE(finished_at, LOCALTIMESTAMP),
+                    updated_at = LOCALTIMESTAMP
                 WHERE id = :snapshot_id
                 """
             ),
@@ -725,24 +725,24 @@ class DirectorySnapshotsRepo:
                     :version AS snapshot_version,
                     :snapshot_source AS snapshot_source,
                     NULL AS snapshot_hash,
-                    NOW(6) AS last_snapshot_at,
-                    NOW(6) AS captured_at,
-                    NOW(6) AS created_at,
-                    NOW(6) AS updated_at,
+                    LOCALTIMESTAMP AS last_snapshot_at,
+                    LOCALTIMESTAMP AS captured_at,
+                    LOCALTIMESTAMP AS created_at,
+                    LOCALTIMESTAMP AS updated_at,
                     NULL AS deleted_at
                 FROM directory_snapshot_groups sg
                 WHERE sg.snapshot_id = :snapshot_id
-                ON DUPLICATE KEY UPDATE
-                    dn = VALUES(dn),
-                    when_changed = VALUES(when_changed),
-                    usn_changed = VALUES(usn_changed),
-                    name = VALUES(name),
-                    code = VALUES(code),
-                    description = VALUES(description),
-                    snapshot_version = VALUES(snapshot_version),
-                    snapshot_source = VALUES(snapshot_source),
-                    last_snapshot_at = VALUES(last_snapshot_at),
-                    updated_at = NOW(6),
+                ON CONFLICT (identity_source_id, external_id) DO UPDATE SET
+                    dn = EXCLUDED.dn,
+                    when_changed = EXCLUDED.when_changed,
+                    usn_changed = EXCLUDED.usn_changed,
+                    name = EXCLUDED.name,
+                    code = EXCLUDED.code,
+                    description = EXCLUDED.description,
+                    snapshot_version = EXCLUDED.snapshot_version,
+                    snapshot_source = EXCLUDED.snapshot_source,
+                    last_snapshot_at = EXCLUDED.last_snapshot_at,
+                    updated_at = LOCALTIMESTAMP,
                     deleted_at = NULL
                 """
             ),
@@ -758,7 +758,7 @@ class DirectorySnapshotsRepo:
             text(
                 """
                 UPDATE directory_groups
-                SET deleted_at = NOW(6), updated_at = NOW(6)
+                SET deleted_at = LOCALTIMESTAMP, updated_at = LOCALTIMESTAMP
                 WHERE identity_source_id = :identity_source_id
                   AND deleted_at IS NULL
                   AND (snapshot_version IS NULL OR snapshot_version <> :version)
@@ -807,27 +807,27 @@ class DirectorySnapshotsRepo:
                     :version AS snapshot_version,
                     :snapshot_source AS snapshot_source,
                     NULL AS snapshot_hash,
-                    NOW(6) AS last_snapshot_at,
-                    NOW(6) AS captured_at,
-                    NOW(6) AS created_at,
-                    NOW(6) AS updated_at,
+                    LOCALTIMESTAMP AS last_snapshot_at,
+                    LOCALTIMESTAMP AS captured_at,
+                    LOCALTIMESTAMP AS created_at,
+                    LOCALTIMESTAMP AS updated_at,
                     NULL AS ou_id
                 FROM directory_snapshot_users su
                 WHERE su.snapshot_id = :snapshot_id
-                    ON DUPLICATE KEY UPDATE
-                        object_guid = VALUES(object_guid),
-                        object_sid = VALUES(object_sid),
-                        upn = VALUES(upn),
-                        dn = VALUES(dn),
-                        when_changed = VALUES(when_changed),
-                        usn_changed = VALUES(usn_changed),
-                        username = VALUES(username),
-                        display_name = VALUES(display_name),
-                        email = VALUES(email),
-                    snapshot_version = VALUES(snapshot_version),
-                    snapshot_source = VALUES(snapshot_source),
-                    last_snapshot_at = VALUES(last_snapshot_at),
-                    updated_at = NOW(6)
+                    ON CONFLICT (identity_source_id, external_id) DO UPDATE SET
+                        object_guid = EXCLUDED.object_guid,
+                        object_sid = EXCLUDED.object_sid,
+                        upn = EXCLUDED.upn,
+                        dn = EXCLUDED.dn,
+                        when_changed = EXCLUDED.when_changed,
+                        usn_changed = EXCLUDED.usn_changed,
+                        username = EXCLUDED.username,
+                        display_name = EXCLUDED.display_name,
+                        email = EXCLUDED.email,
+                    snapshot_version = EXCLUDED.snapshot_version,
+                    snapshot_source = EXCLUDED.snapshot_source,
+                    last_snapshot_at = EXCLUDED.last_snapshot_at,
+                    updated_at = LOCALTIMESTAMP
                 """
             ),
             {
@@ -885,15 +885,15 @@ class DirectorySnapshotsRepo:
                         :external_id,
                         :dn,
                         :name,
-                        NOW(6),
-                        NOW(6),
-                        NOW(6)
+                        LOCALTIMESTAMP,
+                        LOCALTIMESTAMP,
+                        LOCALTIMESTAMP
                     )
-                    ON DUPLICATE KEY UPDATE
-                        dn = VALUES(dn),
-                        name = VALUES(name),
-                        captured_at = NOW(6),
-                        updated_at = NOW(6)
+                    ON CONFLICT (identity_source_id, external_id) DO UPDATE SET
+                        dn = EXCLUDED.dn,
+                        name = EXCLUDED.name,
+                        captured_at = LOCALTIMESTAMP,
+                        updated_at = LOCALTIMESTAMP
                     """
                 ),
                 list(ou_rows_by_key.values()),
@@ -904,17 +904,20 @@ class DirectorySnapshotsRepo:
             text(
                 """
                 UPDATE directory_users du
-                LEFT JOIN directory_ous dou
-                  ON dou.identity_source_id = du.identity_source_id
-                 AND LOWER(dou.external_id) = LOWER(TRIM(SUBSTRING(du.dn, LOCATE(',', du.dn) + 1)))
-                SET du.ou_id = CASE
+                SET ou_id = CASE
                     WHEN du.dn IS NULL
-                      OR LOCATE(',', du.dn) = 0
-                      OR LOWER(TRIM(SUBSTRING(du.dn, LOCATE(',', du.dn) + 1))) NOT LIKE 'ou=%'
+                      OR strpos(du.dn, ',') = 0
+                      OR LOWER(TRIM(SUBSTRING(du.dn, strpos(du.dn, ',') + 1))) NOT LIKE 'ou=%'
                         THEN NULL
-                    ELSE dou.id
+                    ELSE (
+                        SELECT dou.id
+                        FROM directory_ous dou
+                        WHERE dou.identity_source_id = du.identity_source_id
+                          AND LOWER(dou.external_id) = LOWER(TRIM(SUBSTRING(du.dn, strpos(du.dn, ',') + 1)))
+                        LIMIT 1
+                    )
                 END,
-                    du.updated_at = NOW(6)
+                    updated_at = LOCALTIMESTAMP
                 WHERE du.identity_source_id = :identity_source_id
                 """
             ),
@@ -926,11 +929,11 @@ class DirectorySnapshotsRepo:
                 """
                 UPDATE identity_sources
                 SET
-                    last_snapshot_at = NOW(6),
+                    last_snapshot_at = LOCALTIMESTAMP,
                     last_snapshot_version = :snapshot_version,
                     snapshot_mode = COALESCE(
                         NULLIF((
-                            SELECT JSON_UNQUOTE(JSON_EXTRACT(ds.summary_json, '$.mode'))
+                            SELECT (CAST(ds.summary_json AS JSONB) #>> '{mode}')
                             FROM directory_snapshots ds
                             WHERE ds.id = :snapshot_id
                             LIMIT 1
@@ -938,7 +941,7 @@ class DirectorySnapshotsRepo:
                         snapshot_mode,
                         'full'
                     ),
-                    updated_at = NOW(6)
+                    updated_at = LOCALTIMESTAMP
                 WHERE id = :identity_source_id
                 """
             ),
@@ -953,8 +956,8 @@ class DirectorySnapshotsRepo:
             text(
                 """
                 UPDATE identity_sources i
-                JOIN (
-                    SELECT COALESCE(MAX(usn_changed), NULL) AS max_usn
+                SET last_usn_changed = COALESCE((
+                    SELECT MAX(usn_changed)
                     FROM (
                         SELECT su.usn_changed
                         FROM directory_snapshot_users su
@@ -966,9 +969,8 @@ class DirectorySnapshotsRepo:
                         WHERE sg.snapshot_id = :snapshot_id
                           AND sg.usn_changed IS NOT NULL
                     ) x
-                ) m ON 1 = 1
-                SET i.last_usn_changed = COALESCE(m.max_usn, i.last_usn_changed),
-                    i.updated_at = NOW(6)
+                ), i.last_usn_changed),
+                    updated_at = LOCALTIMESTAMP
                 WHERE i.id = :identity_source_id
                 """
             ),
@@ -981,10 +983,13 @@ class DirectorySnapshotsRepo:
         self.db.execute(
             text(
                 """
-                DELETE dgm
-                FROM directory_group_members dgm
+                DELETE FROM directory_group_members
+                WHERE id IN (
+                  SELECT dgm.id
+                  FROM directory_group_members dgm
                 JOIN directory_groups dg ON dg.id = dgm.group_id
                 WHERE dg.identity_source_id = :identity_source_id
+                )
                 """
             ),
             {"identity_source_id": source_id},
@@ -993,12 +998,12 @@ class DirectorySnapshotsRepo:
         self.db.execute(
             text(
                 """
-                INSERT IGNORE INTO directory_group_members (group_id, directory_user_id, created_at, updated_at, deleted_at)
+                INSERT INTO directory_group_members (group_id, directory_user_id, created_at, updated_at, deleted_at)
                 SELECT
                     dg.id,
                     du.id,
-                    NOW(6),
-                    NOW(6),
+                    LOCALTIMESTAMP,
+                    LOCALTIMESTAMP,
                     NULL
                 FROM directory_snapshot_memberships sm
                 JOIN directory_groups dg
@@ -1007,8 +1012,8 @@ class DirectorySnapshotsRepo:
                 JOIN directory_users du
                   ON du.identity_source_id = sm.identity_source_id
                  AND du.external_id = sm.member_external_id
-                WHERE sm.snapshot_id = :snapshot_id
-                """
+                WHERE sm.snapshot_id = :snapshot_id ON CONFLICT DO NOTHING
+"""
             ),
             {"snapshot_id": sid},
         )
@@ -1031,7 +1036,7 @@ class DirectorySnapshotsRepo:
             text(
                 f"""
                 UPDATE identities i
-                SET i.is_active = 0, i.status = 'left_directory', i.updated_at = NOW(6)
+                SET is_active = 0, status = 'left_directory', updated_at = LOCALTIMESTAMP
                 WHERE i.source_id = :identity_source_id
                   AND i.type = 'user'
                   AND i.is_active = 1
@@ -1046,7 +1051,7 @@ class DirectorySnapshotsRepo:
             text(
                 f"""
                 UPDATE identities i
-                SET i.is_active = 1, i.status = 'active', i.updated_at = NOW(6)
+                SET is_active = 1, status = 'active', updated_at = LOCALTIMESTAMP
                 WHERE i.source_id = :identity_source_id
                   AND i.status = 'left_directory'
                   AND EXISTS ({present})
@@ -1115,9 +1120,9 @@ class DirectorySnapshotsRepo:
             if scope == "base":
                 return f"{_dn_norm_expr(column)} = LOWER(:base_dn)"
             if scope == "onelevel":
-                parent_expr = f"SUBSTRING({column}, LOCATE(',', {column}) + 1)"
+                parent_expr = f"SUBSTRING({column}, strpos({column}, ',') + 1)"
                 return (
-                    f"LOCATE(',', {column}) > 0 "
+                    f"strpos({column}, ',') > 0 "
                     f"AND {_dn_norm_expr(parent_expr)} = LOWER(:base_dn)"
                 )
             return (

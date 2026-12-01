@@ -92,7 +92,7 @@ def database_info(db: Session | None = None) -> dict[str, Any]:
                 {"name": settings.DB_NAME, "logging": settings.LOGGING_DB_NAME},
             )
         }
-        present = {str(row[0]).lower() for row in conn.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"))}
+        present = {str(row[0]).lower() for row in conn.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema = current_database()"))}
         grants = _grants(conn)
     except Exception as exc:  # shown on the page: the platform works without this panel
         info.update(ok=False, message=str(getattr(exc, "orig", exc))[:300])
@@ -262,9 +262,9 @@ def record_components(db: Session, results: list[dict[str, Any]], *, checked_by:
                 INSERT INTO infra_component_status
                   (component, label, category, status, latency_ms, message, checked_by, details_json, checked_at)
                 VALUES (:component, :label, :category, :status, :latency, :message, :checked_by, :details, :now)
-                ON DUPLICATE KEY UPDATE label = VALUES(label), category = VALUES(category), status = VALUES(status),
-                  latency_ms = VALUES(latency_ms), message = VALUES(message), checked_by = VALUES(checked_by),
-                  details_json = VALUES(details_json), checked_at = VALUES(checked_at)
+                ON CONFLICT (component) DO UPDATE SET label = EXCLUDED.label, category = EXCLUDED.category, status = EXCLUDED.status,
+                  latency_ms = EXCLUDED.latency_ms, message = EXCLUDED.message, checked_by = EXCLUDED.checked_by,
+                  details_json = EXCLUDED.details_json, checked_at = EXCLUDED.checked_at
                 """
             ),
             params,
@@ -400,11 +400,12 @@ async def register_local_worker(db: Session) -> dict[str, Any] | None:
                     """
                     INSERT INTO infra_workers (name, host, port, use_tls, verify_tls, is_enabled)
                     VALUES (:name, :host, :port, :use_tls, :verify_tls, :is_enabled)
+                    RETURNING id
                     """
                 ),
                 row,
             )
-            record_worker_check(db, int(result.lastrowid), check)
+            record_worker_check(db, int(result.scalar_one()), check)
             db.commit()
             return {"host": host, "port": port, "status": check["status"]}
     return None

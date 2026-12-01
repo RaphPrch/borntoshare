@@ -129,7 +129,7 @@ def folders_from_entries(rows: list[dict[str, Any]], origins: dict[str, list[dic
 
 
 LOCAL_NAMESPACES = {"BUILTIN", "NT AUTHORITY", "AUTORITE NT", "AUTORITÉ NT"}
-_NAMESPACE_SQL = r"UPPER(SUBSTRING_INDEX(REPLACE(e.principal, '/', '\\'), '\\', 1))"
+_NAMESPACE_SQL = r"UPPER(split_part(REPLACE(e.principal, '/', '\'), '\', 1))"
 
 
 def namespace(principal: str) -> str:

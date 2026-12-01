@@ -4,10 +4,10 @@ from typing import Optional
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, JSON, String, Text
+from sqlalchemy import BigInteger, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, IntBool, JSONText
 
 
 class IdentitySource(Base, TimestampMixin):
@@ -21,8 +21,8 @@ class IdentitySource(Base, TimestampMixin):
     type: Mapped[str] = mapped_column(String(32), nullable=False)
     name: Mapped[str] = mapped_column(String(190), nullable=False)
     domain_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    write_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    auth_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    write_enabled: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
+    auth_enabled: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
     auth_priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     default_group_ou_dn: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 
@@ -34,7 +34,7 @@ class IdentitySource(Base, TimestampMixin):
     bind_dn: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     bind_password_ref: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     directory_flavor: Mapped[str] = mapped_column(String(16), nullable=False, default="ad")
-    tls_verify: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    tls_verify: Mapped[bool] = mapped_column(IntBool, nullable=False, default=True)
     tls_ca_pem: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     tls_server_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     user_filter: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
@@ -42,7 +42,7 @@ class IdentitySource(Base, TimestampMixin):
     # OIDC (Wizard-UI schema authority)
     issuer_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 
-    capabilities: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    capabilities: Mapped[dict] = mapped_column(JSONText, nullable=False, default=dict)
 
     external_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
@@ -55,7 +55,7 @@ class IdentitySource(Base, TimestampMixin):
     last_usn_changed: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     last_dirsync_cookie: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     snapshot_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="full")
-    delta_supported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    dirsync_supported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    delta_supported: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
+    dirsync_supported: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
 
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(IntBool, nullable=False, default=True)

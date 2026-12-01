@@ -290,7 +290,7 @@ def purge_history(db: Session) -> int:
     total = 0
     for condition, days in rules:
         result = db.execute(
-            text(f"DELETE FROM provisioning_jobs WHERE {condition} AND created_at < UTC_TIMESTAMP() - INTERVAL :days DAY LIMIT :batch"),
+            text(f"DELETE FROM provisioning_jobs WHERE id IN (SELECT id FROM provisioning_jobs WHERE {condition} AND created_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day') LIMIT :batch)"),
             {"days": int(days), "batch": PURGE_BATCH},
         )
         total += int(result.rowcount or 0)

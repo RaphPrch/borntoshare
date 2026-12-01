@@ -118,8 +118,9 @@ def take_snapshot(db: Session, today: date | None = None) -> int:
         servers = None
     scopes = snapshot_rows(rows, exposure, servers)
     db.execute(
-        text("""INSERT IGNORE INTO data_indicator_history (taken_on, scope_type, scope_id, indicators)
-                VALUES (:day, :scope_type, :scope_id, :indicators)"""),
+        text("""INSERT INTO data_indicator_history (taken_on, scope_type, scope_id, indicators)
+                VALUES (:day, :scope_type, :scope_id, :indicators) ON CONFLICT DO NOTHING
+"""),
         [{"day": day, "scope_type": kind, "scope_id": scope_id, "indicators": json.dumps(values)} for kind, scope_id, values in scopes],
     )
     db.execute(text("DELETE FROM data_indicator_history WHERE taken_on < :limit"), {"limit": day - timedelta(days=KEEP_DAYS)})

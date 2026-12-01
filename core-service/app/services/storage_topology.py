@@ -150,17 +150,17 @@ class StorageTopology:
         endpoints = self._all(
             """SELECT se.id, se.zone_id, se.name, se.endpoint_type, se.host, se.is_active, se.status, se.last_probe_status,
                       se.last_probe_at, se.last_probe_message,
-                      JSON_LENGTH(se.capabilities, '$.dfs_snapshot.links') AS dfs_links,
-                      JSON_VALUE(se.capabilities, '$.dfs_snapshot.read_at') AS dfs_read_at,
-                      JSON_VALUE(se.capabilities, '$.dfs_snapshot.error') AS dfs_error,
-                      JSON_VALUE(se.capabilities, '$.dfs_snapshot.path') AS dfs_path
+                      jsonb_array_length(CAST(se.capabilities AS JSONB) #> '{dfs_snapshot,links}') AS dfs_links,
+                      (CAST(se.capabilities AS JSONB) #>> '{dfs_snapshot,read_at}') AS dfs_read_at,
+                      (CAST(se.capabilities AS JSONB) #>> '{dfs_snapshot,error}') AS dfs_error,
+                      (CAST(se.capabilities AS JSONB) #>> '{dfs_snapshot,path}') AS dfs_path
                FROM storage_endpoints se WHERE se.deleted_at IS NULL ORDER BY se.name"""
         )
         roots = {int(r["eid"]): r for r in self._all(
             """SELECT sr.storage_endpoint_id AS eid, COUNT(*) AS roots,
-                      SUM(sr.last_probe_status = 'success') AS ok, SUM(sr.last_probe_status = 'failed') AS failed,
-                      SUM(sr.last_probe_at IS NOT NULL AND sr.last_probe_at < :stale) AS stale,
-                      COUNT(DISTINCT SUBSTRING_INDEX(sr.normalized_root_path, '/', 3)) AS shares,
+                      SUM(CASE WHEN sr.last_probe_status = 'success' THEN 1 ELSE 0 END) AS ok, SUM(CASE WHEN sr.last_probe_status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                      SUM(CASE WHEN sr.last_probe_at IS NOT NULL AND sr.last_probe_at < :stale THEN 1 ELSE 0 END) AS stale,
+                      COUNT(DISTINCT array_to_string((string_to_array(sr.normalized_root_path, '/'))[1:3], '/')) AS shares,
                       MAX(sr.last_probe_at) AS last_at
                FROM storage_roots sr WHERE sr.deleted_at IS NULL GROUP BY sr.storage_endpoint_id""",
             {"stale": self.stale_before},
@@ -205,7 +205,7 @@ class StorageTopology:
         where = " AND COALESCE(ga.storage_endpoint_id, sr.storage_endpoint_id) = :eid" if endpoint_id else ""
         rows = self._all(
             f"""SELECT COALESCE(ga.storage_endpoint_id, sr.storage_endpoint_id) AS eid, COUNT(*) AS open,
-                       SUM(ga.severity IN ('critical', 'high')) AS serious
+                       SUM(CASE WHEN ga.severity IN ('critical', 'high') THEN 1 ELSE 0 END) AS serious
                 FROM governance_alerts ga LEFT JOIN storage_roots sr ON sr.id = ga.storage_root_id
                 WHERE ga.status = 'open'{where} GROUP BY 1""",
             {"eid": endpoint_id} if endpoint_id else {},
@@ -253,18 +253,18 @@ class StorageTopology:
             return None
         endpoint = rows[0]
         shares = self._all(
-            """SELECT SUBSTRING_INDEX(sr.normalized_root_path, '/', 3) AS share_key, MIN(sr.root_path) AS sample_path,
-                      COUNT(*) AS roots, SUM(sr.last_probe_status = 'success') AS ok, SUM(sr.last_probe_status = 'failed') AS failed,
-                      SUM(sr.last_probe_at IS NOT NULL AND sr.last_probe_at < :stale) AS stale, MAX(sr.last_probe_at) AS last_at,
+            """SELECT array_to_string((string_to_array(sr.normalized_root_path, '/'))[1:3], '/') AS share_key, MIN(sr.root_path) AS sample_path,
+                      COUNT(*) AS roots, SUM(CASE WHEN sr.last_probe_status = 'success' THEN 1 ELSE 0 END) AS ok, SUM(CASE WHEN sr.last_probe_status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                      SUM(CASE WHEN sr.last_probe_at IS NOT NULL AND sr.last_probe_at < :stale THEN 1 ELSE 0 END) AS stale, MAX(sr.last_probe_at) AS last_at,
                       MIN(sr.last_probe_at) AS first_at,
-                      SUM(CAST(JSON_VALUE(sr.discovered_permissions_json, '$.content_size_bytes') AS UNSIGNED)) AS measured_bytes,
-                      COUNT(JSON_VALUE(sr.discovered_permissions_json, '$.content_size_bytes')) AS measured,
+                      SUM(CAST((CAST(sr.discovered_permissions_json AS JSONB) #>> '{content_size_bytes}') AS BIGINT)) AS measured_bytes,
+                      COUNT((CAST(sr.discovered_permissions_json AS JSONB) #>> '{content_size_bytes}')) AS measured,
                       SUM(q.limit_bytes) AS quota_limit, SUM(q.used_bytes) AS quota_used, COUNT(q.storage_root_id) AS quotas,
                       COUNT(DISTINCT UPPER(LEFT(q.local_path, 2))) AS volume_count, MIN(UPPER(LEFT(q.local_path, 2))) AS volume_raw,
                       SUM(COALESCE(a.open, 0)) AS alerts, SUM(COALESCE(a.serious, 0)) AS serious
                FROM storage_roots sr
                LEFT JOIN storage_root_quotas q ON q.storage_root_id = sr.id AND q.status = 'applied'
-               LEFT JOIN (SELECT storage_root_id, COUNT(*) AS open, SUM(severity IN ('critical', 'high')) AS serious
+               LEFT JOIN (SELECT storage_root_id, COUNT(*) AS open, SUM(CASE WHEN severity IN ('critical', 'high') THEN 1 ELSE 0 END) AS serious
                           FROM governance_alerts WHERE status = 'open' AND storage_root_id IS NOT NULL GROUP BY storage_root_id) a
                  ON a.storage_root_id = sr.id
                WHERE sr.storage_endpoint_id = :id AND sr.deleted_at IS NULL
@@ -341,15 +341,15 @@ class StorageTopology:
         total = _int(self.db.execute(text(f"SELECT COUNT(*) {base}"), params).scalar())
         rows = self._all(
             f"""SELECT sr.id, sr.name, sr.root_path, sr.last_probe_status, sr.last_probe_at, sr.last_probe_message, sr.status,
-                       CAST(JSON_VALUE(sr.discovered_permissions_json, '$.content_size_bytes') AS UNSIGNED) AS measured_bytes,
-                       JSON_VALUE(sr.discovered_permissions_json, '$.content_updated_at') AS measured_at,
+                       CAST((CAST(sr.discovered_permissions_json AS JSONB) #>> '{{content_size_bytes}}') AS BIGINT) AS measured_bytes,
+                       (CAST(sr.discovered_permissions_json AS JSONB) #>> '{{content_updated_at}}') AS measured_at,
                        q.limit_bytes, q.used_bytes, q.local_path
                 {base} ORDER BY sr.root_path, sr.id LIMIT :limit OFFSET :offset""",
             {**params, "limit": limit, "offset": offset},
         )
         ids = [int(r["id"]) for r in rows]
         alerts = {int(r["rid"]): r for r in self._all(
-            """SELECT storage_root_id AS rid, COUNT(*) AS open, SUM(severity IN ('critical', 'high')) AS serious
+            """SELECT storage_root_id AS rid, COUNT(*) AS open, SUM(CASE WHEN severity IN ('critical', 'high') THEN 1 ELSE 0 END) AS serious
                FROM governance_alerts WHERE status = 'open' AND storage_root_id IN :ids GROUP BY storage_root_id""",
             {"ids": ids}, ["ids"],
         )} if ids else {}

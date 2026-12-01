@@ -77,12 +77,13 @@ def _sync_identity_source(db: Session, provider: dict[str, Any]) -> int:
         text(
             """
             INSERT INTO identity_sources (type, name, issuer_url, external_id, capabilities, auth_enabled, is_active, status)
-            VALUES ('oidc', :name, :issuer, :client_id, JSON_OBJECT('sso', TRUE), 0, :active, :status)
+            VALUES ('oidc', :name, :issuer, :client_id, '{"sso": true}', 0, :active, :status)
+            RETURNING id
             """
         ),
         params,
     )
-    return int(result.lastrowid)
+    return int(result.scalar_one())
 
 
 def save_provider(db: Session, data: dict[str, Any], provider_id: int | None = None) -> dict[str, Any]:
@@ -111,7 +112,7 @@ def save_provider(db: Session, data: dict[str, Any], provider_id: int | None = N
     if provider_id is None:
         columns = ", ".join(fields)
         values = ", ".join(f":{k}" for k in fields)
-        provider_id = int(db.execute(text(f"INSERT INTO sso_providers ({columns}) VALUES ({values})"), fields).lastrowid)
+        provider_id = int(db.execute(text(f"INSERT INTO sso_providers ({columns}) VALUES ({values}) RETURNING id"), fields).scalar_one())
     else:
         assignments = ", ".join(f"{k} = :{k}" for k in fields)
         db.execute(text(f"UPDATE sso_providers SET {assignments} WHERE id = :id"), {**fields, "id": int(provider_id)})
@@ -222,10 +223,11 @@ def resolve_sso_identity(db: Session, *, provider_id: int, claims: dict[str, Any
             INSERT INTO identities (source_id, username, type, external_id, display_name, email, auth_source,
                                     is_active, provisioning_source, status)
             VALUES (:sid, :u, 'user', :sub, :d, :e, 'oidc', 1, 'sso', 'active')
+            RETURNING id
             """
         ),
         {"sid": source_id, "u": username, "sub": subject, "d": claims.get("name") or username, "e": claims.get("email")},
     )
-    identity_id = int(created.lastrowid)
+    identity_id = int(created.scalar_one())
     _sync_sso_roles(db, identity_id, roles)
     return {"found": True, "identity_id": identity_id, "is_active": True, "linked": "created", "roles": roles}

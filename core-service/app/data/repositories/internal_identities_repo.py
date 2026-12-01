@@ -20,7 +20,7 @@ def is_entitled_by_group_1(db: Session, params: Any) -> Any:
                     JOIN identity_sources s ON s.id = du.identity_source_id
                     WHERE du.identity_source_id = :source_id
                       AND s.is_active = 1
-                      AND COALESCE(JSON_VALUE(s.capabilities, '$.import_groups'), 'true') NOT IN ('false', '0')
+                      AND COALESCE((CAST(s.capabilities AS JSONB) #>> '{import_groups}'), 'true') NOT IN ('false', '0')
                       AND (
                         LOWER(TRIM(COALESCE(du.external_id, ''))) IN :candidates
                         OR LOWER(TRIM(COALESCE(du.username, ''))) IN :candidates
@@ -157,7 +157,7 @@ def resolve_directory_login_1(db: Session, params: Any) -> Any:
                       CASE
                         WHEN :domain_hint <> '' AND (
                           LOWER(COALESCE(s.domain_name, '')) = :domain_hint
-                          OR SUBSTRING_INDEX(LOWER(COALESCE(s.domain_name, '')), '.', 1) = SUBSTRING_INDEX(:domain_hint, '.', 1)
+                          OR split_part(LOWER(COALESCE(s.domain_name, '')), '.', 1) = split_part(:domain_hint, '.', 1)
                         ) THEN 0
                         ELSE 1
                       END,
@@ -208,7 +208,7 @@ def resolve_login_identity_1(db: Session, params: Any) -> Any:
                       CASE
                         WHEN :domain_hint <> '' AND (
                           LOWER(COALESCE(s.domain_name, '')) = :domain_hint
-                          OR SUBSTRING_INDEX(LOWER(COALESCE(s.domain_name, '')), '.', 1) = SUBSTRING_INDEX(:domain_hint, '.', 1)
+                          OR split_part(LOWER(COALESCE(s.domain_name, '')), '.', 1) = split_part(:domain_hint, '.', 1)
                         ) THEN 0
                         ELSE 1
                       END,

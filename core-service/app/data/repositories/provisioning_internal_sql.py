@@ -107,15 +107,15 @@ def list_provisioning_jobs_1(db: Session, params: Any, *, conds: Any) -> Any:
                       pj.finished_at,
                       pj.created_at,
                       pj.updated_at,
-                      TIMESTAMPDIFF(SECOND, pj.created_at, UTC_TIMESTAMP()) AS queue_age_seconds,
-                      TIMESTAMPDIFF(SECOND, pj.created_at, COALESCE(pj.started_at, pj.finished_at, UTC_TIMESTAMP())) AS wait_seconds,
+                      CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - pj.created_at)) / 1) AS BIGINT) AS queue_age_seconds,
+                      CAST(TRUNC(EXTRACT(EPOCH FROM (COALESCE(pj.started_at, pj.finished_at, LOCALTIMESTAMP) - pj.created_at)) / 1) AS BIGINT) AS wait_seconds,
                       CASE WHEN pj.started_at IS NULL THEN NULL
-                           ELSE TIMESTAMPDIFF(SECOND, pj.started_at, COALESCE(pj.finished_at, UTC_TIMESTAMP())) END AS run_seconds,
+                           ELSE CAST(TRUNC(EXTRACT(EPOCH FROM (COALESCE(pj.finished_at, LOCALTIMESTAMP) - pj.started_at)) / 1) AS BIGINT) END AS run_seconds,
                       CAST(
                         COALESCE(
-                          JSON_UNQUOTE(JSON_EXTRACT(pj.metrics_json, '$.watchdog_republish_count')),
+                          (CAST(pj.metrics_json AS JSONB) #>> '{{watchdog_republish_count}}'),
                           '0'
-                        ) AS UNSIGNED
+                        ) AS BIGINT
                       ) AS watchdog_republish_count
                     FROM provisioning_jobs pj
                     WHERE {' AND '.join(conds)}

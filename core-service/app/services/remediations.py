@@ -130,13 +130,15 @@ def create(db: Session, storage_root_id: int, *, due_days: int, note: str | None
             """
             INSERT INTO sensitivity_remediations (storage_root_id, status, files_at_request, paths_json, note, requested_by, requested_at, due_at)
             VALUES (:id, 'open', :files, :paths, :note, :by, :now, :due)
+            RETURNING id
             """
         ),
         {"id": int(storage_root_id), "files": len(paths), "paths": json.dumps(paths), "note": (note or None) and note[:500],
          "by": by, "now": _now(), "due": _now() + timedelta(days=int(due_days))},
     )
+    remediation_id = int(result.scalar_one())
     db.commit()
-    item = _row(db.execute(text("SELECT * FROM sensitivity_remediations WHERE id = :id"), {"id": int(result.lastrowid)}).mappings().first())
+    item = _row(db.execute(text("SELECT * FROM sensitivity_remediations WHERE id = :id"), {"id": remediation_id}).mappings().first())
     _alert(db, item, overdue=False)
     db.commit()
     try:
@@ -194,7 +196,7 @@ def counts_by_root(db: Session, storage_root_ids: list[int]) -> dict[int, str]:
         return {}
     try:
         rows = db.execute(
-            text("SELECT storage_root_id, MAX(status = 'overdue') FROM sensitivity_remediations WHERE status IN ('open', 'overdue') "
+            text("SELECT storage_root_id, MAX(CASE WHEN status = 'overdue' THEN 1 ELSE 0 END) FROM sensitivity_remediations WHERE status IN ('open', 'overdue') "
                  "AND storage_root_id IN :ids GROUP BY storage_root_id").bindparams(bindparam("ids", expanding=True)),
             {"ids": ids},
         ).all()

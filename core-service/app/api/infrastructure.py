@@ -149,7 +149,7 @@ async def create_worker(payload: WorkerPayload, request: Request, db: Session = 
         raise HTTPException(status_code=422, detail={"error_code": "WORKER_UNREACHABLE", "message": check.get("message") or "Agent unreachable"})
     try:
         result = infrastructure_sql.create_worker_1(db, payload.model_dump())
-        worker_id = int(result.lastrowid)
+        worker_id = int(result.scalar_one())
         infra.record_worker_check(db, worker_id, check)
         db.commit()
     except IntegrityError as exc:

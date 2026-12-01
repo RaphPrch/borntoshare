@@ -25,10 +25,10 @@ class Settings(BaseSettings):
     INTERNAL_TOKEN: str = Field(min_length=1)
 
     # Database (MariaDB)
-    DB_DRIVER: str = "mariadb+pymysql"
+    DB_DRIVER: str = "postgresql+psycopg2"
     # The names default to those of the wizard: .env needs DB_HOST only; the password is a secret (DB_PASSWORD_FILE)
     DB_HOST: str = Field(min_length=1)
-    DB_PORT: int = 3306
+    DB_PORT: int = 5432
     DB_NAME: str = "borntoshare"
     DB_USER: str = "b2s_core"
     DB_PASSWORD: str = Field(min_length=1)
