@@ -33,10 +33,17 @@ port_free() { ! ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
 PORT_3000=$(port_free "$(grep -E '^FRONTEND_PUBLISHED_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 3000)" && echo free || echo used)
 PORT_443=$(port_free 443 && echo free || echo used)
 SSH=$(has ssh && echo yes)
+# Kerberos (AD, WinRM) refuses a clock more than 5 minutes off: the clock of this server synchronised (NTP)
+NTP=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
+# The deployment builds the images (base images, pip, npm): reached directly or through the proxy of the system
+reach() { has curl && curl -s -o /dev/null --max-time 6 -w '%{http_code}' "$1" 2>/dev/null | grep -qE '^[1-4][0-9][0-9]$' && echo yes; }
+NET_IMAGES=$(reach https://registry-1.docker.io/v2/)
+NET_PYPI=$(reach https://pypi.org/simple/pip/)
+NET_NPM=$(reach https://registry.npmjs.org/)
 SECRETS_OK=$( [ -w secrets ] && echo yes)
 
 export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
-  PORT_3000 PORT_443 SSH SECRETS_OK
+  PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM
 # The values go through the environment, never pasted into code
 python3 - <<'PY' > secrets/.host-check.json.tmp || { rm -f secrets/.host-check.json.tmp; echo "Lecture des prérequis impossible" >&2; exit 1; }
 import datetime, getpass, json, os, socket
@@ -50,6 +57,8 @@ print(json.dumps({
     "firewalld": e("FIREWALLD") or "inactive", "selinux": e("SELINUX"), "httpd_can_network_connect": e("HTTPD_NET"),
     "sudo": e("SUDO"), "disk_free_gb": int(e("DISK_GB") or 0), "port_frontend": e("PORT_3000"), "port_443": e("PORT_443"),
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",
+    "ntp_synchronized": {"yes": True, "no": False}.get(e("NTP")),
+    "internet": {"images": e("NET_IMAGES") == "yes", "pypi": e("NET_PYPI") == "yes", "npm": e("NET_NPM") == "yes"},
 }, indent=1))
 PY
 mv secrets/.host-check.json.tmp secrets/.host-check.json

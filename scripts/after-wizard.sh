@@ -35,6 +35,7 @@ running() {
   [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]
 }
 stop_wizard() {
+  rm -f "$DIR/.wizard-token"   # its links stop working with it
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
 }
@@ -42,7 +43,7 @@ stop_wizard() {
 rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-phases"
 # Wait for the installation (the wizard may stay open for a long time)
 until [ -f "$DIR/.installed" ]; do
-  running || exit 0
+  running || { rm -f "$DIR/.wizard-token"; exit 0; }
   # « Relire » in the prerequisites: the wizard cannot read the server from its container, this script can
   if [ -f "$DIR/.host-check.request" ]; then
     rm -f "$DIR/.host-check.request"
@@ -52,10 +53,11 @@ until [ -f "$DIR/.installed" ]; do
   if [ -f "$DIR/.annex-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys
 r = json.load(open(sys.argv[1]))
-for k in ("host", "user", "key"):
+for k in ("host", "user", "key", "name", "cert", "cert_key", "ip", "api"):
     print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.annex-check.request" 2>/dev/null)
     rm -f "$DIR/.annex-check.request"
-    (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
+    (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" "${request[4]:-}" \
+      "${request[5]:-}" "${request[6]:-}" "${request[7]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json"
   fi
   sleep 2

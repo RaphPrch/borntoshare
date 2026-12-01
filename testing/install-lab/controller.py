@@ -41,7 +41,10 @@ def step(name: str, fn) -> object:
 
 def http(method: str, url: str, body: dict | None = None, timeout: int = 60) -> tuple[int, object]:
     data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method, headers={"content-type": "application/json"})
+    headers = {"content-type": "application/json"}
+    if url.startswith(run["wizard_url"]):  # the wizard answers only who has its link (make wizard)
+        headers["X-Wizard-Token"] = run.get("wizard_token", "")
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout, context=CTX) as response:
             raw = response.read()
@@ -187,7 +190,8 @@ def drive_screens() -> None:
             shown(sid).wait_for()
 
         def choose_mode():
-            page.goto(wizard, wait_until="load")
+            # The link make wizard printed: the token, then a cookie
+            page.goto(f"{wizard}/?token={run.get('wizard_token', '')}", wait_until="load")
             page.click(f'button.mode[data-mode="{deploy_plan["mode"]}"]')
             shown("prereq").wait_for()
             return page.locator("#w_mode").inner_text()
@@ -259,8 +263,18 @@ def drive_screens() -> None:
                 # The port of the 5S module shows only when the module is chosen
                 if page.locator(f"#{field}").is_visible():
                     page.fill(f"#{field}", str(net[key]))
+            page.wait_for_timeout(300)
+            if can_go():
+                raise RuntimeError("« Suivant » ouvert avant la vérification depuis l'annexe")
+            # Certificate and key on the annex, its IP, the name of this server seen from it (scripts/web/check-annex.sh)
+            page.click("#n_check2")
+            page.locator("#n_list").get_by_text("Ce serveur, vu de l’annexe").wait_for(timeout=60000)
+            page.wait_for_timeout(500)
+            rows = [" ".join(r.split())[:90] for r in page.locator("#n_list .row").all_inner_texts()]
+            if not can_go():
+                raise RuntimeError(f"« Suivant » bloqué après la vérification depuis l'annexe : {rows}")
             next_to("modules")
-            return f"annexe {net['web_host']} ({net['web_ip']}), API {net['api_host']}, SSH {net['ssh_user']}"
+            return f"annexe {net['web_host']} ({net['web_ip']}), API {net['api_host']} · " + "; ".join(rows)
 
         def modules():
             fives = plan.get("fives")
