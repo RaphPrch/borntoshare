@@ -1,22 +1,23 @@
 # frontend-service
 
 L'interface de BornToShare et son BFF (Backend For Frontend). C'est la seule entrée publique : le navigateur ne
-parle qu'à lui, et lui seul appelle auth-service et core-service, en ajoutant le jeton interne et l'identité de
-l'utilisateur.
+parle qu'à lui, et lui seul appelle auth-service, core-service et le module 5S, en ajoutant son jeton et l'identité
+signée de l'utilisateur.
 
 | | |
 |---|---|
 | Image | `b2s-frontend-service` (SvelteKit, adapter-node, Node 26), utilisateur 10006 |
 | Port | 3000, **publié** (`FRONTEND_PUBLISHED_PORT`) ; à placer derrière un proxy HTTPS |
-| Appelle | auth-service (`B2S_AUTH_URL`), core-service (`B2S_CORE_URL`) |
+| Appelle | auth-service (`B2S_AUTH_URL`), core-service (`B2S_CORE_URL`), le module 5S quand il est installé (`B2S_FIVES_URL`) |
 | Santé | `GET /login` |
 
 ## Comment une requête passe
 
 1. Le navigateur appelle `/api/<ressource>` avec ses cookies.
 2. `src/hooks.server.ts` vérifie la session (cookie `b2s_principal` signé) et l'origine (`ORIGIN`).
-3. `src/lib/server/bff/` choisit le service (`service-routes.ts`) et relaie la requête avec `X-Internal-Token`
-   et l'identité de l'utilisateur.
+3. `src/lib/server/bff/` choisit le service (`service-routes.ts`) et relaie la requête avec le jeton de l'interface
+   (`X-Service-Token`, reconnu par core-service), le jeton partagé (`X-Internal-Token`, encore vérifié par
+   auth-service et le module 5S) et l'identité signée de l'utilisateur (`X-B2S-Actor`).
 4. La réponse revient dans une enveloppe commune ; une erreur du service est rendue avec son code métier.
 
 ## Organisation
@@ -56,8 +57,8 @@ premier démarrage. Interface pour poste de travail uniquement.
 
 ## Variables
 
-`INTERNAL_TOKEN`, `PRINCIPAL_SIGNING_KEY` (obligatoire en production), `ORIGIN` (`FRONTEND_PUBLIC_ORIGIN`), `B2S_AUTH_URL`,
-`B2S_CORE_URL`.
+`INTERNAL_TOKEN`, `B2S_SERVICE_TOKEN` (`B2S_TOKEN_FRONTEND`, créé par `make deploy`), `PRINCIPAL_SIGNING_KEY`
+(obligatoire en production), `ORIGIN` (`FRONTEND_PUBLIC_ORIGIN`), `B2S_AUTH_URL`, `B2S_CORE_URL`, `B2S_FIVES_URL`.
 
 ## Développement
 
