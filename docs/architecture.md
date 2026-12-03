@@ -12,6 +12,7 @@
 | wizard-ui | `b2s-wizard-ui` (Python, FastAPI) | 8080, **publié** le temps de l'installation | app, data | Crée les bases et les comptes (application, audit, module 5S), applique les paquets SQL, crée le premier administrateur, enregistre la licence |
 | fives-service | `b2s-fives-service` (Python, FastAPI) | 8000, interne | app, data | Module 5S (sous licence, profil `fives`) : API `/modules/fives/*` derrière le BFF |
 | fives-scanner | `b2s-fives-scanner` (Python) | aucun | app, data | Module 5S : parcourt les dossiers sur leurs serveurs Windows (WinRM), déplace doublons et archives |
+| fives-analytics | `b2s-fives-service` (même image) | 8460, interne | data | Module 5S : l'inventaire dans DuckDB, seul processus du fichier ; sur ce serveur (profil `fives-analytics-local`) ou sur le serveur de la base, en HTTPS |
 | mailpit | `axllent/mailpit` | 1025 interne, 8025 publié | app | Laboratoire seulement (profil `mail`) : reçoit les e-mails sans les envoyer |
 | PostgreSQL 17 | externe | 5432 | — | Bases `borntoshare` (données), `borntoshare_logging` (audit chaîné), `b2s_fives` (module 5S) |
 
@@ -61,15 +62,16 @@ flowchart TB
 |---|---|---|---|---|
 | Navigateur | frontend-service | 3000 (HTTPS via le proxy) | Pages, `/api/*` du BFF | Cookie de session signé |
 | frontend-service | auth-service | 8000 | Connexion, session, SSO | Jeton interne |
-| frontend-service | core-service | 8000 `/api` | Toutes les routes métier | Jeton interne + identité de l'utilisateur |
+| frontend-service | core-service | 8000 `/api` | Toutes les routes métier | Jeton de l'interface (`B2S_TOKEN_FRONTEND`) + identité signée de l'utilisateur |
 | core-service | Redis | 6379 base 2 | Publication des travaux (Dramatiq) | Mot de passe Redis |
 | auth-service | Redis | 6379 base 1 | Sessions | Mot de passe Redis |
 | capsule-runner | Redis | 6379 base 2 | Lecture des travaux | Mot de passe Redis |
-| capsule-runner | core-service | 8000 `/api/internal/*` | Début et fin de travail, résolution d'un secret, DNS des domaines | Jeton interne |
-| core-service | capsule-runner | 8443 (HTTPS) ou 8080 | Agent : santé du worker | Identifiants d'agent |
+| capsule-runner | core-service | 8000 `/api/internal/*` | Début et fin de travail, résolution d'un secret, DNS des domaines | Jeton du worker (`B2S_TOKEN_CAPSULE`), limité à ses routes |
+| core-service | capsule-runner | 8443 (HTTPS) ou 8080 | Agent : santé du worker | Preuve dérivée de `INTERNAL_TOKEN` |
 | core-service, wizard-ui | PostgreSQL | 5432 | Données et audit | Compte SQL de l'application |
 | fives-service, fives-scanner | PostgreSQL | 5432 | Base du module 5S | Compte SQL `b2s_fives` |
-| fives-service, fives-scanner | core-service | 8000 `/api/internal/*` | Dossiers, comptes, résultats des mesures | Jeton interne |
+| fives-service, fives-scanner | core-service | 8000 `/api/internal/*` | Dossiers, comptes, résultats des mesures | Jeton du module (`B2S_TOKEN_FIVES`), limité à ses routes |
+| fives-service, fives-scanner | fives-analytics | 8460 (HTTPS hors de ce serveur) | Inventaire DuckDB | Jeton `b2s_analytics_token` |
 
 ## Flux à ouvrir vers l'extérieur
 
@@ -110,9 +112,33 @@ flowchart LR
   réécrit jamais.
 - Redis : file des travaux et sessions ; un redémarrage ne perd ni l'une ni les autres (AOF).
 
-Les paquets SQL sont dans `wizard-ui/backend/app/sql` (schema, views, indexes, logging, seeds). Le wizard les
-applique tous à l'installation ; `make deploy` rejoue la liste `PACKS` de `scripts/deploy.sh`, et chaque
-paquet doit donc pouvoir être appliqué plusieurs fois.
+- `b2s_fives` (module 5S) : file des parcours, réglages, quarantaine ; l'inventaire (fichiers, empreintes,
+  historiques) est dans DuckDB, tenu par fives-analytics.
+
+Les paquets SQL sont dans `wizard-ui/backend/app/sql` (`schema`, `views`, `indexes`, `logging`, `fives`). Le wizard
+les applique tous à l'installation, et `make deploy` les rejoue tous à chaque mise à jour (les vues sont supprimées
+puis recréées) : chaque paquet doit donc pouvoir être appliqué plusieurs fois.
+
+## Sur un ou plusieurs serveurs
+
+Le wizard dit où tourne chaque composant ; par défaut tout est sur ce serveur, et plusieurs composants peuvent
+partager un même serveur.
+
+| Composant | Où | Comment |
+|---|---|---|
+| Authentification, core, Redis | ce serveur | toujours ensemble |
+| Worker | ce serveur | un worker sur un autre serveur est prévu ([#106](https://github.com/RaphPrch/borntoshare/issues/106)) |
+| Interface web | ce serveur, ou un **serveur web annexe** (hybride, sans conteneur) | installée par SSH ou par un paquet à copier ; les ports de l'authentification, du core et du 5S (8101, 8102, 8105) sont publiés ici et ouverts à l'adresse de l'annexe seulement |
+| Bases PostgreSQL | un serveur à part, ou ce serveur | par son nom ou son adresse IP ; jamais `localhost` vu des conteneurs |
+| Inventaire 5S (fives-analytics) | ce serveur, ou le serveur de la base | déposé par SSH (`scripts/analytics/push.sh`), HTTPS avec l'autorité de l'installation |
+
+```mermaid
+flowchart LR
+  users([Navigateurs]) -- 443 --> web[Serveur annexe<br/>httpd + interface]
+  web -- 8101, 8102, 8105 --> app[Ce serveur<br/>auth, core, Redis, worker, 5S]
+  app -- 5432 --> db[(Serveur de la base<br/>PostgreSQL + inventaire 5S)]
+  app -- 8460 HTTPS --> db
+```
 
 ## Travaux
 

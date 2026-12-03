@@ -55,7 +55,7 @@ reste possible, mais chaque exception élargit les droits du compte.
 ### Capacités et comptes de service
 
 Chaque source d'identité AD active seulement les capacités dont elle a besoin
-(Administration › Sources d'identité › Modifier, ou l'assistant de création) :
+(Administration › Identity & Users › Annuaires › Modifier, ou l'assistant de création) :
 
 | Capacité | Rôle | Compte utilisé | Droits AD nécessaires |
 |---|---|---|---|
