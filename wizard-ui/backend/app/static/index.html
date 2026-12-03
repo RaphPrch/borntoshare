@@ -57,8 +57,15 @@
         <!-- Prerequisites -->
         <section data-id="prereq" hidden>
           <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
-          <div class="stack-sm" id="p_where"><span class="label">L’interface web sera publiée par httpd</span>
-            <span class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">sur ce serveur</button><button type="button" data-web="annex">sur un serveur web annexe</button></span></div>
+          <div class="stack-sm"><span class="label">Où tourne chaque composant</span>
+            <div class="table" id="p_where">
+              <div class="tr th"><span>Composant</span><span>Serveur</span><span>Remarque</span></div>
+              <div class="tr"><span>Authentification, core, Redis</span><span>Ce serveur</span><span class="muted">toujours ensemble</span></div>
+              <div class="tr"><span>Worker</span><span>Ce serveur</span><span class="muted">annuaire et serveurs de fichiers</span></div>
+              <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
+              <div class="tr"><span>Bases PostgreSQL</span><span>Serveur PostgreSQL</span><span class="muted">ce serveur ou un autre : étape suivante</span></div>
+              <div class="tr"><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Modules</span></div>
+            </div></div>
           <div class="panel" id="p_annex" hidden>
             <span class="label">Le serveur web annexe</span>
             <div class="grid g-2">

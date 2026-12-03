@@ -288,6 +288,31 @@ def test_deployment_refused(change, message):
         install.validate(_plan(deploy={**HYBRID_ANNEX, **change}))
 
 
+@pytest.mark.parametrize("change, message", [
+    ({"network": {**HYBRID_ANNEX["network"], "web_host": "localhost"}}, "c'est ce serveur"),
+    ({"network": {**HYBRID_ANNEX["network"], "web_ip": "127.0.0.1"}}, "c'est ce serveur"),
+])
+def test_an_annex_that_is_this_server_is_refused(change, message):
+    with pytest.raises(install.InstallError, match=message):
+        install.validate(_plan(deploy={**HYBRID_ANNEX, **change}))
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "::1"])
+def test_postgresql_on_this_server_seen_from_containers_needs_its_name(host):
+    for mode in ("containers", "hybrid"):
+        deploy = {**HYBRID_ANNEX, "mode": mode} if mode == "hybrid" else {"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}}
+        plan = _plan(deploy=deploy)
+        plan["server"]["host"] = host
+        with pytest.raises(install.InstallError, match="localhost est le conteneur"):
+            install.validate(plan)
+
+
+def test_postgresql_on_this_server_is_fine_without_containers():
+    plan = _plan(deploy={**HYBRID_ANNEX, "mode": "native", "web": {**HYBRID_ANNEX["web"], "location": "local"}})
+    plan["server"]["host"] = "localhost"
+    assert install.validate(plan)["server"]["host"] == "localhost"
+
+
 def test_smtp_and_syslog_wait_for_the_core_and_the_password_stays_out_of_the_json(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     plan = install.validate(_plan(

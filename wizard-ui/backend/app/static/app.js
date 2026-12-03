@@ -114,6 +114,10 @@ const HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const IP = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+:[0-9a-fA-F:]*$/;
 const PATH = /^\/[A-Za-z0-9._/-]{1,250}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// This machine as a program sees it (in a container, the container itself)
+const LOOPBACK = /^(localhost(\.localdomain)?|ip6-localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
+// The annex is another server: neither localhost nor the name of this one (several components on one server: « Ce serveur »)
+const isThisServer = (host) => LOOPBACK.test(host) || (!!state.host.host && host.toLowerCase().split(".")[0] === String(state.host.host).toLowerCase().split(".")[0]);
 const ident = (id) => IDENT.test(val(id)) && !["root", "postgres", "public", "template0", "template1"].includes(val(id)) && !val(id).startsWith("pg_");
 const port = (id) => { const n = Number($(id).value); return Number.isInteger(n) && n >= 1 && n <= 65535; };
 function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== ""); return ok; }
@@ -198,6 +202,7 @@ function prereqs() {
     if (state.mode === "hybrid") add("Droits root", "service, vhost et SELinux", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "une commande à lancer en root pendant le déploiement", sudo ? "ok" : "warn");
   }
   if (annex()) {
+    if (val("n_host") && isThisServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
     if (state.push === "bundle") {
       add("Serveur annexe", "Node.js 26+, httpd et mod_ssl : vérifiés par install-web.sh sur l’annexe, avant d’y installer quoi que ce soit", "à l’installation du paquet", "warn");
@@ -212,7 +217,7 @@ function prereqs() {
 const SSH_USER = /^[a-z_][a-z0-9_.-]{0,31}$/;
 const KEY_PATH = /^(~\/|\/)[A-Za-z0-9._/-]{1,250}$/;
 function annexFields() {
-  const ok = [mark("n_host", HOST.test(val("n_host"))), mark("n_ip", IP.test(val("n_ip")))].every(Boolean);
+  const ok = [mark("n_host", HOST.test(val("n_host")) && !isThisServer(val("n_host"))), mark("n_ip", IP.test(val("n_ip")) && !LOOPBACK.test(val("n_ip")))].every(Boolean);
   if (state.push === "bundle") return ok;
   return ok && mark("n_user", SSH_USER.test(val("n_user")) && val("n_user") !== "root") && mark("n_key", KEY_PATH.test(val("n_key")));
 }
@@ -234,7 +239,11 @@ function annexPrereqs(add) {
   add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
 }
 function renderPrereqs() {
-  $("p_where").hidden = state.mode === "containers";
+  // The interface in a container stays on this server; with httpd, here or on an annex
+  $("p_web_fixed").hidden = state.mode !== "containers";
+  $("p_web_seg").hidden = state.mode === "containers";
+  $("p_web_note").textContent = state.mode === "containers" ? "publiée sur un port, ou par votre reverse proxy" : annex() ? "httpd sur l’annexe" : "httpd sur ce serveur";
+  $("p_web_note").hidden = state.mode !== "containers";
   $("p_annex").hidden = !annex();
   $$("[data-push]").forEach((b) => b.classList.toggle("is-on", b.dataset.push === state.push));
   $$("[data-push-for]").forEach((el) => (el.hidden = el.dataset.pushFor !== state.push));
@@ -273,6 +282,7 @@ function serverForm() { return { host: val("s_host"), port: Number($("s_port").v
 $("s_test").addEventListener("click", async () => {
   const server = serverForm();
   if (!server.host || !server.user || !server.password) return toast("Serveur, compte et mot de passe requis.");
+  if (state.mode !== "native" && LOOPBACK.test(server.host)) return toast("PostgreSQL sur ce serveur : indiquez son nom ou son adresse IP. Vu des conteneurs, localhost est le conteneur lui-même (PostgreSQL doit écouter sur cette adresse : listen_addresses, pg_hba.conf).");
   const out = $("s_result");
   busy($("s_test"), true, "Connexion…");
   try {
