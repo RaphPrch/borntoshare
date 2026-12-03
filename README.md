@@ -1,5 +1,16 @@
 # BornToShare
 
+[![CI](https://github.com/RaphPrch/borntoshare/actions/workflows/ci.yml/badge.svg)](https://github.com/RaphPrch/borntoshare/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/RaphPrch/borntoshare/actions/workflows/codeql.yml/badge.svg)](https://github.com/RaphPrch/borntoshare/actions/workflows/codeql.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/RaphPrch/borntoshare?include_prereleases)](https://github.com/RaphPrch/borntoshare/releases)
+
+> **English summary** — BornToShare is a self-hosted access governance application for Windows file shares (SMB,
+> DFS). Users request access to a folder, the folder's guardian approves it, and BornToShare applies it in Active
+> Directory: group created in the zone's OU, member added, NTFS ACL set; access is removed when it ends or is revoked.
+> Everything is recorded in a chained audit log. Agentless on file servers (LDAPS, Kerberos, SMB3, WinRM), installed
+> with Podman, a hybrid setup or systemd. Documentation is in French.
+
 BornToShare gouverne l'accès aux dossiers partagés Windows (SMB et DFS) à partir de l'Active Directory.
 Un utilisateur demande un accès à un dossier, un gardien du dossier le valide, et BornToShare l'applique :
 groupe AD créé dans l'OU de la zone, membre ajouté, ACL NTFS posée sur le dossier. À la fin de l'accès
