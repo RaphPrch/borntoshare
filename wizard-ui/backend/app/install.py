@@ -128,6 +128,7 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
+        deploy_plan.check_database_host(out["server"]["host"], out["deploy"])
         out["smtp"], out["smtp_password"] = deploy_plan.validate_smtp(plan.get("smtp"))
         out["syslog"] = deploy_plan.validate_syslog(plan.get("syslog"))
     except deploy_plan.PlanError as exc:
