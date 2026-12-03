@@ -221,7 +221,7 @@ plan_json() {
   fi
   # B2S_LAB_DRIVE: « screens » (default) plays the wizard by its screens in a browser, « api » calls its API
   jq -n --arg root "$(cat "$RUN/db-root.pw")" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
-     --arg drive "$(if [ "${LAB_FIVES:-}" = 1 ]; then echo api; else case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac; fi)" \
+     --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080",
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
