@@ -19,7 +19,9 @@
 # Everything of a run lives in $B2S_LAB_CACHE/runs/<date>-<scenario> (default ~/.cache/b2s-install-lab): the
 # report, the generated configuration (secrets masked), the logs. The passwords of a run are test values made for
 # it, in 0600 files, removed with the run's hosts.
-set -euo pipefail
+set -Eeuo pipefail
+# A scenario stopped by set -e says where: a run of « hybrid » was cut at its start twice, without any message
+trap 'echo "== arrêt : ligne $LINENO, commande : $BASH_COMMAND (code $?)" >&2' ERR
 LAB="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$LAB" rev-parse --show-toplevel)"
 CACHE="${B2S_LAB_CACHE:-$HOME/.cache/b2s-install-lab}"
