@@ -57,8 +57,31 @@
         <!-- Prerequisites -->
         <section data-id="prereq" hidden>
           <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
-          <div class="stack-sm" id="p_where"><span class="label">L’interface web sera publiée par httpd</span>
-            <span class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">sur ce serveur</button><button type="button" data-web="annex">sur un serveur web annexe</button></span></div>
+          <div class="stack-sm"><span class="label">Où tourne chaque composant</span>
+            <div class="table" id="p_where">
+              <div class="tr th"><span>Composant</span><span>Serveur</span><span>Remarque</span></div>
+              <div class="tr"><span>Authentification, core, Redis</span><span>Ce serveur</span><span class="muted">toujours ensemble</span></div>
+              <div class="tr"><span>Worker</span><span>Ce serveur</span><span class="muted">annuaire et serveurs de fichiers</span></div>
+              <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
+              <div class="tr"><span>Bases PostgreSQL</span><span>Serveur PostgreSQL</span><span class="muted">ce serveur ou un autre : étape suivante</span></div>
+              <div class="tr"><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Modules</span></div>
+            </div></div>
+          <div class="panel" id="p_annex" hidden>
+            <span class="label">Le serveur web annexe</span>
+            <div class="grid g-2">
+              <label class="fl"><span>Serveur annexe</span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /></label>
+              <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="n_ip" placeholder="10.0.0.21" spellcheck="false" /></label>
+            </div>
+            <span class="label">Installer l’interface sur le serveur annexe</span>
+            <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
+            <div data-push-for="ssh" class="grid g-2">
+              <label class="fl"><span>Compte SSH (sudo sans mot de passe)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Clé, sur ce serveur</span><input id="n_key" value="~/.ssh/id_ed25519" spellcheck="false" /></label>
+            </div>
+            <span data-push-for="ssh" class="hint">Clé seulement, jamais de mot de passe. Le déploiement copie l’interface, installe son service, le vhost et la règle SELinux sur l’annexe, puis vérifie qu’elle joint ce serveur.</span>
+            <span data-push-for="bundle" class="hint" hidden>Le déploiement prépare un paquet à copier sur l’annexe et à y installer en root ; il dit comment. Il contient le jeton des services : à transférer par un canal sûr, puis à supprimer.</span>
+            <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check">Vérifier l’annexe</button><span class="hint" id="n_check_hint">Se connecte avec cette clé et lit ce que l’annexe offre : rien n’y est installé.</span></div>
+          </div>
           <div class="list" id="p_list"></div>
           <div class="inline"><button type="button" class="btn is-sm" id="p_reload">Relire</button><span class="hint" id="p_reload_hint">Après une correction sur le serveur : Relire.</span></div>
         </section>
@@ -83,7 +106,8 @@
             <label class="fl"><span>Compte de l’application</span><input id="a_user" spellcheck="false" /></label>
             <label class="fl"><span>Compte de migration</span><input id="a_migrate" spellcheck="false" /></label>
           </div>
-          <div id="a_exists" class="callout is-warn" hidden></div>
+          <div id="a_exists" class="callout is-warn" hidden><span id="a_exists_text"></span>
+            <label class="cb" id="a_keep_row" hidden><input type="checkbox" id="a_keep" />Je garde ces données : l’installation les complète sans rien effacer</label></div>
           <div class="table">
             <div class="tr th"><span>Compte</span><span>Droits</span><span>Son mot de passe</span></div>
             <div class="tr"><span><code data-name="a_user"></code></span><span>lecture et écriture sur <code data-name="a_db"></code> ; ajout, lecture et purge sur <code data-name="a_log"></code></span><span class="muted" data-secret-where></span></div>
@@ -123,24 +147,14 @@
             <div class="node"><b>Ce serveur</b><span class="mono" id="n_here"></span></div>
           </div>
           <div class="grid g-3">
-            <label class="fl"><span>Serveur annexe</span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /></label>
-            <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="n_ip" placeholder="10.0.0.21" spellcheck="false" /></label>
             <label class="fl"><span>Ce serveur, vu de l’annexe</span><input id="n_api" placeholder="b2s01.corp.local" spellcheck="false" /></label>
             <label class="fl"><span>Port de l’authentification</span><input id="n_auth" type="number" value="8101" /></label>
             <label class="fl"><span>Port du core</span><input id="n_core" type="number" value="8102" /></label>
             <label class="fl" data-if-fives><span>Port du module 5S</span><input id="n_fives" type="number" value="8105" /></label>
           </div>
-          <div class="panel">
-            <span class="label">Installer l’interface sur le serveur annexe</span>
-            <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
-            <div data-push-for="ssh" class="grid g-2">
-              <label class="fl"><span>Compte SSH (sudo sans mot de passe)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
-              <label class="fl"><span>Clé, sur ce serveur</span><input id="n_key" value="~/.ssh/id_ed25519" spellcheck="false" /></label>
-            </div>
-            <span data-push-for="ssh" class="hint">Clé seulement, jamais de mot de passe. Le déploiement copie l’interface, installe son service, le vhost et la règle SELinux sur l’annexe, puis vérifie qu’elle joint ce serveur.</span>
-            <span data-push-for="bundle" class="hint" hidden>Le déploiement prépare un paquet à copier sur l’annexe et à y installer en root ; il dit comment. Il contient le jeton des services : à transférer par un canal sûr, puis à supprimer.</span>
-          </div>
           <p class="hint" id="n_fw"></p>
+          <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check2">Vérifier depuis l’annexe</button><span class="hint" id="n_check2_hint">Le certificat et la clé sur l’annexe, le nom publié, son adresse IP, et le nom de ce serveur vu d’elle.</span></div>
+          <div class="list" id="n_list" hidden></div>
         </section>
 
         <!-- Modules -->

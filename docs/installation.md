@@ -17,6 +17,10 @@ BornToShare garde ses données dans trois bases PostgreSQL (`borntoshare`, `born
 avec le module 5S), sur un serveur à part ou sur ce serveur. Le wizard crée les bases et les comptes ; le serveur
 doit seulement être prêt. Deux façons de le préparer :
 
+> **PostgreSQL sur ce même serveur** : en conteneurs et en hybride, donner au wizard le nom ou l'adresse IP du serveur,
+> jamais `localhost` (vu d'un conteneur, `localhost` est le conteneur lui-même : le wizard le refuse), et faire
+> écouter PostgreSQL sur cette adresse (`listen_addresses`, `pg_hba.conf`). Sans conteneur, `localhost` convient.
+
 **Par le script** (EL 9 : AlmaLinux, Rocky, RHEL), en root sur le serveur de la base :
 
 ```bash
@@ -60,13 +64,15 @@ chmod 600 .env
 
 | Variable | Lue par | Valeur |
 |---|---|---|
-| `INTERNAL_TOKEN` | tous | Jeton partagé entre les services, 32 caractères aléatoires au moins |
+| `INTERNAL_TOKEN` | tous | Jeton partagé entre les services, 32 caractères aléatoires au moins (appels vers auth-service, le worker et le module 5S ; preuve présentée aux agents des workers) |
+| `B2S_TOKEN_FRONTEND`, `B2S_TOKEN_AUTH`, `B2S_TOKEN_CAPSULE`, `B2S_TOKEN_FIVES` | core-service et chaque service | Jeton propre à chaque service vers core-service : **créés par `make deploy`**, ne pas les écrire à la main (voir [securite.md](securite.md)) |
 | `PRINCIPAL_SIGNING_KEY` | auth-service, frontend | Clé de signature du cookie de session, 32 caractères aléatoires au moins ; la clé par défaut est refusée |
 | `DB_HOST` | tous | Serveur PostgreSQL : la seule ligne requise pour la base (`DB_PORT` : 5432 par défaut) |
 | `DB_NAME`, `LOGGING_DB_NAME` | core-service | Facultatifs (`borntoshare`, `borntoshare_logging`) : bases des données et de l'audit, créées par le wizard |
 | `DB_USER` | core-service | Facultatif (`b2s_core`) : compte SQL de l'application, lecture et écriture, créé par le wizard |
 | `DB_MIGRATE_USER` | `make deploy`, `make backup` | Facultatif (`b2s_migrate`) : compte de migration, schéma et données, créé par le wizard |
-| `FIVES_DB_NAME`, `FIVES_INVENTORY_DB_NAME`, `FIVES_DB_USER` | module 5S | Bases et compte du module (créés par le wizard quand la licence l'ouvre) |
+| `FIVES_DB_NAME`, `FIVES_DB_USER` | module 5S | Base et compte du module (créés par le wizard quand la licence l'ouvre). `FIVES_INVENTORY_DB_NAME` ne sert plus qu'à une installation d'avant fives-analytics : l'inventaire est dans DuckDB |
+| `B2S_DEPLOY_MODE` et `B2S_WEB_*`, `B2S_API_HOST`, `B2S_*_PORT`, `B2S_ANALYTICS_*` | `make deploy` | Écrits par le wizard : façon d'installer, interface web (ici ou sur un serveur annexe), ports publiés vers l'annexe, inventaire 5S sur le serveur de la base. Aucun mot de passe |
 | `FRONTEND_PUBLIC_ORIGIN` | frontend | URL publique exacte (schéma, hôte, port) : sert de contrôle d'origine |
 | `FRONTEND_PUBLISHED_PORT` | compose | Port publié sur l'hôte (3000) |
 | `RUNNER_MAX_SCOPE` | worker | `write` (normal) ou `read` (worker de lecture seule) |
@@ -80,7 +86,8 @@ dans `.env` ni dans `podman inspect`. `make deploy` (`scripts/secrets.sh`) les c
 |---|---|---|
 | `b2s_db_core`, `b2s_db_migrate`, `b2s_db_fives` | core ; `make deploy` et `make backup` ; module 5S | Générés par le wizard, écrits dans `secrets/` (0600), importés puis supprimés par `make deploy` |
 | `b2s_redis` | redis, auth, core, worker | Généré par `make deploy` (ou repris de `REDIS_PASSWORD` d'un ancien `.env`) |
-| `b2s_master_key` | core-service | Généré par `make deploy` (ou repris de `B2S_SECRET_MASTER_KEY`) : chiffre les mots de passe stockés. **À sauvegarder à part** |
+| `b2s_master_key` | core-service | Généré par `make deploy` (ou repris de `B2S_SECRET_MASTER_KEY`) : chiffre les mots de passe stockés. Gardé par `make backup` ; **la sauvegarde doit donc quitter le serveur chiffrée** |
+| `b2s_analytics_token` | module 5S, fives-analytics | Généré par `make deploy` quand le module est installé : jeton des appels vers l'inventaire DuckDB |
 
 Générer un secret : `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 
@@ -98,7 +105,7 @@ s'il existe :
 ## 2. L'installateur : trois façons d'installer
 
 ```bash
-make wizard          # http://<hôte>:8080, le wizard dans un conteneur (sans Podman : le binaire ou un environnement Python)
+make wizard          # affiche le lien http://<hôte>:8080/?token=…, le wizard dans un conteneur (sans Podman : le binaire ou un environnement Python)
 make wizard-binary   # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman pour le lancer)
 WIZARD=binary make wizard   # lance ce binaire, même quand Podman est présent
 ```
@@ -106,9 +113,13 @@ WIZARD=binary make wizard   # lance ce binaire, même quand Podman est présent
 Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
 paquets SQL ; il peut être livré seul à côté du dépôt. 
 
+Le wizard ne s'ouvre qu'avec le lien que `make wizard` affiche (un jeton propre à ce lancement, dans
+`secrets/.wizard-token`, retiré à l'arrêt du wizard) : sans lui, rien ne répond. Un nouveau `make wizard` donne un
+nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier administrateur.
+
 `make wizard` lit d'abord ce que le serveur offre (`scripts/host-check.sh` → `secrets/.host-check.json` : podman,
-Python, Node.js, httpd, mod_ssl, Redis, client PostgreSQL, SELinux, firewalld, sudo, disque, ports). L'installateur
-s'ouvre sur le choix de la façon d'installer :
+Python, Node.js, httpd, mod_ssl, Redis, client PostgreSQL, SELinux, firewalld, sudo, disque, ports, heure
+synchronisée, accès aux dépôts d'images, PyPI et npm). L'installateur s'ouvre sur le choix de la façon d'installer :
 
 | Façon | Ce serveur | Interface web | Demande |
 |---|---|---|---|
@@ -116,30 +127,48 @@ s'ouvre sur le choix de la façon d'installer :
 | **Hybride** | Podman : services, Redis | service Node.js `b2s-web` publié par Apache httpd, **sur ce serveur ou sur un serveur web annexe** | en plus : httpd, mod_ssl, Node.js 26+ (là où tourne l'interface) |
 | **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Redis du système | idem hybride | Python 3.12+, Redis, client PostgreSQL 17, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
 
+![Le choix de la façon d'installer](img/wizard-modes.png)
+
 Puis, étape par étape (seules celles qui servent à la façon choisie apparaissent) :
 
-1. **Prérequis** : ce que le serveur offre pour cette façon ; un point rouge bloque, un orange se règle pendant le
-   déploiement. En hybride et sans conteneur, on y choisit si l'interface est publiée ici ou sur un serveur annexe.
-2. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; utilisé pour cette
-   installation seulement.
+1. **Prérequis** : d'abord **où tourne chaque composant** (authentification, core et Redis, worker, interface web,
+   bases PostgreSQL, module 5S) ; ce serveur par défaut, plusieurs composants peuvent partager un même serveur.
+   Puis ce que le serveur offre pour cette façon ; un point rouge bloque, un orange se règle pendant le
+   déploiement. En hybride et sans conteneur, on y choisit si l'interface est publiée ici ou sur un serveur annexe :
+   dans ce cas, le serveur annexe (nom, IP, compte SSH et clé) se saisit là, et « Vérifier l'annexe » s'y connecte
+   avec la clé (rien n'y est installé) : Node.js 26+, httpd et mod_ssl, sudo sans mot de passe, SELinux, port 443.
+   Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet à copier : vérifiée sur l'annexe par
+   `install-web.sh`). Un « serveur annexe » qui est en fait ce serveur (`localhost`, ou le même nom) est refusé :
+   choisir « Ce serveur ».
+
+   ![Prérequis : où tourne chaque composant, puis ce que le serveur offre](img/wizard-prerequis.png)
+
+2. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; Suivant demande
+   des droits suffisants et l'extension `citext` disponible (paquet `contrib`). En conteneurs et en hybride,
+   `localhost` est refusé (voir « Serveur PostgreSQL » plus haut).
 3. **Bases et comptes SQL** : `DB_NAME`, `LOGGING_DB_NAME`, `DB_USER` (lecture et écriture), `DB_MIGRATE_USER`
-   (schéma) ; mots de passe générés.
+   (schéma) ; mots de passe générés. Une base choisie qui contient déjà des tables est gardée telle quelle : il faut
+   le confirmer (case « Je garde ces données »).
 4. **Interface** : en conteneurs, l'adresse publique (`FRONTEND_PUBLIC_ORIGIN`) et le port publié ; sinon le nom
    d'hôte, le port HTTPS, le certificat et la clé (sur le serveur qui publie), avec l'aperçu du vhost écrit dans
    `/etc/httpd/conf.d/borntoshare.conf`.
-5. **Réseau entre serveurs** (serveur annexe seulement) : le serveur annexe et son adresse IP, l'adresse de ce
-   serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
+5. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
    `B2S_CORE_PORT` 8102, `B2S_FIVES_PORT` 8105), publiés ici et ouverts **à l'adresse de l'annexe seulement**
    (firewalld). L'interface y est installée **par SSH** (clé `B2S_WEB_SSH_KEY`, compte `B2S_WEB_SSH_USER` avec sudo
    sans mot de passe sur l'annexe ; jamais de mot de passe) ou par un **paquet à copier**
    (`dist/borntoshare-web.tar.gz`, puis `sudo borntoshare-web/install-web.sh` sur l'annexe ; il contient le jeton des
    services : à transférer par un canal sûr, puis à supprimer). Le trafic entre les deux serveurs est en HTTP sur le
-   réseau interne ; TLS entre eux : plus tard.
-6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, sa base et son compte),
+   réseau interne ; TLS entre eux : plus tard. Par SSH, « Vérifier depuis l'annexe » contrôle avant de continuer :
+   le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le certificat non expiré,
+   l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur résolu par l'annexe.
+6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, sa base et son compte, et où garder
+   son inventaire DuckDB : ce serveur ou le serveur de la base),
    **Messagerie (SMTP)** et **Journal syslog**. Ces deux derniers ajoutent chacun une étape, avec un envoi de test
    et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
 7. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
 8. **Ce qui va être installé** : serveur par serveur.
+
+   ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 
 **Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules, réglages
 de messagerie et de syslog, vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
@@ -152,6 +181,8 @@ coffre chiffre le mot de passe avec sa clé), puis les fichiers sont supprimés.
 suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, interface web (hybride et
 sans conteneur), pare-feu (serveur annexe), messagerie et syslog, vérification. Une phase qui demande root sans
 sudo dit la commande à lancer ; `make deploy` reprend ensuite tout, sans rien effacer.
+
+![Fin du déploiement : l'adresse de BornToShare et le premier compte](img/wizard-fin.png)
 
 | Façon | Où sont les secrets | Retour arrière |
 |---|---|---|
@@ -186,15 +217,18 @@ make deploy
 
 `make deploy` (scripts/deploy.sh) :
 
-1. applique les paquets SQL de `PACKS`, tous rejouables, puis les vues de `VIEWS` dont la définition a changé ;
-2. étiquette les images en service `rollback-<date>` ;
-3. reconstruit et recrée core, frontend, worker et auth, et le module 5S s'il est installé ;
-4. attend que les services soient sains.
+1. crée les jetons des services et les secrets qui manquent ;
+2. rejoue tous les paquets SQL avec le compte de migration, dans l'ordre du wizard (tous rejouables ; les vues sont
+   supprimées puis recréées) ;
+3. étiquette les images en service `rollback-<date>` (en natif : le code en service devient `<service>.previous`) ;
+4. reconstruit et recrée les services (core, worker, auth, l'interface en conteneurs, le module 5S s'il est
+   installé) ; en hybride et sans conteneur, installe l'interface sous httpd, ici ou sur l'annexe, et ouvre le pare-feu ;
+5. attend que les services soient sains.
 
 Il refuse de redémarrer pendant un parcours du scanner 5S (`FORCE=1 make deploy` pour passer outre).
 
-Un nouveau paquet SQL va dans `wizard-ui/backend/app/sql/schema/` et dans `PACKS` ; il doit pouvoir être
-rejoué sans erreur, y compris après les paquets suivants.
+Un nouveau paquet SQL va dans `wizard-ui/backend/app/sql/schema/` (ou `views/`, `indexes/`, `logging/`) : `make deploy`
+le prend de lui-même. Il doit pouvoir être rejoué sans erreur, y compris après les paquets suivants.
 
 **Retour arrière** : la fin de `make deploy` affiche les commandes pour relancer les images
 `rollback-<date>`. Les paquets SQL ne se défont pas : ils ne font qu'ajouter.
@@ -202,16 +236,14 @@ rejoué sans erreur, y compris après les paquets suivants.
 ## 5. Sauvegarde et restauration
 
 ```bash
-make backup          # backups/<date>/<base>.sql.gz pour chaque base
+make backup                                                     # backups/<date> : tout ce qu'une restauration demande
+B2S_BACKUP_PASSPHRASE_FILE=/root/b2s-backup.pass make backup     # secrets et configuration chiffrés
+CONFIRM=yes make restore FROM=backups/<date>                    # restaure, redéploie et vérifie
 ```
 
-La sauvegarde (avec le compte de migration ; les bases du module 5S aussi) **ne contient pas** la clé
-`b2s_master_key` ni le `.env`. Conservez-les ailleurs, de manière sûre (`podman secret inspect --showsecret --format '{{.SecretData}}' b2s_master_key`) : une base restaurée sans sa clé laisse tous les mots de passe stockés illisibles. Le Dashboard
-signale alors « mot de passe introuvable » pour chaque objet touché, et il faut les ressaisir.
-
-Restauration : `make restore FROM=backups/<date>` (les dumps `pg_dump` remplacent le contenu des bases, avec le
-compte de migration ; sur un nouveau serveur, le wizard crée d'abord bases et comptes), avec le même `.env` (même
-clé). Détails dans [exploitation.md](exploitation.md).
+La sauvegarde contient les bases, `.env`, les certificats, les secrets **dont la clé `b2s_master_key`** (sans elle,
+les mots de passe stockés d'une base restaurée sont illisibles) et l'inventaire 5S. Elle doit donc quitter le
+serveur chiffrée. Contenu, sauvegarde de chaque nuit et restauration : [exploitation.md](exploitation.md).
 
 ## 5 bis. Désinstaller
 

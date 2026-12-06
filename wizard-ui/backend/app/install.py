@@ -128,6 +128,7 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
+        deploy_plan.check_database_host(out["server"]["host"], out["deploy"])
         out["smtp"], out["smtp_password"] = deploy_plan.validate_smtp(plan.get("smtp"))
         out["syslog"] = deploy_plan.validate_syslog(plan.get("syslog"))
     except deploy_plan.PlanError as exc:
@@ -148,6 +149,9 @@ def check_server(server: dict[str, Any]) -> dict[str, Any]:
         version = "PostgreSQL " + str(cur.fetchone()[0])
         cur.execute("SELECT datname FROM pg_database WHERE NOT datistemplate")
         databases = sorted(str(row[0]) for row in cur.fetchall() if str(row[0]) not in SYSTEM_DATABASES)
+        # The packs create the citext extension (text compared without case): its package (contrib) must be there
+        cur.execute("SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'citext')")
+        citext = bool(cur.fetchone()[0])
         cur.execute("SELECT rolsuper, rolcreatedb, rolcreaterole, current_setting('server_version_num')::int FROM pg_roles "
                     "WHERE rolname = current_user")
         superuser, createdb, createrole, number = cur.fetchone()
@@ -157,11 +161,32 @@ def check_server(server: dict[str, Any]) -> dict[str, Any]:
             # Granting the rights of the migration account (owner of the databases): PostgreSQL 16 or later
             "grant": bool(superuser or createrole) and int(number) >= MIN_SERVER_VERSION,
         }
-        return {"version": version, "latency_ms": latency, "databases": databases, "privileges": can, "ready": all(can.values()),
-                "secrets_writable": _writable(secrets_dir())}
+        return {"version": version, "latency_ms": latency, "databases": databases, "tables": _tables(server, databases),
+                "privileges": can, "citext": citext, "ready": all(can.values()) and citext, "secrets_writable": _writable(secrets_dir())}
     finally:
         cur.close()
         conn.close()
+
+
+def _tables(server: dict[str, Any], databases: list[str]) -> dict[str, int | None]:
+    """The tables of each database already there (None: not readable with this account): a database with tables is
+    kept by the installation, the screen « Bases » asks to confirm it."""
+    out: dict[str, int | None] = {}
+    for name in databases[:20]:
+        try:
+            conn = get_connection(root_cfg=server, database=True, db_name=name)
+        except Exception:
+            out[name] = None
+            continue
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'")
+            out[name] = int(cur.fetchone()[0])
+        except Exception:
+            out[name] = None
+        finally:
+            conn.close()
+    return out
 
 
 def _writable(directory: Path) -> bool:

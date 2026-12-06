@@ -1,7 +1,7 @@
 # auth-service
 
 Connexion des utilisateurs et sessions. Il n'a pas de base de données propre : il lit les annuaires, les comptes
-locaux et les rôles auprès de core-service (routes `/api/internal/*`, jeton interne) et range les sessions dans Redis.
+locaux et les rôles auprès de core-service (routes `/api/internal/*`, avec son propre jeton `B2S_TOKEN_AUTH`) et range les sessions dans Redis.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ locaux et les rôles auprès de core-service (routes `/api/internal/*`, jeton in
 
 ## Variables
 
-`INTERNAL_TOKEN`, `PRINCIPAL_SIGNING_KEY` (obligatoire : refus au démarrage de la clé par défaut), `REDIS_PASSWORD` (ou `REDIS_PASSWORD_FILE`, le secret podman `b2s_redis`) (et `SESSION_STORE_BACKEND=redis`,
+`INTERNAL_TOKEN`, `B2S_SERVICE_TOKEN` (`B2S_TOKEN_AUTH`, créé par `make deploy`), `PRINCIPAL_SIGNING_KEY` (obligatoire : refus au démarrage de la clé par défaut), `REDIS_PASSWORD` (ou `REDIS_PASSWORD_FILE`, le secret podman `b2s_redis`) (et `SESSION_STORE_BACKEND=redis`,
 `REDIS_DB=1` fixés par la composition) ; autorité privée de Keycloak : `certs/oidc-ca.pem`. Voir
 [docs/installation.md](../docs/installation.md).
 
