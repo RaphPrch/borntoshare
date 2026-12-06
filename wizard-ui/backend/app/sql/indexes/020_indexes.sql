@@ -1,144 +1,104 @@
--- ============================================================
--- BornToShare (B2S) — Indexes (CLEAN / SAFE)
--- MariaDB / MySQL (InnoDB, utf8mb4)
--- Secondary indexes only.
--- PK / UNIQUE / FK constraints stay in schema/*.sql.
--- Idempotent: CREATE INDEX IF NOT EXISTS (no rebuild on each run).
--- ============================================================
+-- Indexes of BornToShare (reads of the services). Idempotent.
 
--- ============================================================
--- identities
--- ============================================================
-
-CREATE INDEX IF NOT EXISTS idx_identity_active ON identities(is_active);
-CREATE INDEX IF NOT EXISTS idx_identity_email ON identities(email);
-CREATE INDEX IF NOT EXISTS idx_identity_auth_source ON identities(auth_source);
-CREATE INDEX IF NOT EXISTS idx_identities_external_id ON identities(external_id);
-CREATE INDEX IF NOT EXISTS idx_identities_type ON identities(type);
-
--- ============================================================
--- identity_sources
--- ============================================================
-
-CREATE INDEX IF NOT EXISTS idx_identity_sources_active ON identity_sources(is_active);
-CREATE INDEX IF NOT EXISTS idx_identity_sources_bind_password_ref
-  ON identity_sources(bind_password_ref(190));
-CREATE INDEX IF NOT EXISTS idx_identity_sources_auth_route
-  ON identity_sources(type, is_active, auth_enabled, auth_priority, id);
-CREATE INDEX IF NOT EXISTS idx_identity_sources_external_id ON identity_sources(external_id);
-
--- ============================================================
--- zones
--- ============================================================
-
--- ============================================================
--- storage_endpoints
--- ============================================================
-
--- FK fk_storage_endpoints_zone_id requires an index on zone_id
-CREATE INDEX IF NOT EXISTS idx_storage_endpoint_type ON storage_endpoints(endpoint_type);
-CREATE INDEX IF NOT EXISTS idx_storage_endpoints_zone
-  ON storage_endpoints(zone_id);
-
--- ============================================================
--- storage_roots
--- ============================================================
-
--- FK fk_storage_roots_storage_endpoint_id requires an index on storage_endpoint_id
-CREATE INDEX IF NOT EXISTS idx_storage_roots_parent
-  ON storage_roots(parent_storage_root_id);
-CREATE INDEX IF NOT EXISTS idx_storage_roots_endpoint
-  ON storage_roots(storage_endpoint_id);
-
--- ============================================================
--- access_requests (dashboard hot paths)
--- ============================================================
-
-CREATE INDEX IF NOT EXISTS idx_ar_requester_status_created
-  ON access_requests(requester_identity_id, status, created_at);
-
-CREATE INDEX IF NOT EXISTS idx_ar_status_updated
-  ON access_requests(status, updated_at);
-
--- ============================================================
--- Snapshot and directory lookup
--- ============================================================
-
-CREATE INDEX IF NOT EXISTS idx_directory_users_identity_usn ON directory_users(identity_source_id, usn_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_users_identity_when_changed ON directory_users(identity_source_id, when_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_group_members_user ON directory_group_members(directory_user_id);
-CREATE INDEX IF NOT EXISTS idx_directory_groups_identity_usn ON directory_groups(identity_source_id, usn_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_groups_identity_when_changed ON directory_groups(identity_source_id, when_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshots_source_status_created
-  ON directory_snapshots(identity_source_id, status, created_at);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshots_correlation_id
-  ON directory_snapshots(correlation_id);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_users_lookup
-  ON directory_snapshot_users(snapshot_id, username, upn, email);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_users_snapshot_source
-  ON directory_snapshot_users(snapshot_id, identity_source_id);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_users_usn
-  ON directory_snapshot_users(snapshot_id, usn_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_users_when_changed
-  ON directory_snapshot_users(snapshot_id, when_changed);
-CREATE INDEX IF NOT EXISTS idx_dsu_snapshot_active_dn
-  ON directory_snapshot_users(snapshot_id, is_active, dn(190));
-CREATE INDEX IF NOT EXISTS idx_dsu_snapshot_dn
-  ON directory_snapshot_users(snapshot_id, dn(190));
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_groups_lookup
-  ON directory_snapshot_groups(snapshot_id, name, code);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_groups_snapshot_source
-  ON directory_snapshot_groups(snapshot_id, identity_source_id);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_groups_usn
-  ON directory_snapshot_groups(snapshot_id, usn_changed);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_groups_when_changed
-  ON directory_snapshot_groups(snapshot_id, when_changed);
-CREATE INDEX IF NOT EXISTS idx_dsg_snapshot_dn
-  ON directory_snapshot_groups(snapshot_id, dn(190));
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_memberships_group
-  ON directory_snapshot_memberships(snapshot_id, group_external_id, member_type);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_memberships_member
-  ON directory_snapshot_memberships(snapshot_id, member_external_id, member_type);
-CREATE INDEX IF NOT EXISTS idx_directory_snapshot_memberships_snapshot_source
-  ON directory_snapshot_memberships(snapshot_id, identity_source_id);
-CREATE INDEX IF NOT EXISTS idx_du_source_dn ON directory_users(identity_source_id, dn(190));
-CREATE INDEX IF NOT EXISTS idx_du_source_username ON directory_users(identity_source_id, username);
-CREATE INDEX IF NOT EXISTS idx_du_source_upn ON directory_users(identity_source_id, upn);
-CREATE INDEX IF NOT EXISTS idx_du_source_email ON directory_users(identity_source_id, email);
-CREATE INDEX IF NOT EXISTS idx_dg_source_dn ON directory_groups(identity_source_id, dn(190));
-CREATE INDEX IF NOT EXISTS idx_dg_source_name ON directory_groups(identity_source_id, name);
-CREATE INDEX IF NOT EXISTS idx_dg_source_code ON directory_groups(identity_source_id, code);
-
--- ============================================================
--- RBAC / workflow / governance
--- ============================================================
-
-CREATE INDEX IF NOT EXISTS idx_identity_roles_identity_id ON identity_roles(identity_id);
-CREATE INDEX IF NOT EXISTS idx_identity_roles_directory_group_id ON identity_roles(directory_group_id);
-CREATE INDEX IF NOT EXISTS idx_identity_roles_role_id ON identity_roles(role_id);
-CREATE INDEX IF NOT EXISTS idx_srr_root_role ON storage_root_roles(root_id, role);
-
-CREATE INDEX IF NOT EXISTS idx_arie_access_request_id_status
-  ON access_request_item_executions(access_request_id, status);
-
-CREATE INDEX IF NOT EXISTS idx_jobs_root_status ON provisioning_jobs(storage_root_access_profile_id, status);
-CREATE INDEX IF NOT EXISTS idx_provisioning_jobs_type_action ON provisioning_jobs(job_type, action);
-CREATE INDEX IF NOT EXISTS idx_provisioning_status_created ON provisioning_jobs(status, created_at);
-CREATE INDEX IF NOT EXISTS idx_governance_alerts_scope
-  ON governance_alerts(scope_type, scope_id, status, severity);
-CREATE INDEX IF NOT EXISTS idx_governance_alerts_root
-  ON governance_alerts(storage_root_id, status, severity);
-CREATE INDEX IF NOT EXISTS idx_governance_alerts_endpoint
-  ON governance_alerts(storage_endpoint_id, status, severity);
-CREATE INDEX IF NOT EXISTS idx_governance_alerts_type
-  ON governance_alerts(alert_type, status);
-CREATE INDEX IF NOT EXISTS idx_governance_alerts_last_seen
-  ON governance_alerts(last_seen_at);
-CREATE INDEX IF NOT EXISTS idx_governance_health_events_entity_time
-  ON governance_health_events(entity_type, entity_id, checked_at);
-CREATE INDEX IF NOT EXISTS idx_governance_health_events_status_time
-  ON governance_health_events(status, severity, checked_at);
-CREATE INDEX IF NOT EXISTS idx_governance_health_events_check_time
-  ON governance_health_events(entity_type, check_type, checked_at);
-CREATE INDEX IF NOT EXISTS idx_governance_health_events_job
-  ON governance_health_events(job_id);
+CREATE INDEX IF NOT EXISTS "fk_arie_access_request_item_id" ON "access_request_item_executions" ("access_request_item_id");
+CREATE INDEX IF NOT EXISTS "idx_arie_access_request_id_status" ON "access_request_item_executions" ("access_request_id","status");
+CREATE INDEX IF NOT EXISTS "fk_access_request_items_access_request_id" ON "access_request_items" ("access_request_id");
+CREATE INDEX IF NOT EXISTS "ix_access_request_items_target" ON "access_request_items" ("target_id","target_type");
+CREATE INDEX IF NOT EXISTS "idx_ar_requester_status_created" ON "access_requests" ("requester_identity_id","status","created_at");
+CREATE INDEX IF NOT EXISTS "idx_ar_status_updated" ON "access_requests" ("status","updated_at");
+CREATE INDEX IF NOT EXISTS "ix_access_review_items_root" ON "access_review_items" ("review_id","storage_root_id");
+CREATE INDEX IF NOT EXISTS "ix_access_reviews_status" ON "access_reviews" ("status","created_at");
+CREATE INDEX IF NOT EXISTS "ix_data_indicator_history_day" ON "data_indicator_history" ("taken_on");
+CREATE INDEX IF NOT EXISTS "idx_dem_identity_source" ON "directory_effective_memberships" ("identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_dem_group" ON "directory_effective_memberships" ("directory_group_id");
+CREATE INDEX IF NOT EXISTS "idx_dem_user_group" ON "directory_effective_memberships" ("directory_user_id","directory_group_id");
+CREATE INDEX IF NOT EXISTS "idx_dem_snapshot_user" ON "directory_effective_memberships" ("snapshot_id","directory_user_id");
+CREATE INDEX IF NOT EXISTS "idx_dem_snapshot_group" ON "directory_effective_memberships" ("snapshot_id","directory_group_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_group_members_user" ON "directory_group_members" ("directory_user_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_groups_identity_usn" ON "directory_groups" ("identity_source_id","usn_changed");
+CREATE INDEX IF NOT EXISTS "idx_directory_groups_identity_when_changed" ON "directory_groups" ("identity_source_id","when_changed");
+CREATE INDEX IF NOT EXISTS "idx_dg_source_dn" ON "directory_groups" ("identity_source_id","dn");
+CREATE INDEX IF NOT EXISTS "idx_dg_source_name" ON "directory_groups" ("identity_source_id","name");
+CREATE INDEX IF NOT EXISTS "idx_dg_source_code" ON "directory_groups" ("identity_source_id","code");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_groups_lookup" ON "directory_snapshot_groups" ("snapshot_id","name","code");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_groups_snapshot_source" ON "directory_snapshot_groups" ("snapshot_id","identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_groups_usn" ON "directory_snapshot_groups" ("snapshot_id","usn_changed");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_groups_when_changed" ON "directory_snapshot_groups" ("snapshot_id","when_changed");
+CREATE INDEX IF NOT EXISTS "idx_dsg_snapshot_dn" ON "directory_snapshot_groups" ("snapshot_id","dn");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_memberships_group" ON "directory_snapshot_memberships" ("snapshot_id","group_external_id","member_type");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_memberships_member" ON "directory_snapshot_memberships" ("snapshot_id","member_external_id","member_type");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_memberships_snapshot_source" ON "directory_snapshot_memberships" ("snapshot_id","identity_source_id");
+CREATE INDEX IF NOT EXISTS "ix_dsm_member" ON "directory_snapshot_memberships" ("snapshot_id","member_external_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_users_lookup" ON "directory_snapshot_users" ("snapshot_id","username","upn","email");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_users_snapshot_source" ON "directory_snapshot_users" ("snapshot_id","identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_users_usn" ON "directory_snapshot_users" ("snapshot_id","usn_changed");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshot_users_when_changed" ON "directory_snapshot_users" ("snapshot_id","when_changed");
+CREATE INDEX IF NOT EXISTS "idx_dsu_snapshot_active_dn" ON "directory_snapshot_users" ("snapshot_id","is_active","dn");
+CREATE INDEX IF NOT EXISTS "idx_dsu_snapshot_dn" ON "directory_snapshot_users" ("snapshot_id","dn");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshots_id_source" ON "directory_snapshots" ("id","identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshots_source_status_created" ON "directory_snapshots" ("identity_source_id","status","created_at");
+CREATE INDEX IF NOT EXISTS "idx_directory_snapshots_correlation_id" ON "directory_snapshots" ("correlation_id");
+CREATE INDEX IF NOT EXISTS "fk_directory_users_ou_id" ON "directory_users" ("ou_id");
+CREATE INDEX IF NOT EXISTS "idx_directory_users_identity_usn" ON "directory_users" ("identity_source_id","usn_changed");
+CREATE INDEX IF NOT EXISTS "idx_directory_users_identity_when_changed" ON "directory_users" ("identity_source_id","when_changed");
+CREATE INDEX IF NOT EXISTS "idx_du_source_dn" ON "directory_users" ("identity_source_id","dn");
+CREATE INDEX IF NOT EXISTS "idx_du_source_username" ON "directory_users" ("identity_source_id","username");
+CREATE INDEX IF NOT EXISTS "idx_du_source_upn" ON "directory_users" ("identity_source_id","upn");
+CREATE INDEX IF NOT EXISTS "idx_du_source_email" ON "directory_users" ("identity_source_id","email");
+CREATE INDEX IF NOT EXISTS "ix_extension_deliveries_key_at" ON "extension_deliveries" ("ext_key","created_at");
+CREATE INDEX IF NOT EXISTS "ix_folder_tags_tag" ON "folder_tags" ("tag_id");
+CREATE INDEX IF NOT EXISTS "ix_folder_tags_policy" ON "folder_tags" ("policy_id");
+CREATE INDEX IF NOT EXISTS "fk_governance_alerts_zone_id" ON "governance_alerts" ("zone_id");
+CREATE INDEX IF NOT EXISTS "fk_governance_alerts_identity_source_id" ON "governance_alerts" ("identity_source_id");
+CREATE INDEX IF NOT EXISTS "fk_governance_alerts_acknowledged_by" ON "governance_alerts" ("acknowledged_by");
+CREATE INDEX IF NOT EXISTS "idx_governance_alerts_scope" ON "governance_alerts" ("scope_type","scope_id","status","severity");
+CREATE INDEX IF NOT EXISTS "idx_governance_alerts_root" ON "governance_alerts" ("storage_root_id","status","severity");
+CREATE INDEX IF NOT EXISTS "idx_governance_alerts_endpoint" ON "governance_alerts" ("storage_endpoint_id","status","severity");
+CREATE INDEX IF NOT EXISTS "idx_governance_alerts_type" ON "governance_alerts" ("alert_type","status");
+CREATE INDEX IF NOT EXISTS "idx_governance_alerts_last_seen" ON "governance_alerts" ("last_seen_at");
+CREATE INDEX IF NOT EXISTS "idx_governance_health_events_entity_time" ON "governance_health_events" ("entity_type","entity_id","checked_at");
+CREATE INDEX IF NOT EXISTS "idx_governance_health_events_status_time" ON "governance_health_events" ("status","severity","checked_at");
+CREATE INDEX IF NOT EXISTS "idx_governance_health_events_check_time" ON "governance_health_events" ("entity_type","check_type","checked_at");
+CREATE INDEX IF NOT EXISTS "idx_governance_health_events_job" ON "governance_health_events" ("job_id");
+CREATE INDEX IF NOT EXISTS "ix_governance_policy_hits_root" ON "governance_policy_hits" ("storage_root_id");
+CREATE INDEX IF NOT EXISTS "ix_guardian_substitutes_identity" ON "guardian_substitutes" ("identity_id","ends_at");
+CREATE INDEX IF NOT EXISTS "ix_guardian_substitutes_substitute" ON "guardian_substitutes" ("substitute_identity_id","ends_at");
+CREATE INDEX IF NOT EXISTS "idx_identities_source_username" ON "identities" ("source_id","username");
+CREATE INDEX IF NOT EXISTS "idx_identity_active" ON "identities" ("is_active");
+CREATE INDEX IF NOT EXISTS "idx_identity_email" ON "identities" ("email");
+CREATE INDEX IF NOT EXISTS "idx_identity_auth_source" ON "identities" ("auth_source");
+CREATE INDEX IF NOT EXISTS "idx_identities_external_id" ON "identities" ("external_id");
+CREATE INDEX IF NOT EXISTS "idx_identities_type" ON "identities" ("type");
+CREATE INDEX IF NOT EXISTS "fk_identity_bindings_directory_user_id" ON "identity_bindings" ("directory_user_id");
+CREATE INDEX IF NOT EXISTS "idx_identity_roles_identity_id" ON "identity_roles" ("identity_id");
+CREATE INDEX IF NOT EXISTS "idx_identity_roles_directory_group_id" ON "identity_roles" ("directory_group_id");
+CREATE INDEX IF NOT EXISTS "idx_identity_roles_role_id" ON "identity_roles" ("role_id");
+CREATE INDEX IF NOT EXISTS "idx_identity_sources_active" ON "identity_sources" ("is_active");
+CREATE INDEX IF NOT EXISTS "idx_identity_sources_bind_password_ref" ON "identity_sources" ("bind_password_ref");
+CREATE INDEX IF NOT EXISTS "idx_identity_sources_auth_route" ON "identity_sources" ("type","is_active","auth_enabled","auth_priority","id");
+CREATE INDEX IF NOT EXISTS "idx_identity_sources_external_id" ON "identity_sources" ("external_id");
+CREATE INDEX IF NOT EXISTS "idx_infra_check_history_component" ON "infra_check_history" ("component","checked_at");
+CREATE INDEX IF NOT EXISTS "idx_infra_check_history_checked_at" ON "infra_check_history" ("checked_at");
+CREATE INDEX IF NOT EXISTS "fk_provisioning_jobs_identity_source" ON "provisioning_jobs" ("identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_jobs_root_status" ON "provisioning_jobs" ("storage_root_access_profile_id","status");
+CREATE INDEX IF NOT EXISTS "idx_provisioning_jobs_type_action" ON "provisioning_jobs" ("job_type","action");
+CREATE INDEX IF NOT EXISTS "idx_provisioning_status_created" ON "provisioning_jobs" ("status","created_at");
+CREATE INDEX IF NOT EXISTS "ix_remediations_root" ON "sensitivity_remediations" ("storage_root_id","status");
+CREATE INDEX IF NOT EXISTS "ix_remediations_due" ON "sensitivity_remediations" ("status","due_at");
+CREATE INDEX IF NOT EXISTS "fk_sso_providers_identity_source_id" ON "sso_providers" ("identity_source_id");
+CREATE INDEX IF NOT EXISTS "fk_storage_endpoints_identity_source_id" ON "storage_endpoints" ("identity_source_id");
+CREATE INDEX IF NOT EXISTS "idx_storage_endpoint_type" ON "storage_endpoints" ("endpoint_type");
+CREATE INDEX IF NOT EXISTS "idx_storage_endpoints_zone" ON "storage_endpoints" ("zone_id");
+CREATE INDEX IF NOT EXISTS "ix_srae_principal" ON "storage_root_acl_entries" ("principal_key","storage_root_id");
+CREATE INDEX IF NOT EXISTS "ix_srae_root" ON "storage_root_acl_entries" ("storage_root_id");
+CREATE INDEX IF NOT EXISTS "ix_quota_requests_root" ON "storage_root_quota_requests" ("storage_root_id","status");
+CREATE INDEX IF NOT EXISTS "ix_quota_requests_status" ON "storage_root_quota_requests" ("status","created_at");
+CREATE INDEX IF NOT EXISTS "idx_root_roles_identity" ON "storage_root_roles" ("identity_id");
+CREATE INDEX IF NOT EXISTS "fk_root_roles_assigned_by" ON "storage_root_roles" ("assigned_by");
+CREATE INDEX IF NOT EXISTS "idx_srr_root_role" ON "storage_root_roles" ("root_id","role");
+CREATE INDEX IF NOT EXISTS "ix_storage_root_sensitivity_flagged" ON "storage_root_sensitivity" ("files_flagged");
+CREATE INDEX IF NOT EXISTS "fk_storage_root_tags_tag_id" ON "storage_root_tags" ("tag_id");
+CREATE INDEX IF NOT EXISTS "idx_storage_roots_parent" ON "storage_roots" ("parent_storage_root_id");
+CREATE INDEX IF NOT EXISTS "idx_storage_roots_endpoint" ON "storage_roots" ("storage_endpoint_id");
+CREATE INDEX IF NOT EXISTS "ix_user_notifications_unread" ON "user_notifications" ("identity_id","read_at","id");
+CREATE INDEX IF NOT EXISTS "idx_zone_policy_enabled_mode" ON "zone_provisioning_policy" ("enabled","policy_mode");

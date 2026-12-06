@@ -232,21 +232,21 @@ class GovernanceAlertsRepo(SQLViewRepo):
                   :now,
                   :metadata_json
                 )
-                ON DUPLICATE KEY UPDATE
-                  severity = VALUES(severity),
-                  status = IF(status = 'acknowledged', 'acknowledged', 'open'),
-                  title = VALUES(title),
-                  message = VALUES(message),
-                  source_type = VALUES(source_type),
-                  source_id = VALUES(source_id),
-                  zone_id = VALUES(zone_id),
-                  storage_endpoint_id = VALUES(storage_endpoint_id),
-                  storage_root_id = VALUES(storage_root_id),
-                  identity_source_id = VALUES(identity_source_id),
-                  correlation_id = VALUES(correlation_id),
-                  last_seen_at = VALUES(last_seen_at),
+                ON CONFLICT (alert_key) DO UPDATE SET
+                  severity = EXCLUDED.severity,
+                  status = CASE WHEN governance_alerts.status = 'acknowledged' THEN 'acknowledged' ELSE 'open' END,
+                  title = EXCLUDED.title,
+                  message = EXCLUDED.message,
+                  source_type = EXCLUDED.source_type,
+                  source_id = EXCLUDED.source_id,
+                  zone_id = EXCLUDED.zone_id,
+                  storage_endpoint_id = EXCLUDED.storage_endpoint_id,
+                  storage_root_id = EXCLUDED.storage_root_id,
+                  identity_source_id = EXCLUDED.identity_source_id,
+                  correlation_id = EXCLUDED.correlation_id,
+                  last_seen_at = EXCLUDED.last_seen_at,
                   resolved_at = NULL,
-                  metadata_json = VALUES(metadata_json)
+                  metadata_json = EXCLUDED.metadata_json
                 """
             ),
             params,
@@ -416,18 +416,18 @@ class GovernanceAlertsRepo(SQLViewRepo):
                 for r in self._all(
                     """
                     SELECT
-                      JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.username')) AS username,
-                      JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.display_name')) AS display_name,
+                      (CAST(ar.requested_principal_json AS JSONB) #>> '{username}') AS username,
+                      (CAST(ar.requested_principal_json AS JSONB) #>> '{display_name}') AS display_name,
                       ari.permission
                     FROM access_requests ar
                     JOIN access_request_items ari ON ari.access_request_id = ar.id
                     WHERE LOWER(ar.status) IN ('approved', 'executed')
                       AND ar.revoked_at IS NULL
                       AND ari.target_type = 'storage_root' AND ari.target_id = :root_id
-                      AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+                      AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
                       -- Approved after the last inventory: its copy of the group cannot show this member yet
                       AND (ar.decided_at IS NULL OR :last_inventory IS NULL OR ar.decided_at <= :last_inventory)
-                      AND LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ar.requested_principal_json, '$.type')), 'user')) = 'user'
+                      AND LOWER(COALESCE((CAST(ar.requested_principal_json AS JSONB) #>> '{type}'), 'user')) = 'user'
                     """,
                     {"root_id": root_id, "last_inventory": last_inventory},
                 )

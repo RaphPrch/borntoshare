@@ -67,9 +67,9 @@ class StorageRootAccessProfilesRepo:
         self.db.execute(
             text(
                 """
-                INSERT IGNORE INTO storage_root_access_profiles (storage_root_id, access_level_code, group_name, status)
-                VALUES (:storage_root_id, :access_level_code, :group_name, 'PENDING')
-                """
+                INSERT INTO storage_root_access_profiles (storage_root_id, access_level_code, group_name, status)
+                VALUES (:storage_root_id, :access_level_code, :group_name, 'PENDING') ON CONFLICT DO NOTHING
+"""
             ),
             {"storage_root_id": int(storage_root_id), "access_level_code": level, "group_name": str(group_name).strip()},
         )

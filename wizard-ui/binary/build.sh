@@ -11,6 +11,6 @@ podman run --rm -v "$PWD/wizard-ui:/src:ro,z" -v "$PWD/dist:/out:z" docker.io/li
   cp -r /src /tmp/w && cd /tmp/w
   python3.12 -m PyInstaller --onefile --name b2s-wizard --log-level WARN \
     --add-data backend/app/static:backend/app/static --add-data backend/app/sql:backend/app/sql \
-    --collect-submodules uvicorn --collect-all mysql.connector binary/entry.py
+    --collect-submodules uvicorn --collect-all psycopg2 binary/entry.py
   install -m 0755 dist/b2s-wizard /out/b2s-wizard'
 echo "dist/b2s-wizard : $(du -h dist/b2s-wizard | cut -f1)"

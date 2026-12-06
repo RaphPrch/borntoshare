@@ -62,7 +62,7 @@ fi
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
 if [ -n "$FIVES" ] && [ "${FORCE:-0}" != "1" ]; then
   running=$(echo "SELECT COUNT(*) FROM scan_runs WHERE status = 'running'" \
-    | b2s_db b2s_db_fives "$(env_value FIVES_DB_USER b2s_fives)" mariadb -N "$(env_value FIVES_DB_NAME b2s_fives)" 2>/dev/null || echo 0)
+    | b2s_db b2s_db_fives "$(env_value FIVES_DB_USER b2s_fives)" psql -At "$(env_value FIVES_DB_NAME b2s_fives)" 2>/dev/null || echo 0)
   if [ "${running:-0}" -gt 0 ]; then
     echo "Une mesure 5S est en cours ($running) : le déploiement la couperait. Attendez sa fin, ou relancez avec FORCE=1 make deploy." >&2
     exit 2
@@ -70,23 +70,23 @@ if [ -n "$FIVES" ] && [ "${FORCE:-0}" != "1" ]; then
 fi
 
 # ---- database packs ---------------------------------------------------------------------------------------------
-# Schema changes with the migration account only (the accounts of the services only read and write)
+# Schema changes with the migration account only (the accounts of the services only read and write). Every pack is
+# idempotent: all of them are replayed, in the order of the wizard (wizard-ui/backend/app/migrations_runner.py)
 MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
-PACKS="135_access_expiry_schedule 136_storage_root_acl_exceptions 137_close_phantom_revoke_requests 138_tag_family 139_access_request_permission_change 140_identity_source_ldap_settings 141_secret_items 142_worker_agent_token 143_identity_source_flavor 144_integrity 145_dfs_read_schedule 146_access_request_justification 147_extensions 148_notification_log 149_storage_root_sensitivity 150_governance_policies 151_policy_jobs 152_sensitivity_ignores 153_guardian_substitutes 154_storage_root_quotas 155_content_history_remediations 156_folder_scans_duplicates 157_licenses_features 158_scan_progress 159_simplify_tables 160_auto_tags 161_user_notifications 162_folder_tags 163_local_password_change 164_access_reviews 165_request_item_target_index 166_access_explorer 167_indicator_history"
-# Views whose definition changed since the installation: replayed too (CREATE OR REPLACE)
-VIEWS="141_views_workflow 141_views_naming_policy_effective 142_views_zone_policy"
+SQL=wizard-ui/backend/app/sql
+packs() { # database, pack files in order
+  local database=$1; shift
+  { echo "SET client_min_messages = warning;"; cat "$@"; } \
+    | b2s_db b2s_db_migrate "$MIGRATE_USER" psql -q -v ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
+}
 phase database "compte $MIGRATE_USER${FIVES:+, module 5S}"
-for pack in $PACKS; do
-  b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "$(env_value DB_NAME borntoshare)" < "wizard-ui/backend/app/sql/schema/$pack.sql" >/dev/null
-done
-for view in $VIEWS; do
-  b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "$(env_value DB_NAME borntoshare)" < "wizard-ui/backend/app/sql/views/$view.sql" >/dev/null
-done
+VIEWS_FIRST="010_views_base 011_views_context 011b_views_effective_access 012_views_dashboard"
+views=(); for v in $VIEWS_FIRST; do views+=("$SQL/views/$v.sql"); done
+for f in "$SQL"/views/*.sql; do case " $VIEWS_FIRST " in *" $(basename "$f" .sql) "*) ;; *) views+=("$f") ;; esac; done
+packs "$(env_value DB_NAME borntoshare)" "$SQL"/schema/*.sql "${views[@]}" "$SQL"/indexes/*.sql
+packs "$(env_value LOGGING_DB_NAME borntoshare_logging)" "$SQL"/logging/schema/*.sql "$SQL"/logging/indexes/*.sql
 if [ -n "$FIVES" ]; then
-  FIVES_DB="$(env_value FIVES_DB_NAME)"
-  for pack in wizard-ui/backend/app/sql/fives/*.sql; do b2s_db b2s_db_migrate "$MIGRATE_USER" mariadb "${FIVES_DB:-b2s_fives}" < "$pack" >/dev/null; done
-  # No more inventory database (the inventory is in fives-analytics, DuckDB): its packs create nothing, an older
-  # installation keeps it empty, a new one has none
+  packs "$(env_value FIVES_DB_NAME b2s_fives)" "$SQL"/fives/*.sql
 fi
 
 # ---- rollback point ---------------------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ if [ "$MODE" = native ]; then
   # fives-analytics on the database server, pushed before the units start (here: the unit b2s-analytics)
   if [ -n "$FIVES" ] && [ -n "$ANALYTICS_HOST" ]; then scripts/analytics/push.sh; fi
   as_root scripts/native/install-services.sh services
-  # The inventory copied from MariaDB once, or given back by make restore (the module waits for it at its start)
+  # fives-analytics ready, its inventory given back by make restore (the module waits for it at its start)
   if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
 else
   phase services "build + recreate: $SERVICES"
@@ -123,8 +123,7 @@ else
   $COMPOSE build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
-  # fives-analytics before the module (it reads and writes its inventory there), then its inventory copied from
-  # MariaDB once (checked by counts, marked in b2s_fives)
+  # fives-analytics before the module (it reads and writes its inventory there)
   if [ -n "$FIVES" ]; then
     if [ -z "$ANALYTICS_HOST" ]; then
       $COMPOSE up -d --force-recreate --no-deps fives-analytics

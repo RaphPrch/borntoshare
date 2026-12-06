@@ -30,9 +30,9 @@ def push(db: Session, identity_ids: Iterable[Any], key: str, *, kind: str, title
             result = db.execute(
                 text(
                     """
-                    INSERT IGNORE INTO user_notifications (identity_id, notice_key, kind, severity, title, body, link)
-                    VALUES (:identity, :key, :kind, :severity, :title, :body, :link)
-                    """
+                    INSERT INTO user_notifications (identity_id, notice_key, kind, severity, title, body, link)
+                    VALUES (:identity, :key, :kind, :severity, :title, :body, :link) ON CONFLICT DO NOTHING
+"""
                 ),
                 {
                     "identity": identity_id, "key": key[:190], "kind": kind if kind in KINDS else "alert",
@@ -59,7 +59,7 @@ def guardians_of(db: Session, root_id: int) -> list[int]:
                 UNION
                 SELECT gs.substitute_identity_id FROM storage_root_roles srr
                 JOIN guardian_substitutes gs ON gs.identity_id = srr.identity_id AND gs.revoked_at IS NULL
-                  AND gs.starts_at <= UTC_TIMESTAMP() AND gs.ends_at > UTC_TIMESTAMP()
+                  AND gs.starts_at <= LOCALTIMESTAMP AND gs.ends_at > LOCALTIMESTAMP
                 WHERE srr.root_id = :root AND LOWER(srr.role) = 'guardian'
                 """
             ),
@@ -114,7 +114,7 @@ def mark_read(db: Session, identity_id: int, ids: list[int] | None) -> int:
         where += f" AND id IN ({', '.join(f':i{n}' for n in range(len(clean)))})"
         params.update({f"i{n}": value for n, value in enumerate(clean)})
     try:
-        result = db.execute(text(f"UPDATE user_notifications SET read_at = UTC_TIMESTAMP() WHERE {where}"), params)
+        result = db.execute(text(f"UPDATE user_notifications SET read_at = LOCALTIMESTAMP WHERE {where}"), params)
         db.commit()
         return int(result.rowcount or 0)
     except Exception:
@@ -168,7 +168,7 @@ def tell_requester(db: Session, task: str, root_id: int, *, ok: bool, detail: st
 def purge_read(db: Session, days: int = 90) -> int:
     """Notices read more than `days` ago are deleted (unread ones stay, whatever their age). Never raises."""
     try:
-        result = db.execute(text("DELETE FROM user_notifications WHERE read_at IS NOT NULL AND read_at < UTC_TIMESTAMP() - INTERVAL :days DAY"),
+        result = db.execute(text("DELETE FROM user_notifications WHERE read_at IS NOT NULL AND read_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day')"),
                             {"days": max(1, int(days))})
         db.commit()
         return int(result.rowcount or 0)
@@ -203,7 +203,7 @@ def pulse(db: Session, identity_id: int | None, *, admin: bool) -> dict[str, Any
         out["requests_stamp"] = f"{stamp[0]}|{stamp[1]}" if stamp else None
         if admin:
             alerts = db.execute(text(
-                "SELECT COUNT(*), MAX(updated_at), SUM(status = 'open' AND severity IN ('critical', 'high')) FROM governance_alerts")).first()
+                "SELECT COUNT(*), MAX(updated_at), SUM(CASE WHEN status = 'open' AND severity IN ('critical', 'high') THEN 1 ELSE 0 END) FROM governance_alerts")).first()
             out["alerts_stamp"] = f"{alerts[0]}|{alerts[1]}" if alerts else None
             out["critical_open"] = int((alerts[2] if alerts else 0) or 0)
     except Exception:

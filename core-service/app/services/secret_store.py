@@ -78,7 +78,7 @@ def store(db: Session, name: str, value: str) -> str:
         text(
             """
             INSERT INTO secret_items (ref, name, iv, ciphertext, key_id) VALUES (:ref, :name, :iv, :ciphertext, 'master')
-            ON DUPLICATE KEY UPDATE iv = VALUES(iv), ciphertext = VALUES(ciphertext)
+            ON CONFLICT (ref) DO UPDATE SET iv = EXCLUDED.iv, ciphertext = EXCLUDED.ciphertext
             """
         ),
         {"ref": ref, "name": name, "iv": iv, "ciphertext": ciphertext},
@@ -117,7 +117,7 @@ _UNUSED = """
 def store_unshared(db: Session, name: str, value: str) -> str:
     """Store a typed password without touching one in use: names come from the host, which objects share."""
     # Passwords typed for a test, or replaced by a new one, and never used since
-    db.execute(text(f"DELETE FROM secret_items WHERE updated_at < NOW() - INTERVAL 1 DAY AND {_UNUSED.format(ref='secret_items.ref')}"))
+    db.execute(text(f"DELETE FROM secret_items WHERE updated_at < NOW() - INTERVAL '1 days' AND {_UNUSED.format(ref='secret_items.ref')}"))
     ref = build_ref(name)
     unused = db.execute(text(f"SELECT {_UNUSED.format(ref=':ref')}"), {"ref": ref}).scalar()
     return store(db, name if unused else f"{name}-{uuid.uuid4().hex[:8]}", value)

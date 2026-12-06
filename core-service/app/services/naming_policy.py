@@ -524,9 +524,9 @@ def save_policy_row(db: Session, scope_type: str, scope_id: int, values: dict) -
                                          max_sam_length, replace_map_json, rootcode_strategy)
             VALUES (:scope_type, :scope_id, :override_enabled, :group_prefix, :template, :normalize_uppercase, :max_sam_length,
                     :replace_map_json, :rootcode_strategy)
-            ON DUPLICATE KEY UPDATE override_enabled = VALUES(override_enabled), group_prefix = VALUES(group_prefix),
-              template = VALUES(template), normalize_uppercase = VALUES(normalize_uppercase), max_sam_length = VALUES(max_sam_length),
-              replace_map_json = VALUES(replace_map_json), rootcode_strategy = VALUES(rootcode_strategy), updated_at = CURRENT_TIMESTAMP
+            ON CONFLICT (scope_type, scope_id) DO UPDATE SET override_enabled = EXCLUDED.override_enabled, group_prefix = EXCLUDED.group_prefix,
+              template = EXCLUDED.template, normalize_uppercase = EXCLUDED.normalize_uppercase, max_sam_length = EXCLUDED.max_sam_length,
+              replace_map_json = EXCLUDED.replace_map_json, rootcode_strategy = EXCLUDED.rootcode_strategy, updated_at = CURRENT_TIMESTAMP
             """
         ),
         params,

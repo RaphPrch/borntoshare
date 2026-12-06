@@ -80,7 +80,7 @@ def verdict(db: Session, source_id: int | None, ou_dn: str | None) -> dict[str, 
         job = db.execute(text("""
             SELECT status, error_code, finished_at FROM provisioning_jobs
             WHERE action = 'grant_ad_access' AND status IN ('SUCCEEDED', 'FAILED')
-              AND LOWER(JSON_VALUE(payload_json, '$.payload.target_ou_dn')) = :ou
+              AND LOWER((CAST(payload_json AS JSONB) #>> '{payload,target_ou_dn}')) = :ou
             ORDER BY id DESC LIMIT 1"""), {"ou": ou_dn.strip().lower()}).mappings().first()
     except Exception:
         db.rollback()

@@ -19,7 +19,9 @@ class _Db:
 
 
 def _deadlock():
-    return OperationalError("INSERT INTO directory_snapshot_memberships", {}, Exception(1213, "Deadlock found"))
+    error = Exception("deadlock detected")
+    error.pgcode = "40P01"
+    return OperationalError("INSERT INTO directory_snapshot_memberships", {}, error)
 
 
 def _run(monkeypatch, failures: int, error=_deadlock):

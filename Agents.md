@@ -2,7 +2,7 @@
 
 ## Project: BornToShare
 
-BornToShare is a data governance application with a SvelteKit frontend (which also acts as the API gateway), FastAPI services (auth, core, capsule-runner, wizard), MariaDB, Keycloak/AD/local authentication, and capsule-based execution.
+BornToShare is a data governance application with a SvelteKit frontend (which also acts as the API gateway), FastAPI services (auth, core, capsule-runner, wizard), PostgreSQL, Keycloak/AD/local authentication, and capsule-based execution.
 
 ## Working rules
 
@@ -83,11 +83,13 @@ Capsules:
 - Job queue: Dramatiq over Redis. Redis is a service of the root `podman-compose.yml`, password-protected (podman secret `b2s_redis`, read through `REDIS_PASSWORD_FILE`), with no published port, on the `b2s-jobs` network shared only by core-service (publishes jobs) and capsule-runner (Dramatiq worker).
 - Never put passwords on a command line: Samba tools (smbclient, smbcacls, rpcclient) go through `run_samba` (`capsule-runner/app/shared/samba_auth.py`), which uses a temporary auth file.
 
-Database (MariaDB, SQL packs in `wizard-ui/backend/app/sql/`):
+Database (PostgreSQL 17, driver psycopg2, SQL packs in `wizard-ui/backend/app/sql/`):
+- Write PostgreSQL: `ON CONFLICT (key) DO UPDATE` (qualify the columns of the target in its expressions), `RETURNING id` (never `lastrowid`), `LOCALTIMESTAMP` for « now » (sessions are UTC, columns are naive `TIMESTAMP` in UTC), `(:n * INTERVAL '1 day')`, `CAST(col AS JSONB) #>> '{a,b}'` for JSON stored as `TEXT` (double the braces in an f-string), advisory locks (`app/services/named_lock.py`). Text columns are `CITEXT` (comparisons case-insensitive), flags `SMALLINT` 0/1 (`IntBool` in the ORM, a Python bool is sent as 1/0).
+- A failed statement aborts the whole transaction in PostgreSQL: never swallow a SQL error and go on with the same session (rollback, or a `begin_nested()` savepoint around a best-effort statement).
 - The 5S module (`fives-service/`, `fives-scanner/`, `wizard-ui/backend/app/sql/fives*/`) is licensed and lives in its own private repository: it is gitignored here and must never be committed to this public repository. Its screens (`frontend-service/src/routes/(app)/five-s`) are versioned here.
 - Passwords are podman secrets mounted as files (`NAME_FILE`, read by `secret_files.py`, the same file in every service), never in `.env`. SQL accounts: `b2s_migrate` (schema, packs), `b2s_core` and `b2s_fives` (read/write only): a runtime CREATE/ALTER fails, put it in a pack.
 - There is no Alembic. `wizard-ui/backend/app/migrations_runner.py` applies `schema/` → `views/` → `indexes/`; the logging DB has its own `logging/schema` + `logging/indexes`. Every file must be idempotent: the runner re-applies the whole pack.
-- Tables: `CREATE TABLE IF NOT EXISTS`; indexes: `CREATE INDEX IF NOT EXISTS` in `indexes/020_indexes.sql`.
+- Tables, unique keys, foreign keys (in `DO $$ … EXCEPTION WHEN duplicate_object` blocks) and `b2s_touch` triggers (the former `ON UPDATE CURRENT_TIMESTAMP`): `schema/010_schema.sql`; initial rows: `schema/020_seed.sql` (`ON CONFLICT DO NOTHING`); other indexes: `CREATE INDEX IF NOT EXISTS` in `indexes/020_indexes.sql`. `scripts/deploy.sh` replays every pack in one transaction per database.
 - Before v1 there are no migrations: the pack describes the whole schema and the database is recreated from it (re-run the wizard on an empty database). Removing an object = deleting its definition.
 - Only create a view that code reads; `core-service/app/core/db.py` lists the views and columns checked at startup.
 - Access groups (`storage_root_access_profiles`): one AD group per storage root and level (READ/WRITE), created on the first approved request for that level, then reused (only members are added). No `access_profiles` catalog, no zone-level templates.

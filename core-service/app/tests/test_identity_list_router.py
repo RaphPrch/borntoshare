@@ -380,7 +380,7 @@ def test_update_identity_user_supports_application_role_and_active_flag(monkeypa
     assert data["is_active"] is False
     assert db.commit_calls == 1
     assert any("UPDATE identities" in sql and "status = :status" in sql for sql, _ in db.calls)
-    assert any("DELETE ir" in sql and "FROM identity_roles ir" in sql for sql, _ in db.calls)
+    assert any("DELETE FROM identity_roles" in sql and "FROM identity_roles ir" in sql for sql, _ in db.calls)
     assert any("INSERT INTO identity_roles" in sql for sql, _ in db.calls)
     assert any(entry.get("action") == "identity.application_role_updated" for entry in logged)
 

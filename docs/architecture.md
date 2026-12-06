@@ -13,7 +13,7 @@
 | fives-service | `b2s-fives-service` (Python, FastAPI) | 8000, interne | app, data | Module 5S (sous licence, profil `fives`) : API `/modules/fives/*` derrière le BFF |
 | fives-scanner | `b2s-fives-scanner` (Python) | aucun | app, data | Module 5S : parcourt les dossiers sur leurs serveurs Windows (WinRM), déplace doublons et archives |
 | mailpit | `axllent/mailpit` | 1025 interne, 8025 publié | app | Laboratoire seulement (profil `mail`) : reçoit les e-mails sans les envoyer |
-| MariaDB | externe | 3306 | — | Bases `borntoshare` (données), `borntoshare_logging` (audit chaîné), `b2s_fives` et `b2s_fives_inventory` (module 5S) |
+| PostgreSQL 17 | externe | 5432 | — | Bases `borntoshare` (données), `borntoshare_logging` (audit chaîné), `b2s_fives` (module 5S) |
 
 Le worker est le **seul** conteneur qui modifie l'AD, et le seul avec le scanner du module 5S à agir sur les
 serveurs. core-service ne parle jamais à l'AD : il publie un travail, le worker l'exécute avec le compte de service
@@ -45,13 +45,13 @@ flowchart TB
   core & auth & worker --> redis
   worker --> core
   core --> worker
-  core & wizard --> mariadb[(MariaDB :3306)]
+  core & wizard --> postgres[(PostgreSQL :5432)]
   worker --> ad[[AD, serveurs, DFS]]
   auth --> ad
   auth --> kc[[Keycloak]]
 ```
 
-- `b2s-app` : réseau des services ; c'est par lui que les conteneurs sortent vers l'extérieur (MariaDB, AD, Keycloak).
+- `b2s-app` : réseau des services ; c'est par lui que les conteneurs sortent vers l'extérieur (PostgreSQL, AD, Keycloak).
 - `b2s-jobs` (interne, sans sortie) : Redis n'est joignable que par auth-service, core-service et capsule-runner.
 - `b2s-data` (interne) : réservé aux échanges avec une base hébergée dans un conteneur sur le même hôte.
 
@@ -67,8 +67,8 @@ flowchart TB
 | capsule-runner | Redis | 6379 base 2 | Lecture des travaux | Mot de passe Redis |
 | capsule-runner | core-service | 8000 `/api/internal/*` | Début et fin de travail, résolution d'un secret, DNS des domaines | Jeton interne |
 | core-service | capsule-runner | 8443 (HTTPS) ou 8080 | Agent : santé du worker | Identifiants d'agent |
-| core-service, wizard-ui | MariaDB | 3306 | Données et audit | Compte SQL de l'application |
-| fives-service, fives-scanner | MariaDB | 3306 | Bases du module 5S | Compte SQL `b2s_fives` |
+| core-service, wizard-ui | PostgreSQL | 5432 | Données et audit | Compte SQL de l'application |
+| fives-service, fives-scanner | PostgreSQL | 5432 | Base du module 5S | Compte SQL `b2s_fives` |
 | fives-service, fives-scanner | core-service | 8000 `/api/internal/*` | Dossiers, comptes, résultats des mesures | Jeton interne |
 
 ## Flux à ouvrir vers l'extérieur
@@ -77,7 +77,7 @@ L'hôte BornToShare doit pouvoir joindre :
 
 | Destination | Port | Protocole | Utilisé par | Pour |
 |---|---|---|---|---|
-| MariaDB | 3306/TCP | MySQL | core-service, wizard-ui | Données et journal d'audit |
+| PostgreSQL | 5432/TCP | PostgreSQL (SCRAM-SHA-256) | core-service, wizard-ui | Données et journal d'audit |
 | Contrôleurs de domaine | 636/TCP | LDAPS | worker, auth-service | Annuaire : lecture, groupes, membres ; connexion des utilisateurs |
 | Contrôleurs de domaine | 389/TCP | LDAP | worker (découverte) | Lecture du rootDSE ; le bind simple en clair est refusé par un AD durci |
 | Contrôleurs de domaine | 88/TCP+UDP | Kerberos | worker, fives-scanner | Tickets pour WinRM, test Kerberos |
@@ -94,7 +94,7 @@ seulement pendant l'installation. Rien d'autre n'est publié.
 ```mermaid
 flowchart LR
   users([Utilisateurs]) -- 443/3000 --> host[Hôte BornToShare]
-  host -- 3306 --> db[(MariaDB)]
+  host -- 5432 --> db[(PostgreSQL)]
   host -- 636, 389, 88, 53 --> dc[Contrôleurs de domaine]
   host -- 445, 5985 --> fs[Serveurs de fichiers]
   host -- 445 --> dfs[Serveurs racine DFS]
@@ -143,7 +143,7 @@ divergent pas, et un autre que chaque action est déclarée partout où elle doi
 
 ## Planificateur
 
-core-service exécute toutes les 30 s les tâches dues de `infra_schedules`. Un verrou MariaDB garantit qu'une
+core-service exécute toutes les 30 s les tâches dues de `infra_schedules`. Un verrou consultatif PostgreSQL garantit qu'une
 seule instance les lance.
 
 | Tâche | Intervalle par défaut | Rôle |

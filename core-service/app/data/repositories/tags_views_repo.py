@@ -37,7 +37,7 @@ class TagsViewsRepo(SQLViewRepo):
                 t.name,
                 t.color,
                 t.family,
-                COALESCE(u.tag_usage, 0) AS `usage`
+                COALESCE(u.tag_usage, 0) AS usage
             FROM tags t
             LEFT JOIN (
                 SELECT tag_id, COUNT(*) AS tag_usage
@@ -59,7 +59,7 @@ class TagsViewsRepo(SQLViewRepo):
                 t.name,
                 t.color,
                 t.family,
-                COALESCE(u.tag_usage, 0) AS `usage`
+                COALESCE(u.tag_usage, 0) AS usage
             FROM tags t
             LEFT JOIN (
                 SELECT tag_id, COUNT(*) AS tag_usage

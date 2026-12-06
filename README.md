@@ -41,7 +41,7 @@ flowchart LR
   core -- travaux --> redis[(Redis)]
   redis --> worker[capsule-runner<br/>actions AD, SMB, DFS]
   worker -- API interne --> core
-  core --> db[(MariaDB<br/>borntoshare + borntoshare_logging)]
+  core --> db[(PostgreSQL<br/>borntoshare + borntoshare_logging)]
   auth --> redis
   worker -- LDAPS, Kerberos, SMB, WinRM, DNS --> ad[[Active Directory<br/>serveurs de fichiers, DFS]]
   auth -- LDAPS --> ad
@@ -65,7 +65,8 @@ flowchart LR
 
 ## Démarrer
 
-1. Préparer une base MariaDB et un hôte Linux avec Podman : [docs/installation.md](docs/installation.md).
+1. Préparer un serveur PostgreSQL 17 (`scripts/db/prepare-postgres.sh`, ou à la main) et un hôte Linux avec Podman :
+   [docs/installation.md](docs/installation.md).
 2. `cp .env.example .env && chmod 600 .env`, puis renseigner chaque valeur.
 3. `make wizard` : le wizard crée les bases, le compte SQL de l'application et le premier administrateur.
 4. `make wizard-down`, puis `make up` : l'application répond sur `FRONTEND_PUBLIC_ORIGIN`.

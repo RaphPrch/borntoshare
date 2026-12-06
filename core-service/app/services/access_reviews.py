@@ -63,9 +63,9 @@ def open_review(db: Session, actor: ActorContext, *, name: str, root_ids: list[i
     now = _now()
     review_id = int(db.execute(text("""
         INSERT INTO access_reviews (name, status, scope_root_ids, due_at, created_by_identity_id, created_by, created_at)
-        VALUES (:name, 'open', :scope, :due, :by_id, :by, :now)"""), {
+        VALUES (:name, 'open', :scope, :due, :by_id, :by, :now) RETURNING id"""), {
         "name": name.strip()[:190], "scope": json.dumps(targets) if root_ids else None, "due": due_at,
-        "by_id": actor.identity_id, "by": actor.display_name, "now": now}).lastrowid)
+        "by_id": actor.identity_id, "by": actor.display_name, "now": now}).scalar_one())
     service = StorageRootPermissions(db)
     items = 0
     for root_id in targets:
@@ -75,8 +75,9 @@ def open_review(db: Session, actor: ActorContext, *, name: str, root_ids: list[i
             if not key:
                 continue
             db.execute(text("""
-                INSERT IGNORE INTO access_review_items (review_id, storage_root_id, person_key, username, display_name, level, via_json, revocable_request_ids)
-                VALUES (:review, :root, :key, :username, :name, :level, :via, :revocable)"""), {
+                INSERT INTO access_review_items (review_id, storage_root_id, person_key, username, display_name, level, via_json, revocable_request_ids)
+                VALUES (:review, :root, :key, :username, :name, :level, :via, :revocable) ON CONFLICT DO NOTHING
+"""), {
                 "review": review_id, "root": root_id, "key": key, "username": person.get("username"), "name": str(person.get("name") or key)[:255],
                 "level": person.get("level"), "via": json.dumps(person.get("via") or [], default=str)[:60000],
                 "revocable": ",".join(str(value) for value in person.get("revocable_request_ids") or [])[:500] or None})
@@ -95,9 +96,9 @@ def list_reviews(db: Session, actor: ActorContext) -> list[dict[str, Any]]:
         where, params = "WHERE i.storage_root_id IN :roots", {"roots": sorted(roots)}
     sql = f"""
         SELECT r.id, r.name, r.status, r.due_at, r.created_by, r.created_at, r.closed_at, r.closed_by,
-               COUNT(i.id) AS total, SUM(i.decision IS NOT NULL) AS decided, SUM(i.decision = 'revoke') AS revoke_count,
-               SUM(i.decision = 'keep') AS keep_count, SUM(i.outcome = 'revoked') AS revoked, SUM(i.outcome = 'manual') AS manual,
-               SUM(i.outcome = 'failed') AS failed, COUNT(DISTINCT i.storage_root_id) AS folders
+               COUNT(i.id) AS total, SUM(CASE WHEN i.decision IS NOT NULL THEN 1 ELSE 0 END) AS decided, SUM(CASE WHEN i.decision = 'revoke' THEN 1 ELSE 0 END) AS revoke_count,
+               SUM(CASE WHEN i.decision = 'keep' THEN 1 ELSE 0 END) AS keep_count, SUM(CASE WHEN i.outcome = 'revoked' THEN 1 ELSE 0 END) AS revoked, SUM(CASE WHEN i.outcome = 'manual' THEN 1 ELSE 0 END) AS manual,
+               SUM(CASE WHEN i.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, COUNT(DISTINCT i.storage_root_id) AS folders
         FROM access_reviews r {"JOIN" if roots is not None else "LEFT JOIN"} access_review_items i ON i.review_id = r.id {where}
         GROUP BY r.id ORDER BY r.status = 'open' DESC, r.created_at DESC LIMIT 100"""
     statement = text(sql).bindparams(bindparam("roots", expanding=True)) if roots is not None else text(sql)
@@ -198,7 +199,7 @@ def close_review(db: Session, actor: ActorContext, review_id: int) -> dict[str, 
     db.execute(text("UPDATE access_reviews SET status = 'closed', closed_at = :now, closed_by = :by WHERE id = :id"),
                {"id": int(review_id), "now": _now(), "by": actor.display_name})
     db.commit()
-    counts = db.execute(text("""SELECT COUNT(*), SUM(decision IS NULL), SUM(decision = 'keep'), SUM(decision = 'revoke'), SUM(outcome = 'revoked')
+    counts = db.execute(text("""SELECT COUNT(*), SUM(CASE WHEN decision IS NULL THEN 1 ELSE 0 END), SUM(CASE WHEN decision = 'keep' THEN 1 ELSE 0 END), SUM(CASE WHEN decision = 'revoke' THEN 1 ELSE 0 END), SUM(CASE WHEN outcome = 'revoked' THEN 1 ELSE 0 END)
                                 FROM access_review_items WHERE review_id = :id"""), {"id": int(review_id)}).first()
     return {"id": int(review_id), "total": int(counts[0] or 0), "undecided": int(counts[1] or 0), "kept": int(counts[2] or 0),
             "removed": int(counts[3] or 0), "revoked": int(counts[4] or 0)}

@@ -48,4 +48,4 @@ class _Session:
 def test_old_rows_are_deleted_in_batches() -> None:
     session = _Session([log_retention.BATCH, 12])
     assert log_retention._delete_older(session, "audit_event", "event_time", 180) == log_retention.BATCH + 12
-    assert all("LIMIT" in sql and "INTERVAL :days DAY" in sql for sql in session.sql)
+    assert all("LIMIT" in sql and "(:days * INTERVAL '1 day')" in sql for sql in session.sql)

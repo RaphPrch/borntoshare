@@ -214,7 +214,7 @@ def _add_tag(db: Session, root_id: int, tag_id: int) -> bool:
     if db.execute(text("SELECT 1 FROM storage_root_tags WHERE storage_root_id = :root AND tag_id = :tag"), params).first():
         return False
     # Counted only when the line is really written (never « tagged » for a tag that went away)
-    return bool(db.execute(text("INSERT IGNORE INTO storage_root_tags (storage_root_id, tag_id) VALUES (:root, :tag)"), params).rowcount)
+    return bool(db.execute(text("INSERT INTO storage_root_tags (storage_root_id, tag_id) VALUES (:root, :tag) ON CONFLICT DO NOTHING"), params).rowcount)
 
 
 def _tag_name(db: Session, tag_id: int) -> str | None:
@@ -302,7 +302,7 @@ def _due_jobs(db: Session, policy_id: int, root_ids: list[int], spec: dict[str, 
             """
             SELECT storage_root_id FROM governance_policy_hits
             WHERE policy_id = :id AND storage_root_id IN :ids
-              AND (last_job_at IS NULL OR last_job_at < :now - INTERVAL :hours HOUR)
+              AND (last_job_at IS NULL OR last_job_at < CAST(:now AS TIMESTAMP) - (:hours * INTERVAL '1 hour'))
             ORDER BY last_job_at IS NOT NULL, last_job_at, storage_root_id
             LIMIT :cap
             """
@@ -389,7 +389,7 @@ def run_policy(db: Session, policy: dict[str, Any], rows: list[dict[str, Any]], 
                 """
                 INSERT INTO governance_policy_hits (policy_id, storage_root_id, first_matched_at, last_matched_at)
                 VALUES (:policy, :root, :now, :now)
-                ON DUPLICATE KEY UPDATE last_matched_at = VALUES(last_matched_at)
+                ON CONFLICT (policy_id, storage_root_id) DO UPDATE SET last_matched_at = EXCLUDED.last_matched_at
                 """
             ),
             [{"policy": pid, "root": root_id, "now": now} for root_id in matched],
@@ -533,9 +533,10 @@ def save_policy(db: Session, policy_id: int | None, *, name: str, description: s
               "actions": json.dumps(actions), "by": by}
     if policy_id is None:
         result = db.execute(text("""INSERT INTO governance_policies (name, description, enabled, condition_query, actions_json, created_by, updated_by)
-                                    VALUES (:name, :description, :enabled, :condition, :actions, :by, :by)"""), params)
+                                    VALUES (:name, :description, :enabled, :condition, :actions, :by, :by) RETURNING id"""), params)
+        policy_id = int(result.scalar_one())
         db.commit()
-        return int(result.lastrowid)
+        return policy_id
     db.execute(text("""UPDATE governance_policies SET name = :name, description = :description, enabled = :enabled,
                          condition_query = :condition, actions_json = :actions, updated_by = :by WHERE id = :id"""), {**params, "id": int(policy_id)})
     db.commit()

@@ -1,5 +1,6 @@
 -- Identity sources read-model helpers
 
+/* Identity sources read-model helpers */
 CREATE OR REPLACE VIEW v_identity_source_latest_snapshot AS
 SELECT
   ids.id AS identity_source_id,
@@ -11,7 +12,7 @@ SELECT
   COALESCE(g.groups_count, 0) AS last_snapshot_groups_count,
   COALESCE(m.memberships_count, 0) AS last_snapshot_memberships_count,
   COALESCE(u.users_count, 0) + COALESCE(g.groups_count, 0) AS last_snapshot_objects_count
-FROM identity_sources ids
+FROM identity_sources AS ids
 LEFT JOIN (
   SELECT
     ranked.identity_source_id,
@@ -25,28 +26,57 @@ LEFT JOIN (
       ds.identity_source_id,
       ds.status,
       ds.version,
-      COALESCE(ds.activated_at, ds.completed_at, ds.finished_at, ds.started_at, ds.updated_at, ds.created_at) AS last_snapshot_at,
+      COALESCE(
+        ds.activated_at,
+        ds.completed_at,
+        ds.finished_at,
+        ds.started_at,
+        ds.updated_at,
+        ds.created_at
+      ) AS last_snapshot_at,
       ROW_NUMBER() OVER (
         PARTITION BY ds.identity_source_id
-        ORDER BY COALESCE(ds.activated_at, ds.completed_at, ds.finished_at, ds.started_at, ds.updated_at, ds.created_at) DESC, ds.id DESC
+        ORDER BY COALESCE(
+          ds.activated_at,
+          ds.completed_at,
+          ds.finished_at,
+          ds.started_at,
+          ds.updated_at,
+          ds.created_at
+        ) DESC NULLS LAST, ds.id DESC NULLS LAST
       ) AS rn
-    FROM directory_snapshots ds
-    WHERE ds.status IN ('ACTIVE', 'SUCCEEDED')
-  ) ranked
-  WHERE ranked.rn = 1
-) latest ON latest.identity_source_id = ids.id
+    FROM directory_snapshots AS ds
+    WHERE
+      ds.status IN ('ACTIVE', 'SUCCEEDED')
+  ) AS ranked
+  WHERE
+    ranked.rn = 1
+) AS latest
+  ON latest.identity_source_id = ids.id
 LEFT JOIN (
-  SELECT snapshot_id, COUNT(*) AS users_count
+  SELECT
+    snapshot_id,
+    COUNT(*) AS users_count
   FROM directory_snapshot_users
-  GROUP BY snapshot_id
-) u ON u.snapshot_id = latest.snapshot_id
+  GROUP BY
+    snapshot_id
+) AS u
+  ON u.snapshot_id = latest.snapshot_id
 LEFT JOIN (
-  SELECT snapshot_id, COUNT(*) AS groups_count
+  SELECT
+    snapshot_id,
+    COUNT(*) AS groups_count
   FROM directory_snapshot_groups
-  GROUP BY snapshot_id
-) g ON g.snapshot_id = latest.snapshot_id
+  GROUP BY
+    snapshot_id
+) AS g
+  ON g.snapshot_id = latest.snapshot_id
 LEFT JOIN (
-  SELECT snapshot_id, COUNT(*) AS memberships_count
+  SELECT
+    snapshot_id,
+    COUNT(*) AS memberships_count
   FROM directory_snapshot_memberships
-  GROUP BY snapshot_id
-) m ON m.snapshot_id = latest.snapshot_id;
+  GROUP BY
+    snapshot_id
+) AS m
+  ON m.snapshot_id = latest.snapshot_id;

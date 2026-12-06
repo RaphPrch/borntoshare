@@ -14,6 +14,9 @@ class _Rows:
     def __init__(self, rows, lastrowid=None):
         self._rows, self.lastrowid = rows, lastrowid
 
+    def scalar_one(self):
+        return self.lastrowid
+
     def mappings(self):
         return self
 

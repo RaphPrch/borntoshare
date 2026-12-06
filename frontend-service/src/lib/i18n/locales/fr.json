@@ -5622,7 +5622,7 @@
   "Enter the password again on each object (the Dashboard lists them).": "Ressaisir le mot de passe sur chaque objet (le Dashboard les liste).",
   "Application database": "Base de l'application",
   "Answers in {latency_ms} ms ({message}).": "Répond en {latency_ms} ms ({message}).",
-  "Check that MariaDB runs and is reachable (DB_HOST, DB_PORT of .env) and its load.": "Vérifier que MariaDB tourne et est joignable (DB_HOST, DB_PORT de .env), et sa charge.",
+  "Check that PostgreSQL runs and is reachable (DB_HOST, DB_PORT of .env) and its load.": "Vérifier que PostgreSQL tourne et est joignable (DB_HOST, DB_PORT de .env), et sa charge.",
   "Job queue (Redis)": "File des jobs (Redis)",
   "Answers in {latency_ms} ms.": "Répond en {latency_ms} ms.",
   "Start Redis (podman start redis): the queued jobs resume.": "Démarrer Redis (podman start redis) : les jobs en file reprennent.",
