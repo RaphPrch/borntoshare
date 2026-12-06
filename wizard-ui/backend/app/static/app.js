@@ -117,7 +117,10 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // This machine as a program sees it (in a container, the container itself)
 const LOOPBACK = /^(localhost(\.localdomain)?|ip6-localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
 // The annex is another server: neither localhost nor the name of this one (several components on one server: « Ce serveur »)
-const isThisServer = (host) => LOOPBACK.test(host) || (!!state.host.host && host.toLowerCase().split(".")[0] === String(state.host.host).toLowerCase().split(".")[0]);
+const isThisServer = (host) => LOOPBACK.test(host) || (state.host.addresses || []).includes(host)
+  || (!!state.host.host && host.toLowerCase().split(".")[0] === String(state.host.host).toLowerCase().split(".")[0]);
+// A service of this server, from a container (rootless Podman): neither localhost nor its own address reach it
+const HOST_FROM_CONTAINERS = "host.containers.internal";
 const ident = (id) => IDENT.test(val(id)) && !["root", "postgres", "public", "template0", "template1"].includes(val(id)) && !val(id).startsWith("pg_");
 const port = (id) => { const n = Number($(id).value); return Number.isInteger(n) && n >= 1 && n <= 65535; };
 function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== ""); return ok; }
@@ -282,7 +285,10 @@ function serverForm() { return { host: val("s_host"), port: Number($("s_port").v
 $("s_test").addEventListener("click", async () => {
   const server = serverForm();
   if (!server.host || !server.user || !server.password) return toast("Serveur, compte et mot de passe requis.");
-  if (state.mode !== "native" && LOOPBACK.test(server.host)) return toast("PostgreSQL sur ce serveur : indiquez son nom ou son adresse IP. Vu des conteneurs, localhost est le conteneur lui-même (PostgreSQL doit écouter sur cette adresse : listen_addresses, pg_hba.conf).");
+  if (state.mode !== "native" && isThisServer(server.host)) {
+    $("s_host").value = HOST_FROM_CONTAINERS;
+    return toast(`PostgreSQL sur ce serveur : les services en conteneurs le joignent par ${HOST_FROM_CONTAINERS}, pas par localhost ni par l’adresse de ce serveur. Adresse remplacée : « Tester la connexion » à nouveau.`);
+  }
   const out = $("s_result");
   busy($("s_test"), true, "Connexion…");
   try {
