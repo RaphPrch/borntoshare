@@ -92,7 +92,7 @@ if [ "$PURGE" = 1 ]; then
     say "- secrets podman : ${secrets:-aucun}"
     # shellcheck disable=SC2086
     [ -n "$secrets" ] && act podman secret rm $secrets
-    images=$(podman images --format '{{.Repository}}:{{.Tag}}' | grep -E '^localhost/b2s-' | tr '\n' ' ')
+    images=$(podman images --format '{{.Repository}}:{{.Tag}}' | grep -E '^localhost/b2s-(core-service|auth-service|capsule-runner|frontend-service|wizard-ui|fives-service|fives-scanner):' | tr '\n' ' ')
     say "- images : ${images:-aucune}"
     # shellcheck disable=SC2086
     [ -n "$images" ] && act podman rmi -f $images

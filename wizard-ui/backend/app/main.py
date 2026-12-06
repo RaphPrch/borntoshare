@@ -2,13 +2,14 @@
 the first administrator and records the license. Run once (make wizard), then stopped (make wizard-down)."""
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,6 +23,51 @@ logger = logging.getLogger("wizard")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="BornToShare — installation", openapi_url=None, docs_url=None, redoc_url=None)
+
+# Who may use the wizard: whoever has the link make wizard printed (secrets/.wizard-token, 0600, a new one at each
+# make wizard, removed when the wizard stops). Its first visit sets a cookie (HttpOnly, SameSite=Strict); the API
+# also takes the header X-Wizard-Token (scripts, tests). Without it: nothing but /health and the static files.
+TOKEN_FILE = ".wizard-token"
+COOKIE = "b2s_wizard"
+_DENIED = """<!doctype html><html lang="fr"><meta charset="utf-8"><title>Installateur BornToShare</title>
+<body style="font-family:system-ui;margin:4rem auto;max-width:36rem;color:#12313d">
+<h1>Accès réservé</h1><p>Ouvrez le lien affiché par <code>make wizard</code> sur le serveur (il se termine par
+<code>?token=…</code>). Pour un nouveau lien : relancer <code>make wizard</code>.</p></body></html>"""
+
+
+def _token() -> str:
+    explicit = os.getenv("WIZARD_TOKEN", "").strip()
+    if explicit:
+        return explicit
+    try:
+        return (install.secrets_dir() / TOKEN_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _same(given: str, expected: str) -> bool:
+    return bool(given) and bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
+
+
+@app.middleware("http")
+async def _access(request: Request, call_next):
+    path = request.url.path
+    if path == "/health" or path.startswith("/static/"):
+        return await call_next(request)
+    expected = _token()
+    offered = request.query_params.get("token", "")
+    if path == "/" and offered:
+        if not _same(offered, expected):
+            return HTMLResponse(_DENIED, status_code=401)
+        # The token leaves the address bar (history, screenshots): the cookie carries it from now on
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(COOKIE, expected, httponly=True, samesite="strict")
+        return response
+    if _same(request.headers.get("x-wizard-token", "") or request.cookies.get(COOKIE, ""), expected):
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "Accès refusé : ouvrir le lien donné par make wizard."}, status_code=401)
+    return HTMLResponse(_DENIED, status_code=401)
 
 
 @app.get("/health", include_in_schema=False)
@@ -85,6 +131,47 @@ def refresh_host_check() -> dict[str, Any]:
     while time.monotonic() < deadline:
         if result.exists() and result.stat().st_mtime > before:
             return host_check()
+        time.sleep(0.5)
+    raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
+
+
+class Annex(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    key: str = Field(pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$")
+    # The screen « Réseau entre serveurs »: what the annex must hold and resolve (all or none)
+    name: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
+    cert: Optional[str] = Field(default=None, pattern=r"^/[A-Za-z0-9._/-]{1,250}$")
+    cert_key: Optional[str] = Field(default=None, pattern=r"^/[A-Za-z0-9._/-]{1,250}$")
+    ip: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F.:]{3,45}$")
+    api: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
+
+
+@app.post("/api/annex/check")
+def check_annex(annex: Annex) -> dict[str, Any]:
+    """« Vérifier l'annexe »: the host reads the annex web server through SSH with the key of the deployment
+    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read. No password, never."""
+    import json
+    import time
+
+    if annex.user == "root":
+        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte avec sudo sans mot de passe).")
+    second = [annex.name, annex.cert, annex.cert_key, annex.ip, annex.api]
+    if any(second) and not all(second):
+        raise HTTPException(status_code=422, detail="Nom publié, certificat, clé, IP et nom de ce serveur : tous ou aucun.")
+    directory = install.secrets_dir()
+    result = directory / ".annex-check.json"
+    before = result.stat().st_mtime if result.exists() else 0.0
+    request = directory / ".annex-check.request.tmp"
+    request.write_text(json.dumps(annex.model_dump(exclude_none=True)), encoding="utf-8")
+    request.replace(directory / ".annex-check.request")
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        if result.exists() and result.stat().st_mtime > before:
+            try:
+                return json.loads(result.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
         time.sleep(0.5)
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
 

@@ -89,7 +89,7 @@ ensuite, dans la fiche de l'annuaire.
 ## Secrets et sauvegarde
 
 Les mots de passe des annuaires et des serveurs de fichiers sont chiffrés (AES-256-GCM) dans la table `secret_items` de la base.
-core-service les chiffre et les déchiffre ; auth-service et les workers les lui demandent par une route interne, avec `INTERNAL_TOKEN`.
+core-service les chiffre et les déchiffre ; auth-service et les workers les lui demandent par une route interne, chacun avec son propre jeton (`B2S_TOKEN_AUTH`, `B2S_TOKEN_CAPSULE`).
 La clé (`b2s_master_key`, un secret podman monté en fichier dans core-service seul) n'est jamais en base : un dump ou un accès SQL seul ne donne donc pas les mots de passe.
 En revanche, une faille permettant d'exécuter du code dans core-service y donnerait accès, puisqu'il détient la clé et la base.
 

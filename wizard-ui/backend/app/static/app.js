@@ -9,6 +9,7 @@ const val = (id) => $(id).value.trim();
 const state = {
   mode: null, web: "local", push: "ssh", mods: { gov: true, fives: false, smtp: false, syslog: false },
   step: 0, reached: 0, server: null, serverInfo: null, license: null, host: {}, stage: "s1", result: null, smtpTested: false,
+  annexCheck: null, networkCheck: null,
 };
 const MODE_TITLE = { containers: "Tout en conteneurs", hybrid: "Hybride", native: "Sans conteneur" };
 
@@ -50,11 +51,11 @@ const fivesOn = () => state.mods.fives && fivesOpen();
 /* ---------- The steps of the way chosen ---------- */
 function steps() {
   return [
-    ["prereq", "Prérequis", "ce serveur"],
+    ["prereq", "Prérequis", annex() ? "ce serveur, l’annexe" : "ce serveur"],
     ["db", "Serveur PostgreSQL", "compte d’installation"],
     ["bases", "Bases et comptes SQL", "moindres droits"],
     ["web", state.mode === "containers" ? "Accès à l’interface" : "Interface web (httpd)", state.mode === "containers" ? "adresse, port" : annex() ? "serveur annexe" : "ce serveur"],
-    annex() ? ["network", "Réseau entre serveurs", "ports, pare-feu, SSH"] : null,
+    annex() ? ["network", "Réseau entre serveurs", "ports, pare-feu"] : null,
     ["modules", "Modules", "gouvernance, 5S, e-mail, syslog"],
     state.mods.smtp ? ["smtp", "Messagerie", "SMTP"] : null,
     state.mods.syslog ? ["syslog", "Journal syslog", "SIEM"] : null,
@@ -113,17 +114,22 @@ const HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const IP = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+:[0-9a-fA-F:]*$/;
 const PATH = /^\/[A-Za-z0-9._/-]{1,250}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// This machine as a program sees it (in a container, the container itself)
+const LOOPBACK = /^(localhost(\.localdomain)?|ip6-localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
+// The annex is another server: neither localhost nor the name of this one (several components on one server: « Ce serveur »)
+const isThisServer = (host) => LOOPBACK.test(host) || (!!state.host.host && host.toLowerCase().split(".")[0] === String(state.host.host).toLowerCase().split(".")[0]);
 const ident = (id) => IDENT.test(val(id)) && !["root", "postgres", "public", "template0", "template1"].includes(val(id)) && !val(id).startsWith("pg_");
 const port = (id) => { const n = Number($(id).value); return Number.isInteger(n) && n >= 1 && n <= 65535; };
 function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== ""); return ok; }
 
 function valid(id) {
   switch (id) {
-    case "prereq": return prereqs().every((c) => c.level !== "bad");
-    case "db": return !!state.server;
+    case "prereq": return prereqs().every((c) => c.level !== "bad") && (!annex() || annexFields());
+    case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
       const ok = ["a_db", "a_log", "a_user", "a_migrate"].map((f) => mark(f, ident(f))).every(Boolean);
       return ok && val("a_db").toLowerCase() !== val("a_log").toLowerCase() && val("a_user").toLowerCase() !== val("a_migrate").toLowerCase()
+        && (!keptData().length || $("a_keep").checked)
         && ![val("a_user"), val("a_migrate")].map((u) => u.toLowerCase()).includes(String(state.server?.user || "").toLowerCase());
     }
     case "web":
@@ -134,7 +140,7 @@ function valid(id) {
       const ok = [mark("n_host", HOST.test(val("n_host"))), mark("n_ip", IP.test(val("n_ip"))), mark("n_api", HOST.test(val("n_api")))].every(Boolean)
         && ["n_auth", "n_core", "n_fives"].every(port) && new Set(ports).size === 3;
       if (state.push === "bundle") return ok;
-      return ok && mark("n_user", /^[a-z_][a-z0-9_.-]{0,31}$/.test(val("n_user")) && val("n_user") !== "root") && mark("n_key", /^(~\/|\/)[A-Za-z0-9._/-]{1,250}$/.test(val("n_key")));
+      return ok && annexFields() && networkRows().every((r) => r.level !== "bad");
     }
     case "modules": {
       if (!state.mods.gov && !state.mods.fives) return false;
@@ -164,6 +170,15 @@ function prereqs() {
     return out;
   }
   add("Dossier des mots de passe", "les mots de passe générés y attendent le déploiement, lisibles par root seulement", h.secrets_writable ? "oui" : "non", h.secrets_writable ? "ok" : "bad");
+  if (h.ntp_synchronized !== undefined && h.ntp_synchronized !== null) {
+    add("Heure synchronisée (NTP)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", h.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", h.ntp_synchronized ? "ok" : "warn");
+  }
+  if (h.internet) {
+    // What the deployment downloads: base images (not in native), Python packages, the packages of the interface
+    const needs = [state.mode !== "native" && ["images (docker.io)", h.internet.images], ["pypi.org", h.internet.pypi], ["npm", h.internet.npm]].filter(Boolean);
+    const missing = needs.filter(([, ok]) => !ok).map(([name]) => name);
+    add("Accès aux dépôts", "le déploiement construit les images et l’interface (direct ou par le proxy du système)", missing.length ? `injoignable : ${missing.join(", ")}` : "joignables", missing.length ? "warn" : "ok");
+  }
   if (state.mode !== "native") {
     add("Podman", "images et services", h.podman || "absent", h.podman ? "ok" : "bad");
     add("podman-compose", "démarrage des services", h.podman_compose || "absent", h.podman_compose ? "ok" : "bad");
@@ -187,18 +202,74 @@ function prereqs() {
     if (state.mode === "hybrid") add("Droits root", "service, vhost et SELinux", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "une commande à lancer en root pendant le déploiement", sudo ? "ok" : "warn");
   }
   if (annex()) {
-    add("SSH", "pousse l’interface sur le serveur annexe", h.ssh ? "présent" : "absent", h.ssh || state.push === "bundle" ? "ok" : "bad");
-    add("Serveur annexe", "Node.js, httpd, mod_ssl, SELinux : vérifiés sur l’annexe au déploiement", "au déploiement", "todo");
+    if (val("n_host") && isThisServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
+    if (state.push === "bundle") {
+      add("Serveur annexe", "Node.js 26+, httpd et mod_ssl : vérifiés par install-web.sh sur l’annexe, avant d’y installer quoi que ce soit", "à l’installation du paquet", "warn");
+    } else {
+      add("Client SSH", "pousse l’interface sur le serveur annexe", h.ssh ? "présent" : "absent", h.ssh ? "ok" : "bad");
+      annexPrereqs(add);
+    }
   }
   return out;
 }
+/* The annex, as « Vérifier l’annexe » read it (scripts/web/check-annex.sh, through SSH from this server) */
+const SSH_USER = /^[a-z_][a-z0-9_.-]{0,31}$/;
+const KEY_PATH = /^(~\/|\/)[A-Za-z0-9._/-]{1,250}$/;
+function annexFields() {
+  const ok = [mark("n_host", HOST.test(val("n_host")) && !isThisServer(val("n_host"))), mark("n_ip", IP.test(val("n_ip")) && !LOOPBACK.test(val("n_ip")))].every(Boolean);
+  if (state.push === "bundle") return ok;
+  return ok && mark("n_user", SSH_USER.test(val("n_user")) && val("n_user") !== "root") && mark("n_key", KEY_PATH.test(val("n_key")));
+}
+function annexPrereqs(add) {
+  const a = state.annexCheck;
+  if (!a) {
+    add("Serveur annexe", "renseigner l’annexe, puis « Vérifier l’annexe »", "pas encore vérifiée", "bad");
+    return;
+  }
+  if (!a.reachable) {
+    add("Connexion SSH à l’annexe", `${a.user}@${a.host}, avec la clé`, a.error || "impossible", "bad");
+    return;
+  }
+  add("Connexion SSH à l’annexe", `${a.user}@${a.host}, avec la clé`, a.hostname || "joint", "ok");
+  add("sudo sans mot de passe (annexe)", "le déploiement installe l’interface en root sur l’annexe", a.sudo === "nopasswd" ? "oui" : "mot de passe demandé", a.sudo === "nopasswd" ? "ok" : "bad");
+  add("Node.js 26 ou plus (annexe)", "l’interface, en service systemd", a.node || "absent : dnf module install nodejs:26", major(a.node) >= 26 ? "ok" : "bad");
+  add("httpd et mod_ssl (annexe)", "publication HTTPS", a.httpd ? (a.mod_ssl ? a.httpd : `${a.httpd}, sans mod_ssl`) : "absent : dnf install httpd mod_ssl", a.httpd && a.mod_ssl ? "ok" : "bad");
+  add("SELinux : httpd vers l’interface (annexe)", "booléen httpd_can_network_connect, activé par le déploiement", a.selinux === "Disabled" ? "SELinux inactif" : a.httpd_can_network_connect || "?", a.selinux === "Disabled" || a.httpd_can_network_connect === "on" ? "ok" : "warn");
+  add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
+}
 function renderPrereqs() {
-  $("p_where").hidden = state.mode === "containers";
+  // The interface in a container stays on this server; with httpd, here or on an annex
+  $("p_web_fixed").hidden = state.mode !== "containers";
+  $("p_web_seg").hidden = state.mode === "containers";
+  $("p_web_note").textContent = state.mode === "containers" ? "publiée sur un port, ou par votre reverse proxy" : annex() ? "httpd sur l’annexe" : "httpd sur ce serveur";
+  $("p_web_note").hidden = state.mode !== "containers";
+  $("p_annex").hidden = !annex();
+  $$("[data-push]").forEach((b) => b.classList.toggle("is-on", b.dataset.push === state.push));
+  $$("[data-push-for]").forEach((el) => (el.hidden = el.dataset.pushFor !== state.push));
+  if (state.annexCheck) $("n_check_hint").textContent = `Lue le ${new Date(state.annexCheck.checked_at).toLocaleString("fr-FR")}.`;
   $$("[data-web]").forEach((b) => b.classList.toggle("is-on", b.dataset.web === state.web));
   $("p_when").textContent = state.host.checked_at ? `${state.host.host}, ${new Date(state.host.checked_at).toLocaleString("fr-FR")}` : "pas encore lus";
   $("p_list").innerHTML = prereqs().map((c) => `<div class="row"><span class="dot is-${c.level}"></span><span class="grow"><b>${escape(c.label)}</b><small>${escape(c.why)}</small></span><span class="mono">${escape(c.found)}</span></div>`).join("");
 }
+// Another annex, account or key: what was read no longer holds
+const ANNEX_HINT = "Se connecte avec cette clé et lit ce que l’annexe offre : rien n’y est installé.";
+["n_host", "n_user", "n_key"].forEach((id) => $(id).addEventListener("input", () => {
+  state.annexCheck = null;
+  $("n_check_hint").textContent = ANNEX_HINT;
+  render();
+}));
+$("n_ip").addEventListener("input", () => render());
+$("n_check").addEventListener("click", async () => {
+  if (!annexFields()) return toast("Serveur annexe, adresse IP, compte SSH et clé requis.");
+  busy($("n_check"), true, "Connexion…");
+  try {
+    state.annexCheck = await api("/api/annex/check", { host: val("n_host"), user: val("n_user"), key: val("n_key") });
+    render();
+    toast(state.annexCheck.reachable ? "Annexe lue." : "Annexe injoignable : voir la liste.", state.annexCheck.reachable ? "ok" : "error");
+  } catch (e) { toast(e.message); }
+  finally { busy($("n_check"), false); }
+});
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -211,6 +282,7 @@ function serverForm() { return { host: val("s_host"), port: Number($("s_port").v
 $("s_test").addEventListener("click", async () => {
   const server = serverForm();
   if (!server.host || !server.user || !server.password) return toast("Serveur, compte et mot de passe requis.");
+  if (state.mode !== "native" && LOOPBACK.test(server.host)) return toast("PostgreSQL sur ce serveur : indiquez son nom ou son adresse IP. Vu des conteneurs, localhost est le conteneur lui-même (PostgreSQL doit écouter sur cette adresse : listen_addresses, pg_hba.conf).");
   const out = $("s_result");
   busy($("s_test"), true, "Connexion…");
   try {
@@ -222,7 +294,9 @@ $("s_test").addEventListener("click", async () => {
     out.className = "stats";
     out.innerHTML = stat("Connecté", escape(info.version)) + stat(`${info.latency_ms} ms`, "latence")
       + stat(info.ready ? "Droits suffisants" : "Droits à vérifier", [p.create_database && "bases", p.create_user && "comptes", p.grant && "GRANT"].filter(Boolean).join(", ") || "aucun confirmé", info.ready)
+      + stat(info.citext ? "citext disponible" : "citext absent", info.citext ? "extension des packs SQL" : "installer postgresqlNN-contrib sur le serveur", info.citext)
       + stat(`${info.databases.length} base(s)`, info.databases.length ? info.databases.slice(0, 4).map(escape).join(", ") + (info.databases.length > 4 ? "…" : "") : "aucune");
+    if (!info.ready) toast(info.citext ? "Ce compte ne peut pas créer les bases et les comptes : CREATEDB et CREATEROLE (ou postgres)." : "Extension citext absente : installer le paquet contrib de PostgreSQL sur le serveur de la base.");
   } catch (error) {
     state.server = null;
     out.className = "result is-error";
@@ -240,8 +314,17 @@ function refreshBases() {
   $$("[data-secret-where]").forEach((el) => (el.textContent = "sur ce serveur, jamais affiché"));
   const present = new Set((state.serverInfo?.databases || []).map((d) => d.toLowerCase()));
   const found = [val("a_db"), val("a_log")].filter((d) => d && present.has(d.toLowerCase()));
+  const kept = keptData();
   $("a_exists").hidden = !found.length;
-  $("a_exists").innerHTML = found.length ? `<b>Déjà sur le serveur : ${found.map((d) => `<code>${escape(d)}</code>`).join(", ")}</b> Conservée${found.length > 1 ? "s" : ""} : rien n’est effacé, les tables manquantes sont créées.` : "";
+  $("a_exists_text").innerHTML = found.length ? `<b>Déjà sur le serveur : ${found.map((d) => `<code>${escape(d)}</code>`).join(", ")}</b> Conservée${found.length > 1 ? "s" : ""} : rien n’est effacé, les tables manquantes sont créées.`
+    + (kept.length ? ` ${kept.map(([d, n]) => `<code>${escape(d)}</code> contient ${n === null ? "des tables (non lisibles avec ce compte)" : `${n} table(s)`}`).join(", ")} : leurs données restent celles d’une installation précédente.` : "") : "";
+  $("a_keep_row").hidden = !kept.length;
+}
+/* The chosen databases that already hold tables (or cannot be read): the installation keeps their data */
+function keptData() {
+  const tables = state.serverInfo?.tables || {};
+  const byName = Object.fromEntries(Object.entries(tables).map(([d, n]) => [d.toLowerCase(), [d, n]]));
+  return [val("a_db"), val("a_log")].map((d) => byName[String(d).toLowerCase()]).filter((x) => x && x[1] !== 0);
 }
 
 /* ---------- Web interface ---------- */
@@ -269,9 +352,48 @@ function refreshNetwork() {
   $("n_here").textContent = `${state.mode === "native" ? "systemd" : "podman"} : ${ports.map(([n, p]) => `${n} :${p}`).join(", ")}`;
   $$("[data-push]").forEach((b) => b.classList.toggle("is-on", b.dataset.push === state.push));
   $$("[data-push-for]").forEach((el) => (el.hidden = el.dataset.pushFor !== state.push));
+  const rows = state.push === "ssh" ? networkRows() : [];
+  $("n_list").hidden = !rows.length;
+  $("n_list").innerHTML = rows.map((c) => `<div class="row"><span class="dot is-${c.level}"></span><span class="grow"><b>${escape(c.label)}</b><small>${escape(c.why)}</small></span><span class="mono">${escape(c.found)}</span></div>`).join("");
   $("n_fw").textContent = `Ouvert ici par firewalld : ports ${ports.map(([, p]) => p).join(", ")}/tcp depuis ${val("n_ip") || "l’adresse de l’annexe"}. Trafic en HTTP sur le réseau interne ; TLS entre les deux serveurs : plus tard.`;
 }
-$$("[data-push]").forEach((b) => b.addEventListener("click", () => { state.push = b.dataset.push; render(); }));
+$$("[data-push]").forEach((b) => b.addEventListener("click", () => { state.push = b.dataset.push; state.annexCheck = null; state.networkCheck = null; render(); }));
+/* The second reading of the annex: what it must hold (certificate, key) and resolve, from the values of the screens */
+function networkRows() {
+  const out = [];
+  const add = (label, why, found, level) => out.push({ label, why, found, level });
+  const a = state.networkCheck;
+  if (!a) {
+    add("Vérification depuis l’annexe", "certificat, clé, adresse IP, nom de ce serveur", "pas encore faite", "bad");
+    return out;
+  }
+  if (!a.reachable || !a.network) {
+    add("Connexion SSH à l’annexe", `${a.user}@${a.host}`, a.error || "impossible", "bad");
+    return out;
+  }
+  const n = a.network;
+  add("Certificat (annexe)", val("h_cert"), n.cert === "present" ? "présent" : "introuvable", n.cert === "present" ? "ok" : "bad");
+  add("Clé privée (annexe)", val("h_key"), n.key === "present" ? "présente" : "introuvable", n.key === "present" ? "ok" : "bad");
+  if (n.cert === "present" && n.key === "present") {
+    add("Certificat et clé", "la clé est celle du certificat", n.pair ? "vont ensemble" : "ne vont pas ensemble", n.pair ? "ok" : "bad");
+    add("Nom publié", `le certificat couvre ${val("h_name")}`, n.name ? "couvert" : "non couvert (avertissement dans les navigateurs)", n.name ? "ok" : "warn");
+    add("Validité du certificat", "pas expiré", n.valid ? `jusqu’au ${n.expires}` : `expiré (${n.expires || "?"})`, n.valid ? "ok" : "bad");
+  }
+  add("Adresse IP de l’annexe", `${val("n_ip")} : ouverte par le pare-feu de ce serveur`, n.ip ? "c’est la sienne" : `l’annexe a ${n.addresses || "d’autres adresses"}`, n.ip ? "ok" : "bad");
+  add("Ce serveur, vu de l’annexe", `${val("n_api")} résolu sur l’annexe`, n.api || "nom inconnu de l’annexe (DNS ou /etc/hosts)", n.api ? "ok" : "bad");
+  return out;
+}
+["n_api", "n_ip", "h_name", "h_cert", "h_key"].forEach((id) => $(id).addEventListener("input", () => { state.networkCheck = null; }));
+$("n_check2").addEventListener("click", async () => {
+  busy($("n_check2"), true, "Connexion…");
+  try {
+    state.networkCheck = await api("/api/annex/check", { host: val("n_host"), user: val("n_user"), key: val("n_key"), name: val("h_name"),
+      cert: val("h_cert"), cert_key: val("h_key"), ip: val("n_ip"), api: val("n_api") });
+    render();
+    toast(networkRows().every((r) => r.level !== "bad") ? "Annexe prête." : "À corriger : voir la liste.", networkRows().every((r) => r.level !== "bad") ? "ok" : "error");
+  } catch (e) { toast(e.message); }
+  finally { busy($("n_check2"), false); }
+});
 
 /* ---------- Modules ---------- */
 function refreshModules() {

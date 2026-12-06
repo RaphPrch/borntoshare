@@ -114,6 +114,7 @@ Un gardien ne valide pas sa propre demande : un autre gardien ou un administrate
 - Secrets générés aléatoirement (`PRINCIPAL_SIGNING_KEY` est refusée si c'est la clé par défaut), `.env` en `chmod 600`.
 - HTTPS devant le port 3000, et `FRONTEND_PUBLIC_ORIGIN` en `https://`.
 - Agent du worker en HTTPS (`capsule-runner/certs/agent.crt` et `agent.key`).
+- Le lien du wizard (`make wizard`, `?token=…`) reste sur le serveur : il donne la création du premier administrateur.
 - `make wizard-down` dès la fin de l'installation.
 - Sauvegarde des bases (`make backup`) **et**, à part, de la clé `b2s_master_key`.
 - Comptes de service dédiés, mots de passe longs, droits limités à ceux de [droits-ad.md](droits-ad.md), non délégables.

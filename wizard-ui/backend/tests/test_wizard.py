@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import struct
 from pathlib import Path
 from unittest.mock import patch
@@ -14,7 +15,8 @@ from backend.app.license import LicenseError, decode
 from backend.app.main import app
 from backend.app.migrations_runner import split_statements
 
-client = TestClient(app)
+os.environ["WIZARD_TOKEN"] = "test-wizard-token"
+client = TestClient(app, headers={"X-Wizard-Token": "test-wizard-token"})
 PASSWORD = "Str0ng!Password"
 
 
@@ -286,6 +288,31 @@ def test_deployment_refused(change, message):
         install.validate(_plan(deploy={**HYBRID_ANNEX, **change}))
 
 
+@pytest.mark.parametrize("change, message", [
+    ({"network": {**HYBRID_ANNEX["network"], "web_host": "localhost"}}, "c'est ce serveur"),
+    ({"network": {**HYBRID_ANNEX["network"], "web_ip": "127.0.0.1"}}, "c'est ce serveur"),
+])
+def test_an_annex_that_is_this_server_is_refused(change, message):
+    with pytest.raises(install.InstallError, match=message):
+        install.validate(_plan(deploy={**HYBRID_ANNEX, **change}))
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "::1"])
+def test_postgresql_on_this_server_seen_from_containers_needs_its_name(host):
+    for mode in ("containers", "hybrid"):
+        deploy = {**HYBRID_ANNEX, "mode": mode} if mode == "hybrid" else {"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}}
+        plan = _plan(deploy=deploy)
+        plan["server"]["host"] = host
+        with pytest.raises(install.InstallError, match="localhost est le conteneur"):
+            install.validate(plan)
+
+
+def test_postgresql_on_this_server_is_fine_without_containers():
+    plan = _plan(deploy={**HYBRID_ANNEX, "mode": "native", "web": {**HYBRID_ANNEX["web"], "location": "local"}})
+    plan["server"]["host"] = "localhost"
+    assert install.validate(plan)["server"]["host"] == "localhost"
+
+
 def test_smtp_and_syslog_wait_for_the_core_and_the_password_stays_out_of_the_json(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     plan = install.validate(_plan(
@@ -389,3 +416,102 @@ def test_a_wrong_choice_for_the_5s_inventory_is_refused(raw) -> None:
 
     with pytest.raises(deploy_plan.PlanError):
         deploy_plan.validate_analytics(raw, "192.168.100.12")
+
+
+def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:  # scripts/after-wizard.sh: reads the request, answers with check-annex.sh
+        for _ in range(100):
+            request = tmp_path / ".annex-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                request.unlink()
+                (tmp_path / ".annex-check.json").write_text(_json.dumps({"reachable": True, "host": seen["host"], "node": "26.1.0"}))
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    response = client.post("/api/annex/check", json={"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"})
+    assert response.status_code == 200 and response.json()["node"] == "26.1.0"
+    assert seen == {"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"}
+
+
+def test_the_annex_check_refuses_root_and_odd_values(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "key": "~/.ssh/k"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy", "key": "~/.ssh/k"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "key": "../k"}).status_code == 422
+    assert not (tmp_path / ".annex-check.request").exists()
+
+
+def test_without_the_link_of_make_wizard_nothing_answers_but_health() -> None:
+    stranger = TestClient(app)
+    assert stranger.get("/health").status_code == 200
+    assert stranger.get("/").status_code == 401
+    assert stranger.get("/api/defaults").status_code == 401
+    assert stranger.post("/api/server/check", json={"host": "db", "user": "postgres", "password": "x"}).status_code == 401
+    assert stranger.get("/?token=wrong").status_code == 401
+    assert TestClient(app, headers={"X-Wizard-Token": "wrong"}).get("/api/defaults").status_code == 401
+
+
+def test_the_link_sets_a_cookie_and_leaves_the_address_bar() -> None:
+    visitor = TestClient(app)
+    first = visitor.get("/?token=test-wizard-token", follow_redirects=False)
+    assert first.status_code == 303 and first.headers["location"] == "/"
+    cookie = first.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert visitor.get("/").status_code == 200 and visitor.get("/api/defaults").status_code == 200
+
+
+def test_the_second_reading_of_the_annex_takes_all_its_values_or_none(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    partial = {"host": "web01", "user": "deploy", "key": "~/.ssh/k", "name": "b2s.corp.local", "cert": "/etc/pki/b2s.crt"}
+    assert client.post("/api/annex/check", json=partial).status_code == 422
+    odd = {**partial, "cert_key": "/etc/pki/b2s.key", "ip": "10.0.0.21", "api": "b2s01;id"}
+    assert client.post("/api/annex/check", json=odd).status_code == 422
+    assert not (tmp_path / ".annex-check.request").exists()
+
+
+def test_the_server_check_says_when_citext_is_missing_and_what_the_databases_hold(monkeypatch) -> None:
+    class _Cur:
+        def __init__(self, conn):
+            self.conn, self.rows = conn, []
+
+        def execute(self, sql, params=None):
+            if "pg_roles" in sql:
+                self.rows = [(True, True, True, 170012)]
+            elif "server_version" in sql:
+                self.rows = [("17.12",)]
+            elif "pg_database" in sql:
+                self.rows = [("borntoshare",), ("postgres",)]
+            elif "pg_available_extensions" in sql:
+                self.rows = [(False,)]
+            elif "pg_tables" in sql:
+                self.rows = [(59,)]
+
+        def fetchone(self):
+            return self.rows[0]
+
+        def fetchall(self):
+            return self.rows
+
+        def close(self):
+            pass
+
+    class _Conn:
+        def cursor(self):
+            return _Cur(self)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(install, "get_connection", lambda **_kw: _Conn())
+    info = install.check_server({"host": "db", "port": 5432, "user": "postgres", "password": "x"})
+    assert info["citext"] is False and info["ready"] is False
+    assert info["databases"] == ["borntoshare"] and info["tables"] == {"borntoshare": 59}
