@@ -84,6 +84,16 @@ def secrets_dir() -> Path:
     return Path(os.getenv("SECRETS_DIR") or "/secrets")
 
 
+def _this_server() -> dict[str, Any]:
+    """Name and addresses of this server, as scripts/host-check.sh read them (empty when it did not run)."""
+    import json
+
+    try:
+        return json.loads((secrets_dir() / ".host-check.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def validate(plan: dict[str, Any]) -> dict[str, Any]:
     """The plan checked and normalized; InstallError on the first problem."""
     server, app, admin = plan.get("server") or {}, plan.get("app") or {}, plan.get("admin") or {}
@@ -128,7 +138,7 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
-        deploy_plan.check_database_host(out["server"]["host"], out["deploy"])
+        deploy_plan.check_database_host(out["server"]["host"], out["deploy"], _this_server())
         out["smtp"], out["smtp_password"] = deploy_plan.validate_smtp(plan.get("smtp"))
         out["syslog"] = deploy_plan.validate_syslog(plan.get("syslog"))
     except deploy_plan.PlanError as exc:

@@ -129,7 +129,7 @@ partager un même serveur.
 | Authentification, core, Redis | ce serveur | toujours ensemble |
 | Worker | ce serveur | un worker sur un autre serveur est prévu ([#106](https://github.com/RaphPrch/borntoshare/issues/106)) |
 | Interface web | ce serveur, ou un **serveur web annexe** (hybride, sans conteneur) | installée par SSH ou par un paquet à copier ; les ports de l'authentification, du core et du 5S (8101, 8102, 8105) sont publiés ici et ouverts à l'adresse de l'annexe seulement |
-| Bases PostgreSQL | un serveur à part, ou ce serveur | par son nom ou son adresse IP ; jamais `localhost` vu des conteneurs |
+| Bases PostgreSQL | un serveur à part, ou ce serveur | un autre serveur par son nom ou son adresse ; ce serveur par `host.containers.internal` en conteneurs et en hybride (ni `localhost` ni son adresse ne le joignent depuis un conteneur Podman sans root) |
 | Inventaire 5S (fives-analytics) | ce serveur, ou le serveur de la base | déposé par SSH (`scripts/analytics/push.sh`), HTTPS avec l'autorité de l'installation |
 
 ```mermaid

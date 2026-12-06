@@ -41,6 +41,9 @@ class PlanError(ValueError):
 
 
 LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost"}
+# The host seen from a container (rootless Podman, pasta): a service of this server published on its ports. Its own
+# IP address does not reach it from a container (pasta gives the container the host's address)
+HOST_FROM_CONTAINERS = "host.containers.internal"
 
 
 def is_loopback(host: Any) -> bool:
@@ -54,11 +57,24 @@ def is_loopback(host: Any) -> bool:
         return False
 
 
-def check_database_host(db_host: Any, deploy: dict[str, Any] | None) -> None:
-    """PostgreSQL on this server is fine, but the services in containers reach it by its name or address, never localhost."""
-    if deploy and deploy["mode"] in ("containers", "hybrid") and is_loopback(db_host):
-        raise PlanError("Serveur PostgreSQL : sur ce serveur, indiquez son nom ou son adresse IP. Vu des conteneurs, "
-                        "localhost est le conteneur lui-même (PostgreSQL doit écouter sur cette adresse : listen_addresses, pg_hba.conf).")
+def is_this_server(host: Any, this_server: dict[str, Any] | None) -> bool:
+    """localhost, or the name or one of the addresses of this server (as scripts/host-check.sh read them)."""
+    text = str(host or "").strip().strip("[]").lower()
+    if is_loopback(text):
+        return True
+    this_server = this_server or {}
+    name = str(this_server.get("host") or "").lower()
+    if name and text and (text == name or text.split(".")[0] == name.split(".")[0]):
+        return True
+    return text in {str(a).lower() for a in this_server.get("addresses") or []}
+
+
+def check_database_host(db_host: Any, deploy: dict[str, Any] | None, this_server: dict[str, Any] | None = None) -> None:
+    """PostgreSQL on this server is fine, but the services in containers reach it by host.containers.internal only."""
+    if deploy and deploy["mode"] in ("containers", "hybrid") and is_this_server(db_host, this_server):
+        raise PlanError(f"Serveur PostgreSQL : sur ce serveur, indiquez {HOST_FROM_CONTAINERS}. Vu d'un conteneur, localhost "
+                        "est le conteneur lui-même, et l'adresse de ce serveur ne mène pas à lui (Podman sans root) ; "
+                        "PostgreSQL doit écouter sur une adresse de ce serveur (listen_addresses, pg_hba.conf).")
 
 
 def _host(value: Any, label: str) -> str:
@@ -150,7 +166,7 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
 
 # The inventory of the 5S module in DuckDB (fives-analytics): on this server, or on the server of the database
 # (scripts/analytics/push.sh over SSH, account prepared by scripts/analytics/prepare-host.sh)
-ANALYTICS_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+ANALYTICS_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", HOST_FROM_CONTAINERS}
 
 
 def validate_analytics(raw: dict[str, Any] | None, db_host: str) -> dict[str, Any]:

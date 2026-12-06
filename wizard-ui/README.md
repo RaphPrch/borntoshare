@@ -38,7 +38,7 @@ Le wizard s'ouvre sur la façon d'installer, puis n'affiche que les étapes util
 | Étape | Ce qui est demandé |
 |---|---|
 | Prérequis | **Où tourne chaque composant** (ce serveur par défaut ; l'interface web ici ou sur un serveur annexe en hybride et sans conteneur), puis ce que le serveur offre (`scripts/host-check.sh`). Serveur annexe : nom, IP, SSH ou paquet, « Vérifier l'annexe » ; refusé s'il s'agit de ce serveur |
-| Serveur PostgreSQL | Adresse, port et compte d'installation (`b2s_admin` ou `postgres`) : connexion, version, droits, `citext`, bases présentes. `localhost` refusé en conteneurs et en hybride |
+| Serveur PostgreSQL | Adresse, port et compte d'installation (`b2s_admin` ou `postgres`) : connexion, version, droits, `citext`, bases présentes. en conteneurs et en hybride, une base sur ce serveur se donne par `host.containers.internal` (`localhost` et l'adresse du serveur refusés) |
 | Bases et comptes SQL | `DB_NAME`, `LOGGING_DB_NAME`, comptes de l'application (`DB_USER`) et des migrations (`DB_MIGRATE_USER`) ; une base qui a déjà des tables est gardée sur confirmation |
 | Interface | En conteneurs : adresse publique et port publié. Sinon : nom d'hôte, port HTTPS, certificat et clé |
 | Réseau entre les serveurs | (annexe) ce serveur vu de l'annexe, ports de l'authentification, du core et du 5S, « Vérifier depuis l'annexe » |
