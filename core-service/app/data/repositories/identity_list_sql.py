@@ -180,12 +180,18 @@ def orphaned_folders_1(db: Session, params: Any) -> Any:
 
 
 def set_subject_application_role_1(db: Session, params: Any) -> Any:
-    """DELETE ir FROM identity_roles ir JOIN roles r ON r.id = ir.role_id WHERE ( (:identity_id IS NOT NULL AND ir.id"""
+    """DELETE FROM identity_roles
+WHERE id IN (
+  SELECT ir.id
+  FROM identity_roles ir JOIN roles r ON r.id = ir.role_id WHERE ( (:identity_id IS NOT NULL AND ir.id
+)"""
     return db.execute(
         text(
                     """
-                    DELETE ir
-                    FROM identity_roles ir
+                    DELETE FROM identity_roles
+                    WHERE id IN (
+                      SELECT ir.id
+                      FROM identity_roles ir
                     JOIN roles r ON r.id = ir.role_id
                     WHERE (
                         (:identity_id IS NOT NULL AND ir.identity_id = :identity_id)
@@ -193,6 +199,7 @@ def set_subject_application_role_1(db: Session, params: Any) -> Any:
                         (:directory_group_id IS NOT NULL AND ir.directory_group_id = :directory_group_id)
                     )
                       AND r.code IN ('user', 'platform_admin')
+                    )
                     """
                 ),
         params,
@@ -489,7 +496,7 @@ def create_identity_6(db: Session, params: Any) -> Any:
                                 snapshot_source = NULL,
                                 provisioning_source = 'explicit',
                                 status = 'active',
-                                updated_at = NOW(6)
+                                updated_at = LOCALTIMESTAMP
                             WHERE id = :id
                             """
                         ),
@@ -588,7 +595,7 @@ def create_identity_10(db: Session, params: Any) -> Any:
 
 
 def create_identity_11(db: Session, params: Any) -> Any:
-    """UPDATE directory_groups SET name = :display_name, dn = :dn, snapshot_source = NULL, updated_at = NOW(6) WHERE """
+    """UPDATE directory_groups SET name = :display_name, dn = :dn, snapshot_source = NULL, updated_at = LOCALTIMESTAMP WHERE """
     return db.execute(
         text(
                             """
@@ -596,7 +603,7 @@ def create_identity_11(db: Session, params: Any) -> Any:
                             SET name = :display_name,
                                 dn = :dn,
                                 snapshot_source = NULL,
-                                updated_at = NOW(6)
+                                updated_at = LOCALTIMESTAMP
                             WHERE id = :id
                             """
                         ),
@@ -697,7 +704,7 @@ def list_identity_group_members_1(db: Session, params: Any) -> Any:
                     JOIN directory_users du ON du.id = dgm.directory_user_id
                     WHERE dgm.group_id = :group_id
                       AND dgm.deleted_at IS NULL
-                    ORDER BY COALESCE(NULLIF(TRIM(du.display_name), ''), du.username, du.email, CAST(du.id AS CHAR))
+                    ORDER BY COALESCE(NULLIF(TRIM(du.display_name), ''), du.username, du.email, CAST(du.id AS TEXT))
                     LIMIT 500
                     """
                 ),
@@ -995,6 +1002,7 @@ def create_substitute_5(db: Session, params: Any) -> Any:
                     """
                     INSERT INTO guardian_substitutes (identity_id, substitute_identity_id, starts_at, ends_at, reason, created_by)
                     VALUES (:id, :sub, :starts, :ends, :reason, :by)
+                    RETURNING id
                     """
                 ),
         params,
@@ -1010,9 +1018,9 @@ def revoke_substitute_1(db: Session, params: Any) -> Any:
 
 
 def revoke_substitute_2(db: Session, params: Any) -> Any:
-    """UPDATE guardian_substitutes SET revoked_at = UTC_TIMESTAMP(), revoked_by = :by WHERE id = :id"""
+    """UPDATE guardian_substitutes SET revoked_at = LOCALTIMESTAMP, revoked_by = :by WHERE id = :id"""
     return db.execute(
-        text("UPDATE guardian_substitutes SET revoked_at = UTC_TIMESTAMP(), revoked_by = :by WHERE id = :id"),
+        text("UPDATE guardian_substitutes SET revoked_at = LOCALTIMESTAMP, revoked_by = :by WHERE id = :id"),
         params,
     )
 
@@ -1023,8 +1031,8 @@ def list_guardian_counts_1(db: Session) -> Any:
         text(
                     """
                     SELECT r.identity_id, COUNT(*) AS folders,
-                      SUM(NOT EXISTS (SELECT 1 FROM storage_root_roles o WHERE o.root_id = r.root_id AND LOWER(o.role) = 'guardian'
-                                      AND o.identity_id <> r.identity_id)) AS sole
+                      SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM storage_root_roles o WHERE o.root_id = r.root_id AND LOWER(o.role) = 'guardian'
+                                      AND o.identity_id <> r.identity_id) THEN 1 ELSE 0 END) AS sole
                     FROM storage_root_roles r WHERE LOWER(r.role) = 'guardian' AND r.identity_id IS NOT NULL
                     GROUP BY r.identity_id
                     """
@@ -1126,10 +1134,10 @@ def get_identity_overview_3(db: Session, params: Any) -> Any:
         text(
                     """
                     SELECT sr.id, sr.name, sr.root_path,
-                      (SELECT GROUP_CONCAT(COALESCE(NULLIF(o.display_name, ''), o.username) ORDER BY o.username SEPARATOR '|')
+                      (SELECT string_agg(CAST(COALESCE(NULLIF(o.display_name, ''), o.username) AS TEXT), '|' ORDER BY o.username)
                          FROM storage_root_roles x JOIN identities o ON o.id = x.identity_id
                          WHERE x.root_id = sr.id AND LOWER(x.role) = 'guardian' AND x.identity_id <> :id) AS others,
-                      (SELECT GROUP_CONCAT(x.identity_id) FROM storage_root_roles x
+                      (SELECT string_agg(CAST(x.identity_id AS TEXT), ',') FROM storage_root_roles x
                          WHERE x.root_id = sr.id AND LOWER(x.role) = 'guardian' AND x.identity_id <> :id) AS other_ids
                     FROM storage_root_roles r JOIN storage_roots sr ON sr.id = r.root_id
                     WHERE r.identity_id = :id AND LOWER(r.role) = 'guardian'
@@ -1193,12 +1201,12 @@ def substitute_rows_1(db: Session, params: Any, *, where: Any) -> Any:
                       COALESCE(NULLIF(g.display_name, ''), g.username) AS guardian_name,
                       COALESCE(NULLIF(s.display_name, ''), s.username) AS substitute_name, s.email AS substitute_email,
                       gs.revoked_at, gs.revoked_by,
-                      CASE WHEN gs.revoked_at IS NOT NULL THEN 'revoked' WHEN gs.starts_at > UTC_TIMESTAMP() THEN 'upcoming'
-                        WHEN gs.ends_at > UTC_TIMESTAMP() THEN 'active' ELSE 'past' END AS state
+                      CASE WHEN gs.revoked_at IS NOT NULL THEN 'revoked' WHEN gs.starts_at > LOCALTIMESTAMP THEN 'upcoming'
+                        WHEN gs.ends_at > LOCALTIMESTAMP THEN 'active' ELSE 'past' END AS state
                     FROM guardian_substitutes gs
                     JOIN identities g ON g.id = gs.identity_id JOIN identities s ON s.id = gs.substitute_identity_id
                     -- The history of the last year: ended, ended early (revoked), in force and to come
-                    WHERE gs.ends_at > UTC_TIMESTAMP() - INTERVAL 365 DAY AND {where}
+                    WHERE gs.ends_at > LOCALTIMESTAMP - INTERVAL '365 days' AND {where}
                     ORDER BY gs.starts_at DESC
                     """
                 ),
@@ -1238,7 +1246,7 @@ def substitutions_ended_since(db: Session, params: Any) -> Any:
         text(
             """
             SELECT id FROM guardian_substitutes
-            WHERE revoked_at IS NULL AND ends_at <= UTC_TIMESTAMP() AND ends_at > :since
+            WHERE revoked_at IS NULL AND ends_at <= LOCALTIMESTAMP AND ends_at > :since
             """
         ),
         params,

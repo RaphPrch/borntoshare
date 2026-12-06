@@ -11,6 +11,9 @@ class _Result:
         self.lastrowid = lastrowid
         self._scalar_value = scalar_value
 
+    def scalar_one(self):
+        return self.lastrowid
+
     def scalar(self):
         return self._scalar_value
 

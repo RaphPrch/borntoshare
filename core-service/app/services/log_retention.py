@@ -35,7 +35,7 @@ def _delete_older(session: Session, table: str, column: str, days: int) -> int:
     total = 0
     while True:
         deleted = session.execute(
-            text(f"DELETE FROM {table} WHERE {column} < UTC_TIMESTAMP() - INTERVAL :days DAY LIMIT {BATCH}"),
+            text(f"DELETE FROM {table} WHERE ctid IN (SELECT ctid FROM {table} WHERE {column} < LOCALTIMESTAMP - (:days * INTERVAL '1 day') LIMIT {BATCH})"),
             {"days": int(days)},
         ).rowcount or 0
         session.commit()
@@ -52,9 +52,12 @@ def _delete_finished_jobs(session: Session, days: int) -> int:
             text(
                 f"""
                 DELETE FROM provisioning_jobs
-                WHERE created_at < UTC_TIMESTAMP() - INTERVAL :days DAY
-                  AND UPPER(status) NOT IN ('QUEUED', 'RUNNING')
-                LIMIT {BATCH}
+                WHERE id IN (
+                  SELECT id FROM provisioning_jobs
+                  WHERE created_at < LOCALTIMESTAMP - (:days * INTERVAL '1 day')
+                    AND UPPER(status) NOT IN ('QUEUED', 'RUNNING')
+                  LIMIT {BATCH}
+                )
                 """
             ),
             {"days": int(days)},

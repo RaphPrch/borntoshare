@@ -12,10 +12,10 @@ module, ils n'apparaissent pas dans le menu.
 ## Installer le module
 
 1. Récupérer le dépôt du module (accès fourni avec la licence) à côté de celui-ci.
-2. Copier `fives-service/` et `fives-scanner/` à la racine de ce dépôt, et `wizard-sql/fives/`,
-   `wizard-sql/fives_inventory/` dans `wizard-ui/backend/app/sql/`.
+2. Copier `fives-service/` et `fives-scanner/` à la racine de ce dépôt, et `wizard-sql/fives/` dans
+   `wizard-ui/backend/app/sql/`.
 3. `make wizard`, étape « Licence et modules » : clé de licence, les noms des bases et du compte SQL, et où garder
-   l'inventaire (ci-dessous). Le wizard crée les bases, le compte `b2s_fives` et son secret `b2s_db_fives`.
+   l'inventaire (ci-dessous). Le wizard crée la base, le compte `b2s_fives` et son secret `b2s_db_fives`.
 4. `make deploy` démarre `fives-analytics`, puis `fives-service` et `fives-scanner`, dès que ce secret existe.
 
 Mise à jour du module : recopier les dossiers depuis son dépôt, puis `make deploy` (les paquets SQL du module
@@ -28,7 +28,7 @@ code WinRM de `capsule-runner`.
 | fives-analytics | L'inventaire dans DuckDB (fichiers, empreintes, dossiers, historiques) : seul processus du fichier, appelé par les deux autres avec leur jeton |
 | fives-scanner | Parcourt les dossiers **sur** leur serveur Windows (WinRM 5985, Kerberos, sans agent), un parcours complet planifié et des passages incrémentaux ; plusieurs instances possibles (une par site) |
 
-Bases : `b2s_fives` dans MariaDB (file des scans, décisions, quarantaine, réglages : la partie transactionnelle),
+Base : `b2s_fives` dans PostgreSQL (file des scans, décisions, quarantaine, réglages : la partie transactionnelle),
 avec le compte SQL `b2s_fives` (lecture et écriture, jamais le schéma) ; l'inventaire est dans DuckDB.
 
 ### L'inventaire (DuckDB)
@@ -36,7 +36,7 @@ avec le compte SQL `b2s_fives` (lecture et écriture, jamais le schéma) ; l'inv
 Fichiers, empreintes, chiffres des dossiers et historiques sont dans **fives-analytics** : un fichier DuckDB tenu par
 un seul service (DuckDB n'accepte qu'un écrivain), que `fives-service` et `fives-scanner` appellent avec le jeton
 `b2s_analytics_token`. Seules ces tables y sont accessibles, sans accès aux fichiers du serveur ; une écriture est une
-transaction (tout ou rien). Les analyses sur tout l'inventaire y sont 30 à 130 fois plus rapides que dans MariaDB.
+transaction (tout ou rien). Les analyses sur tout l'inventaire y sont 30 à 130 fois plus rapides qu'en base transactionnelle.
 
 Où : sur ce serveur (par défaut, conteneur `fives-analytics`, volume `b2s-fives-analytics`), ou sur le **serveur de
 la base** (choix du wizard, `B2S_ANALYTICS_HOST` dans `.env`) :
@@ -46,8 +46,6 @@ la base** (choix du wizard, `B2S_ANALYTICS_HOST` dans `.env`) :
 2. `make deploy` y envoie l'image, les secrets (par l'entrée standard) et une unité Quadlet du compte (le service
    redémarre avec le serveur) ; HTTPS avec une autorité privée de cette installation (`analytics-certs/`, sauvegardée).
 
-Installation d'avant : `make deploy` copie une fois l'inventaire de MariaDB dans DuckDB (comptes vérifiés des deux
-côtés, marque `analytics_migrated` dans `b2s_fives`), puis retire ces tables de MariaDB, jamais avant la marque.
 `make backup` en garde une copie cohérente (`fives-analytics.tar`, Parquet), `make restore` la rend avant le
 redémarrage du module.
 

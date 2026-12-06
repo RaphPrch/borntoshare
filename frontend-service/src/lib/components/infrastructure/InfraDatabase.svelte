@@ -30,7 +30,7 @@
       <div>
         <h3>{t('Connection in use')}</h3>
         <p>
-          {#if info.ok === false && info.message}{t('Unreachable')}{:else if info.version}MariaDB {info.version} · {info.latency_ms} ms{/if}
+          {#if info.ok === false && info.message}{t('Unreachable')}{:else if info.version}{info.version} · {info.latency_ms} ms{/if}
         </p>
       </div>
     </header>

@@ -191,7 +191,7 @@ def activate(db: Session, key: str, by: str | None) -> License:
             """
             INSERT INTO licenses (license_id, key_hash, key_hint, customer, features_json, limits_json, issued_on, expires_on, activated_by)
             VALUES (:lic, :hash, :hint, :cust, :feat, :lim, :iat, :exp, :by)
-            ON DUPLICATE KEY UPDATE removed_at = NULL, removed_by = NULL, activated_at = CURRENT_TIMESTAMP, activated_by = VALUES(activated_by)
+            ON CONFLICT (key_hash) DO UPDATE SET removed_at = NULL, removed_by = NULL, activated_at = CURRENT_TIMESTAMP, activated_by = EXCLUDED.activated_by
             """
         ),
         {"lic": lic.license_id, "hash": lic.key_hash, "hint": lic.key_hint, "cust": lic.customer[:190], "feat": json.dumps(list(lic.features)),
@@ -213,8 +213,8 @@ def switch(db: Session, feature: str, on: bool, by: str | None, settings: dict[s
         text(
             """
             INSERT INTO feature_flags (feature, enabled, settings_json, updated_by) VALUES (:f, :on, :settings, :by)
-            ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), updated_by = VALUES(updated_by),
-              settings_json = COALESCE(VALUES(settings_json), settings_json)
+            ON CONFLICT (feature) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by,
+              settings_json = COALESCE(EXCLUDED.settings_json, feature_flags.settings_json)
             """
         ),
         {"f": feature, "on": 1 if on else 0, "settings": json.dumps(settings) if settings is not None else None, "by": by},

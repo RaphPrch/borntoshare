@@ -44,7 +44,7 @@ async def _sync_snapshots(db: Session) -> dict[str, Any]:
             """
             SELECT id, name FROM identity_sources
             WHERE is_active = 1 AND LOWER(type) = 'ad'
-              AND COALESCE(JSON_VALUE(capabilities, '$.snapshot_enabled'), 'false') IN ('true', '1')
+              AND COALESCE((CAST(capabilities AS JSONB) #>> '{snapshot_enabled}'), 'false') IN ('true', '1')
             """
         )
     ).mappings():

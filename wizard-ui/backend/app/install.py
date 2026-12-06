@@ -1,17 +1,18 @@
 """The installation done by the wizard, in order, each action reported (done, or the error that stopped it):
 
 1. the databases (BornToShare, its audit, and the two of the 5S module when the license opens it);
-2. one SQL account per use, each with the least rights, and a password generated here, written to SECRETS_DIR
-   (secrets/ of the host, mode 0600; make deploy turns them into podman secrets and removes the files):
-   - the migration account: schema changes and data, on every database (the wizard and make deploy only);
+2. one SQL account (PostgreSQL role) per use, each with the least rights, and a password generated here, written to
+   SECRETS_DIR (secrets/ of the host, mode 0600; make deploy turns them into podman secrets and removes the files):
+   - the migration account: owner of every database, schema changes and data (the wizard and make deploy only);
    - the account of core-service: read and write on BornToShare, insert/read/purge on the audit;
-   - the account of the 5S module: read and write on its two databases;
+   - the account of the 5S module: read and write on its database;
+   the rights of the application accounts are also the default ones of every table the migration account creates;
 3. the SQL packs, applied with the migration account (tables, views, indexes; audit; module);
 4. the first local administrator (a temporary password, changed at the first sign-in), the license and the modules
    chosen (the governance can be left off: an installation for the 5S only);
 5. a check that each account opens its databases and that the application accounts cannot change the schema.
 
-The MariaDB administrator account is used for the databases and the accounts only, never written. Everything can be
+The PostgreSQL administrator account is used for the databases and the accounts only, never written. Everything can be
 run again: nothing is deleted, every pack applies again, each account gets a new password (and its file).
 """
 from __future__ import annotations
@@ -33,17 +34,18 @@ from .security import validate_password_complexity
 
 logger = logging.getLogger("wizard.install")
 
-_IDENTIFIER = re.compile(r"^[A-Za-z0-9_]{1,64}$")
-SYSTEM_DATABASES = {"information_schema", "mysql", "performance_schema", "sys"}
+_IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+# PostgreSQL 16: a role with CREATEROLE grants itself the right to act as the roles it creates (owner of the databases)
+MIN_SERVER_VERSION = 160000
+SYSTEM_DATABASES = {"postgres", "template0", "template1"}
 
-# Rights of each account, per database role (least privilege)
-MIGRATE_RIGHTS = "SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW"
+# Rights of each application account on the tables of a database (least privilege; the migration account owns them)
 APP_RIGHTS = "SELECT, INSERT, UPDATE, DELETE"
 AUDIT_RIGHTS = "SELECT, INSERT, DELETE"
 # Names of the podman secrets (podman-compose.yml), one file each in SECRETS_DIR
 SECRET_NAMES = {"migrate": "b2s_db_migrate", "core": "b2s_db_core", "fives": "b2s_db_fives"}
 # What podman-compose.yml and the scripts take when the line is not in .env
-ENV_DEFAULTS = {"DB_PORT": "3306", "DB_NAME": "borntoshare", "LOGGING_DB_NAME": "borntoshare_logging", "DB_USER": "b2s_core",
+ENV_DEFAULTS = {"DB_PORT": "5432", "DB_NAME": "borntoshare", "LOGGING_DB_NAME": "borntoshare_logging", "DB_USER": "b2s_core",
                 "DB_MIGRATE_USER": "b2s_migrate", "FIVES_DB_NAME": "b2s_fives",
                 "FIVES_DB_USER": "b2s_fives"}
 
@@ -55,9 +57,9 @@ class InstallError(ValueError):
 def check_identifier(value: str, label: str) -> str:
     value = str(value or "").strip()
     if not _IDENTIFIER.match(value):
-        raise InstallError(f"{label} : lettres, chiffres et « _ » uniquement (64 au plus).")
-    if value.lower() == "root" or value.lower() in SYSTEM_DATABASES:
-        raise InstallError(f"{label} : « {value} » est réservé par MariaDB.")
+        raise InstallError(f"{label} : lettres minuscules, chiffres et « _ » uniquement, sans chiffre au début (63 au plus).")
+    if value.lower() in SYSTEM_DATABASES or value.lower() in {"public", "root"} or value.lower().startswith("pg_"):
+        raise InstallError(f"{label} : « {value} » est réservé par PostgreSQL.")
     return value
 
 
@@ -86,9 +88,9 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     """The plan checked and normalized; InstallError on the first problem."""
     server, app, admin = plan.get("server") or {}, plan.get("app") or {}, plan.get("admin") or {}
     if not str(server.get("host") or "").strip() or not server.get("user") or not server.get("password"):
-        raise InstallError("Serveur MariaDB : adresse, compte et mot de passe requis.")
+        raise InstallError("Serveur PostgreSQL : adresse, compte et mot de passe requis.")
     out: dict[str, Any] = {
-        "server": {"host": str(server["host"]).strip(), "port": int(server.get("port") or 3306), "user": str(server["user"]),
+        "server": {"host": str(server["host"]).strip(), "port": int(server.get("port") or 5432), "user": str(server["user"]),
                    "password": str(server["password"])},
         "app": {"db_name": check_identifier(app.get("db_name"), "Base de données"),
                 "logging_db_name": check_identifier(app.get("logging_db_name"), "Base des journaux"),
@@ -142,17 +144,18 @@ def check_server(server: dict[str, Any]) -> dict[str, Any]:
     latency = int((time.monotonic() - started) * 1000)
     cur = conn.cursor()
     try:
-        cur.execute("SELECT VERSION()")
-        version = str(cur.fetchone()[0])
-        cur.execute("SHOW DATABASES")
+        cur.execute("SHOW server_version")
+        version = "PostgreSQL " + str(cur.fetchone()[0])
+        cur.execute("SELECT datname FROM pg_database WHERE NOT datistemplate")
         databases = sorted(str(row[0]) for row in cur.fetchall() if str(row[0]) not in SYSTEM_DATABASES)
-        cur.execute("SHOW GRANTS FOR CURRENT_USER")
-        grants = " ".join(str(row[0]) for row in cur.fetchall()).upper()
-        all_on_all = "ALL PRIVILEGES ON *.*" in grants
+        cur.execute("SELECT rolsuper, rolcreatedb, rolcreaterole, current_setting('server_version_num')::int FROM pg_roles "
+                    "WHERE rolname = current_user")
+        superuser, createdb, createrole, number = cur.fetchone()
         can = {
-            "create_database": all_on_all or bool(re.search(r"GRANT [^\n]*\bCREATE\b[^\n]* ON \*\.\*", grants)),
-            "create_user": all_on_all or "CREATE USER" in grants,
-            "grant": "WITH GRANT OPTION" in grants,
+            "create_database": bool(superuser or createdb),
+            "create_user": bool(superuser or createrole),
+            # Granting the rights of the migration account (owner of the databases): PostgreSQL 16 or later
+            "grant": bool(superuser or createrole) and int(number) >= MIN_SERVER_VERSION,
         }
         return {"version": version, "latency_ms": latency, "databases": databases, "privileges": can, "ready": all(can.values()),
                 "secrets_writable": _writable(secrets_dir())}
@@ -165,13 +168,38 @@ def _writable(directory: Path) -> bool:
     return directory.is_dir() and os.access(directory, os.W_OK)
 
 
-def _account(cur, user: str, password: str, rights: list[tuple[str, str]]) -> None:
-    """The account with this password and exactly these rights (those of an earlier installation are taken back)."""
-    cur.execute(f"CREATE USER IF NOT EXISTS `{user}`@'%' IDENTIFIED BY %s", (password,))
-    cur.execute(f"ALTER USER `{user}`@'%' IDENTIFIED BY %s", (password,))
-    cur.execute(f"REVOKE ALL PRIVILEGES, GRANT OPTION FROM `{user}`@'%'")
-    for privileges, database in rights:
-        cur.execute(f"GRANT {privileges} ON `{database}`.* TO `{user}`@'%'")
+def _role(cur, user: str, password: str) -> None:
+    """The account (a role that signs in, nothing more) with this password; the password goes in the statement as a
+    parameter, never on a command line."""
+    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (user,))
+    if cur.fetchone():  # created by an earlier installation, without any other attribute: a new password only
+        cur.execute(f'ALTER ROLE "{user}" WITH LOGIN PASSWORD %s', (password,))
+    else:
+        cur.execute(f'CREATE ROLE "{user}" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %s',
+                    (password,))
+
+
+def _rights(server: dict[str, Any], database: str, owner: str, grants: list[tuple[str, str]]) -> None:
+    """On one database, as its owner (the migration account): the schema closed to everyone else, and exactly these
+    rights for each application account, on the tables there and on those created later (default privileges)."""
+    conn = get_connection(root_cfg=server, database=True, db_name=database)
+    cur = conn.cursor()
+    try:
+        cur.execute(f'SET ROLE "{owner}"')
+        cur.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+        for user, privileges in grants:
+            cur.execute(f'GRANT USAGE ON SCHEMA public TO "{user}"')
+            cur.execute(f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "{user}"')
+            cur.execute(f'GRANT {privileges} ON ALL TABLES IN SCHEMA public TO "{user}"')
+            cur.execute(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{user}"')
+            cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM "{user}"')
+            cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT {privileges} ON TABLES TO "{user}"')
+            cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "{user}"')
+        cur.execute("RESET ROLE")
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
 
 
 def _write_secret(name: str, value: str) -> None:
@@ -189,23 +217,44 @@ def _databases_and_accounts(server: dict[str, Any], app: dict[str, Any], fives: 
     """Create the databases (those already there are kept) and the accounts; the names of the databases created."""
     app_dbs = [app["db_name"], app["logging_db_name"]]
     module_dbs = [fives["db_name"]] if fives else []
+    migrate = app["migrate_user"]
     conn = get_connection(root_cfg=server)
+    conn.autocommit = True  # CREATE DATABASE runs outside a transaction
     cur = conn.cursor()
     try:
-        cur.execute("SHOW DATABASES")
-        existing = {str(row[0]).lower() for row in cur.fetchall()}
-        for name in app_dbs + module_dbs:
-            cur.execute(f"CREATE DATABASE IF NOT EXISTS `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-        _account(cur, app["migrate_user"], passwords["migrate"], [(MIGRATE_RIGHTS, name) for name in app_dbs + module_dbs])
-        _account(cur, app["user"], passwords["core"], [(APP_RIGHTS, app["db_name"]), (AUDIT_RIGHTS, app["logging_db_name"])])
+        _role(cur, migrate, passwords["migrate"])
+        _role(cur, app["user"], passwords["core"])
         if fives:
-            _account(cur, fives["user"], passwords["fives"], [(APP_RIGHTS, name) for name in module_dbs])
-        cur.execute("FLUSH PRIVILEGES")
-        conn.commit()
-        return [name for name in app_dbs + module_dbs if name.lower() not in existing]
+            _role(cur, fives["user"], passwords["fives"])
+        cur.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+        if not cur.fetchone()[0]:  # an administrator with CREATEROLE: may act as the owner it gives the databases
+            cur.execute(f'GRANT "{migrate}" TO CURRENT_USER WITH INHERIT FALSE, SET TRUE')
+        cur.execute("SELECT datname FROM pg_database")
+        existing = {str(row[0]) for row in cur.fetchall()}
+        connect = {app["db_name"]: [app["user"]], app["logging_db_name"]: [app["user"]]}
+        for name in module_dbs:
+            connect[name] = [fives["user"]]
+        for name in app_dbs + module_dbs:
+            if name in existing:
+                cur.execute(f'ALTER DATABASE "{name}" OWNER TO "{migrate}"')
+            else:
+                cur.execute(f"CREATE DATABASE \"{name}\" OWNER \"{migrate}\" ENCODING 'UTF8' TEMPLATE template0")
+            # As the owner: the database closed to everyone but its accounts (and this administrator, for the rights below)
+            cur.execute(f'SET ROLE "{migrate}"')
+            cur.execute(f"ALTER DATABASE \"{name}\" SET timezone TO 'UTC'")
+            cur.execute(f'REVOKE ALL ON DATABASE "{name}" FROM PUBLIC')
+            for user in connect[name]:
+                cur.execute(f'GRANT CONNECT ON DATABASE "{name}" TO "{user}"')
+            cur.execute(f'GRANT CONNECT ON DATABASE "{name}" TO SESSION_USER')
+            cur.execute("RESET ROLE")
     finally:
         cur.close()
         conn.close()
+    _rights(server, app["db_name"], migrate, [(app["user"], APP_RIGHTS)])
+    _rights(server, app["logging_db_name"], migrate, [(app["user"], AUDIT_RIGHTS)])
+    for name in module_dbs:
+        _rights(server, name, migrate, [(fives["user"], APP_RIGHTS)])
+    return [name for name in app_dbs + module_dbs if name not in existing]
 
 
 def _check_account(server: dict[str, Any], user: str, password: str, databases: list[str]) -> None:
@@ -217,8 +266,9 @@ def _check_account(server: dict[str, Any], user: str, password: str, databases: 
             try:
                 cur.execute("CREATE TABLE b2s_wizard_rights_check (id INT)")
             except Exception:
+                conn.rollback()
                 continue  # refused: as expected
-            cur.execute("DROP TABLE b2s_wizard_rights_check")
+            conn.rollback()
             raise InstallError(f"Le compte {user} peut modifier le schéma de {name} : ses droits sont trop larges.")
         finally:
             cur.close()
@@ -242,7 +292,7 @@ def _switch(cfg: dict[str, Any], db_name: str, feature: str, on: bool, by: str) 
     cur = conn.cursor()
     try:
         cur.execute("INSERT INTO feature_flags (feature, enabled, updated_by) VALUES (%s, %s, %s) "
-                    "ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), updated_by = VALUES(updated_by)", (feature, 1 if on else 0, by))
+                    "ON CONFLICT (feature) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by", (feature, 1 if on else 0, by))
         conn.commit()
     finally:
         cur.close()

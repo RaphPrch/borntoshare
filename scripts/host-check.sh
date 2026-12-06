@@ -23,7 +23,7 @@ NPM=$(has npm && version_of npm --version)
 HTTPD=$( (has httpd && version_of httpd -v) || true)
 MOD_SSL=$( [ -e /etc/httpd/conf.modules.d/00-ssl.conf ] || [ -e /usr/lib64/httpd/modules/mod_ssl.so ] && echo yes)
 REDIS=$( (has redis-server && version_of redis-server --version) || true)
-MARIADB_CLIENT=$( (has mariadb && version_of mariadb --version) || true)
+PG_CLIENT=$( (has pg_dump && version_of pg_dump --version) || true)
 FIREWALLD=$(systemctl is-active firewalld 2>/dev/null | head -1)
 SELINUX=$(getenforce 2>/dev/null || echo Disabled)
 HTTPD_NET=$(getsebool httpd_can_network_connect 2>/dev/null | awk '{print $3}')
@@ -35,7 +35,7 @@ PORT_443=$(port_free 443 && echo free || echo used)
 SSH=$(has ssh && echo yes)
 SECRETS_OK=$( [ -w secrets ] && echo yes)
 
-export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS MARIADB_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
+export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
   PORT_3000 PORT_443 SSH SECRETS_OK
 # The values go through the environment, never pasted into code
 python3 - <<'PY' > secrets/.host-check.json.tmp || { rm -f secrets/.host-check.json.tmp; echo "Lecture des prérequis impossible" >&2; exit 1; }
@@ -46,7 +46,7 @@ print(json.dumps({
     "host": socket.getfqdn(), "user": getpass.getuser(),
     "podman": e("PODMAN"), "podman_compose": e("COMPOSE"),
     "python": e("PYTHON"), "python_bin": e("PYTHON_BIN"), "python_any": e("PYTHON_ANY"),
-    "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "mariadb_client": e("MARIADB_CLIENT"),
+    "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "pg_client": e("PG_CLIENT"),
     "firewalld": e("FIREWALLD") or "inactive", "selinux": e("SELINUX"), "httpd_can_network_connect": e("HTTPD_NET"),
     "sudo": e("SUDO"), "disk_free_gb": int(e("DISK_GB") or 0), "port_frontend": e("PORT_3000"), "port_443": e("PORT_443"),
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",

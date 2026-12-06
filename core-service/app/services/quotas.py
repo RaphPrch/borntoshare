@@ -102,8 +102,8 @@ def mark_pending(db: Session, storage_root_id: int, *, operation: str, job_id: i
                 """
                 INSERT INTO storage_root_quotas (storage_root_id, status, limit_bytes, soft_limit, warn_percent, job_id, pending_operation, updated_by)
                 VALUES (:id, 'pending', :limit, :soft, :warn, :job, 'set', :by)
-                ON DUPLICATE KEY UPDATE status = 'pending', limit_bytes = VALUES(limit_bytes), soft_limit = VALUES(soft_limit),
-                  warn_percent = VALUES(warn_percent), job_id = VALUES(job_id), pending_operation = 'set', updated_by = VALUES(updated_by),
+                ON CONFLICT (storage_root_id) DO UPDATE SET status = 'pending', limit_bytes = EXCLUDED.limit_bytes, soft_limit = EXCLUDED.soft_limit,
+                  warn_percent = EXCLUDED.warn_percent, job_id = EXCLUDED.job_id, pending_operation = 'set', updated_by = EXCLUDED.updated_by,
                   error_code = NULL, error_message = NULL
                 """
             ),
@@ -115,9 +115,9 @@ def mark_pending(db: Session, storage_root_id: int, *, operation: str, job_id: i
                 """
                 INSERT INTO storage_root_quotas (storage_root_id, status, job_id, pending_operation, updated_by)
                 VALUES (:id, 'pending', :job, :op, :by)
-                ON DUPLICATE KEY UPDATE job_id = VALUES(job_id), pending_operation = VALUES(pending_operation),
-                  status = IF(VALUES(pending_operation) = 'read', status, 'pending'),
-                  updated_by = IF(VALUES(pending_operation) = 'read', updated_by, VALUES(updated_by)),
+                ON CONFLICT (storage_root_id) DO UPDATE SET job_id = EXCLUDED.job_id, pending_operation = EXCLUDED.pending_operation,
+                  status = CASE WHEN EXCLUDED.pending_operation = 'read' THEN storage_root_quotas.status ELSE 'pending' END,
+                  updated_by = CASE WHEN EXCLUDED.pending_operation = 'read' THEN storage_root_quotas.updated_by ELSE EXCLUDED.updated_by END,
                   error_code = NULL, error_message = NULL
                 """
             ),
@@ -153,10 +153,10 @@ def record_result(db: Session, storage_root_id: int, job_id: int | None, result_
             INSERT INTO storage_root_quotas (storage_root_id, status, limit_bytes, soft_limit, warn_percent, used_bytes, peak_bytes,
               local_path, server_status, job_id, pending_operation, read_at, applied_at)
             VALUES (:id, :status, :limit, :soft, :warn, :used, :peak, :path, :server, :job, NULL, :now, :applied)
-            ON DUPLICATE KEY UPDATE status = VALUES(status), limit_bytes = VALUES(limit_bytes), soft_limit = VALUES(soft_limit),
-              warn_percent = VALUES(warn_percent), used_bytes = VALUES(used_bytes), peak_bytes = VALUES(peak_bytes),
-              local_path = VALUES(local_path), server_status = VALUES(server_status), job_id = VALUES(job_id),
-              pending_operation = NULL, read_at = VALUES(read_at), applied_at = COALESCE(VALUES(applied_at), applied_at),
+            ON CONFLICT (storage_root_id) DO UPDATE SET status = EXCLUDED.status, limit_bytes = EXCLUDED.limit_bytes, soft_limit = EXCLUDED.soft_limit,
+              warn_percent = EXCLUDED.warn_percent, used_bytes = EXCLUDED.used_bytes, peak_bytes = EXCLUDED.peak_bytes,
+              local_path = EXCLUDED.local_path, server_status = EXCLUDED.server_status, job_id = EXCLUDED.job_id,
+              pending_operation = NULL, read_at = EXCLUDED.read_at, applied_at = COALESCE(EXCLUDED.applied_at, storage_root_quotas.applied_at),
               error_code = NULL, error_message = NULL
             """
         ),
@@ -232,13 +232,15 @@ def create_request(db: Session, storage_root_id: int, *, requested_limit_bytes: 
             INSERT INTO storage_root_quota_requests (storage_root_id, requested_by_identity_id, requested_by, current_limit_bytes,
               requested_limit_bytes, reason, status, created_at)
             VALUES (:id, :who_id, :who, :current, :wanted, :reason, 'pending', :now)
+            RETURNING id
             """
         ),
         {"id": int(storage_root_id), "who_id": identity_id, "who": by, "current": (current or {}).get("limit_bytes"),
          "wanted": int(requested_limit_bytes), "reason": reason[:500], "now": _now()},
     )
+    request_id = int(result.scalar_one())
     db.commit()
-    return get_request(db, int(result.lastrowid))  # type: ignore[arg-type]
+    return get_request(db, request_id)  # type: ignore[arg-type]
 
 
 def get_request(db: Session, request_id: int) -> dict[str, Any] | None:

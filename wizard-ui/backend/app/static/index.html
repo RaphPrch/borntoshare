@@ -13,7 +13,7 @@
   <div class="ln__top"><span class="logo">B</span><b>BornToShare</b><span class="ln__host" id="ln_host"></span></div>
   <div class="ln__head">
     <h1>Comment installer BornToShare ?</h1>
-    <p>Les bases restent sur votre MariaDB dans les trois cas. Ce qui change : où tournent les services, et qui publie l’interface web.</p>
+    <p>Les bases restent sur votre PostgreSQL dans les trois cas. Ce qui change : où tournent les services, et qui publie l’interface web.</p>
   </div>
   <div class="ln__modes">
     <button type="button" class="mode" data-mode="containers">
@@ -63,12 +63,12 @@
           <div class="inline"><button type="button" class="btn is-sm" id="p_reload">Relire</button><span class="hint" id="p_reload_hint">Après une correction sur le serveur : Relire.</span></div>
         </section>
 
-        <!-- MariaDB -->
+        <!-- PostgreSQL -->
         <section data-id="db" hidden>
-          <header><h2>Serveur MariaDB</h2><p class="lead">Un compte qui peut créer des bases et des comptes (root, en général). Il sert à cette installation seulement, jamais écrit.</p></header>
-          <div class="grid g-host"><label class="fl"><span>Serveur</span><input id="s_host" placeholder="mariadb.corp.local" spellcheck="false" /></label>
-            <label class="fl"><span>Port</span><input id="s_port" type="number" min="1" max="65535" value="3306" /></label></div>
-          <div class="grid g-2"><label class="fl">Compte administrateur<input id="s_user" value="root" spellcheck="false" /></label>
+          <header><h2>Serveur PostgreSQL</h2><p class="lead">Un compte qui peut créer des bases et des comptes (postgres, ou un rôle CREATEDB CREATEROLE). Il sert à cette installation seulement, jamais écrit.</p></header>
+          <div class="grid g-host"><label class="fl"><span>Serveur</span><input id="s_host" placeholder="pgsql.corp.local" spellcheck="false" /></label>
+            <label class="fl"><span>Port</span><input id="s_port" type="number" min="1" max="65535" value="5432" /></label></div>
+          <div class="grid g-2"><label class="fl">Compte administrateur<input id="s_user" value="postgres" spellcheck="false" /></label>
             <label class="fl">Mot de passe<span class="pw"><input id="s_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label></div>
           <div class="inline"><button type="button" class="btn" id="s_test">Tester la connexion</button><span class="hint">Obligatoire pour continuer.</span></div>
           <div id="s_result" hidden></div>

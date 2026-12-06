@@ -4,10 +4,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, JSON, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, IntBool, JSONText
 
 if TYPE_CHECKING:
     from .storage_endpoint import StorageEndpoint
@@ -35,18 +35,18 @@ class StorageRoot(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(190), nullable=False)
     root_path: Mapped[str] = mapped_column(String(512), nullable=False)
     normalized_root_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    inherit_owners: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    inherit_tags: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    inherit_owners: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
+    inherit_tags: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
 
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
     last_probe_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     last_probe_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_probe_message: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     last_discovery_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    needs_revalidation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    needs_revalidation: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
     revalidation_reason: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    discovered_permissions_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    discovered_tree_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    discovered_permissions_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
+    discovered_tree_json: Mapped[Optional[dict]] = mapped_column(JSONText, nullable=True)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=False), nullable=True)
 
     # -----------------------

@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, ForeignKey, String, Text, DateTime, JSON
+from sqlalchemy import BigInteger, ForeignKey, String, Text, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, JSONText
 
 if TYPE_CHECKING:
     from .identity import Identity
@@ -79,7 +79,7 @@ class AccessRequest(Base, TimestampMixin):
     )
 
     requested_principal_json: Mapped[Optional[dict]] = mapped_column(
-        JSON,
+        JSONText,
         nullable=True,
     )
 

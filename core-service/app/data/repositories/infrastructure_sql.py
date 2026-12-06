@@ -15,6 +15,7 @@ def create_worker_1(db: Session, params: Any) -> Any:
                         """
                         INSERT INTO infra_workers (name, host, port, use_tls, verify_tls, is_enabled)
                         VALUES (:name, :host, :port, :use_tls, :verify_tls, :is_enabled)
+                        RETURNING id
                         """
                     ),
         params,
@@ -46,7 +47,7 @@ def with_job_outcome_1(db: Session, params: Any) -> Any:
                     FROM provisioning_jobs
                     WHERE created_at >= :since
                       AND (job_type = 'DIRECTORY_SNAPSHOT'
-                           OR JSON_VALUE(payload_json, '$.payload.context.origin') = 'data_sync')
+                           OR (CAST(payload_json AS JSONB) #>> '{payload,context,origin}') = 'data_sync')
                     GROUP BY UPPER(status)
                     """
                 ),
@@ -62,15 +63,15 @@ def schedules_1(db: Session) -> Any:
 
 
 def list_late_schedules_1(db: Session) -> Any:
-    """SELECT task, interval_minutes, last_run_at, last_status, TIMESTAMPDIFF(MINUTE, last_run_at, UTC_TIMESTAMP()) A"""
+    """SELECT task, interval_minutes, last_run_at, last_status, CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - last_run_at)) / 60) AS BIGINT) A"""
     return db.execute(
         text(
                     """
                     SELECT task, interval_minutes, last_run_at, last_status,
-                      TIMESTAMPDIFF(MINUTE, last_run_at, UTC_TIMESTAMP()) AS late_minutes
+                      CAST(TRUNC(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - last_run_at)) / 60) AS BIGINT) AS late_minutes
                     FROM infra_schedules
                     WHERE is_enabled = 1 AND last_run_at IS NOT NULL
-                      AND last_run_at < UTC_TIMESTAMP() - INTERVAL (2 * interval_minutes) MINUTE
+                      AND last_run_at < LOCALTIMESTAMP - ((2 * interval_minutes) * INTERVAL '1 minute')
                     ORDER BY late_minutes DESC
                     """
                 ),
@@ -78,11 +79,11 @@ def list_late_schedules_1(db: Session) -> Any:
 
 
 def run_schedule_1(db: Session, params: Any) -> Any:
-    """SELECT last_status = 'running' AND last_run_at > UTC_TIMESTAMP() - INTERVAL 30 MINUTE FROM infra_schedules WHE"""
+    """SELECT last_status = 'running' AND last_run_at > LOCALTIMESTAMP - INTERVAL '30 minutes' FROM infra_schedules WHE"""
     return db.execute(
         text(
                     """
-                    SELECT last_status = 'running' AND last_run_at > UTC_TIMESTAMP() - INTERVAL 30 MINUTE
+                    SELECT last_status = 'running' AND last_run_at > LOCALTIMESTAMP - INTERVAL '30 minutes'
                     FROM infra_schedules WHERE task = :task
                     """
                 ),
@@ -181,8 +182,8 @@ def delete_sso_provider_1(db: Session, params: Any) -> Any:
 
 
 def record_sso_status_1(db: Session, params: Any) -> Any:
-    """UPDATE sso_providers SET status = :status, last_message = :message, last_check_at = UTC_TIMESTAMP() WHERE id ="""
+    """UPDATE sso_providers SET status = :status, last_message = :message, last_check_at = LOCALTIMESTAMP WHERE id ="""
     return db.execute(
-        text("UPDATE sso_providers SET status = :status, last_message = :message, last_check_at = UTC_TIMESTAMP() WHERE id = :id"),
+        text("UPDATE sso_providers SET status = :status, last_message = :message, last_check_at = LOCALTIMESTAMP WHERE id = :id"),
         params,
     )

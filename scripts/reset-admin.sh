@@ -37,12 +37,15 @@ print("b2s$v=1$bcrypt$" + bcrypt.hashpw(password.encode()[:72], bcrypt.gensalt(r
 unset first second
 
 # The hash holds letters, digits, « $ », « . » and « / » only: nothing to escape in the SQL. Active again, in case.
-changed="$(printf "UPDATE local_credentials lc JOIN identities i ON i.id = lc.identity_id
-  SET lc.password_hash = '%s', lc.password_version = 'b2s\$v=1\$bcrypt', lc.last_rotated_at = NOW(6),
-      lc.must_change_password = 1, i.is_active = 1
-  WHERE LOWER(i.username) = LOWER('%s') AND i.auth_source IN ('local', 'internal');
-SELECT ROW_COUNT();\n" "$hash" "$ACCOUNT" \
-  | b2s_db b2s_db_migrate "$(env_value DB_MIGRATE_USER b2s_migrate)" mariadb -N "$(env_value DB_NAME borntoshare)")"
+changed="$(printf "WITH changed AS (
+  UPDATE local_credentials lc
+  SET password_hash = '%s', password_version = 'b2s\$v=1\$bcrypt', last_rotated_at = LOCALTIMESTAMP, must_change_password = 1
+  FROM identities i
+  WHERE i.id = lc.identity_id AND LOWER(i.username) = LOWER('%s') AND i.auth_source IN ('local', 'internal')
+  RETURNING lc.identity_id
+), activated AS (UPDATE identities SET is_active = 1 WHERE id IN (SELECT identity_id FROM changed))
+SELECT COUNT(*) FROM changed;\n" "$hash" "$ACCOUNT" \
+  | b2s_db b2s_db_migrate "$(env_value DB_MIGRATE_USER b2s_migrate)" psql -At -v ON_ERROR_STOP=1 "$(env_value DB_NAME borntoshare)")"
 
 if [ "${changed:-0}" -gt 0 ]; then
   echo "Done: $ACCOUNT signs in with this temporary password, then chooses its own before anything else."

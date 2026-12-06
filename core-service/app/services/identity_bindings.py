@@ -25,7 +25,7 @@ WHERE LOWER(COALESCE(i.auth_source, '')) = 'ad'
   AND LOWER(COALESCE(i.type, 'user')) = 'user'
   AND (:source_id IS NULL OR i.source_id = :source_id)
   AND (:identity_id IS NULL OR i.id = :identity_id)
-ON DUPLICATE KEY UPDATE deleted_at = NULL
+ON CONFLICT (identity_id, directory_user_id) DO UPDATE SET deleted_at = NULL
 """
 
 

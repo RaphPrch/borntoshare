@@ -105,7 +105,7 @@ def root_access_counts(db: Session, root_id: int) -> dict[str, int]:
             """
             SELECT
               COUNT(DISTINCT CASE WHEN LOWER(ar.status) IN ('approved', 'executed') AND ar.revoked_at IS NULL
-                                       AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+                                       AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
                                   THEN ar.id END) AS active,
               COUNT(DISTINCT CASE WHEN LOWER(ar.status) = 'pending' THEN ar.id END) AS pending
             FROM access_request_items ari
@@ -125,7 +125,7 @@ def endpoint_access_counts(db: Session, endpoint_id: int) -> dict[str, Any]:
             """
             SELECT
               COUNT(DISTINCT CASE WHEN LOWER(ar.status) IN ('approved', 'executed') AND ar.revoked_at IS NULL
-                                       AND (ari.expires_at IS NULL OR ari.expires_at > UTC_TIMESTAMP())
+                                       AND (ari.expires_at IS NULL OR ari.expires_at > LOCALTIMESTAMP)
                                   THEN ar.id END) AS active,
               COUNT(DISTINCT CASE WHEN LOWER(ar.status) = 'pending' THEN ar.id END) AS pending
             FROM access_request_items ari

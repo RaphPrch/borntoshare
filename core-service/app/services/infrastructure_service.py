@@ -52,13 +52,29 @@ def _json(value: Any) -> Any:
 # ============================================================
 
 
-def _grants(conn) -> list[str]:
-    """The rights of the account in use, without the hash of its password."""
-    rows = conn.execute(text("SHOW GRANTS FOR CURRENT_USER")).all()
-    return [re.sub(r" IDENTIFIED BY PASSWORD '[^']*'", "", str(row[0])) for row in rows]
+# The rights of the account in use on the tables of its database (as GRANT lines), and whether it may change the
+# schema (create in it, or own a table): never a password
+_RIGHTS_SQL = text(
+    "SELECT current_user, current_database(), "
+    "(SELECT string_agg(p.privilege_type, ', ' ORDER BY p.privilege_type) FROM (SELECT DISTINCT privilege_type "
+    "FROM information_schema.role_table_grants WHERE grantee = current_user AND table_schema = 'public') p), "
+    "has_schema_privilege('public', 'CREATE') OR has_database_privilege(current_database(), 'CREATE') "
+    "OR EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user)"
+)
+_TABLES_SQL = text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
 
 
-_SCHEMA_RIGHTS = re.compile(r"\b(ALL PRIVILEGES|CREATE|ALTER|DROP|INDEX)\b")
+def _rights(conn) -> tuple[list[str], bool, set[str]]:
+    """GRANT lines of the account on its database, its right to change the schema, the tables there."""
+    user, database, rights, schema_rights = conn.execute(_RIGHTS_SQL).one()
+    tables = {str(row[0]).lower() for row in conn.execute(_TABLES_SQL)}
+    return ([f"GRANT {rights} ON {database} (tables) TO {user}"] if rights else []), bool(schema_rights), tables
+
+
+def _logging_connection():
+    from app.core.logging_db import logging_engine
+
+    return logging_engine.connect()
 
 
 def database_info(db: Session | None = None) -> dict[str, Any]:
@@ -80,28 +96,20 @@ def database_info(db: Session | None = None) -> dict[str, Any]:
     started = time.monotonic()
     try:
         conn = db.connection()
-        info["version"] = str(conn.execute(text("SELECT VERSION()")).scalar() or "")
+        info["version"] = "PostgreSQL " + str(conn.execute(text("SHOW server_version")).scalar() or "")
         info["latency_ms"] = int((time.monotonic() - started) * 1000)
-        counts = {
-            str(row[0]).lower(): int(row[1])
-            for row in conn.execute(
-                text(
-                    "SELECT table_schema, COUNT(*) FROM information_schema.tables "
-                    "WHERE table_schema IN (:name, :logging) GROUP BY table_schema"
-                ),
-                {"name": settings.DB_NAME, "logging": settings.LOGGING_DB_NAME},
-            )
-        }
-        present = {str(row[0]).lower() for row in conn.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"))}
-        grants = _grants(conn)
+        grants, schema_rights, present = _rights(conn)
+        # The audit database is another database: its own connection
+        with _logging_connection() as logging_conn:
+            logging_grants, logging_schema_rights, logging_present = _rights(logging_conn)
     except Exception as exc:  # shown on the page: the platform works without this panel
         info.update(ok=False, message=str(getattr(exc, "orig", exc))[:300])
         return info
-    info["tables"] = counts.get(settings.DB_NAME.lower(), 0)
-    info["logging_tables"] = counts.get(settings.LOGGING_DB_NAME.lower(), 0)
+    info["tables"] = len(present)
+    info["logging_tables"] = len(logging_present)
     info["missing_tables"] = [t for t in REQUIRED_TABLES if t not in present]
-    info["grants"] = [g for g in grants if not g.startswith("GRANT USAGE ON *.*")]
-    info["schema_rights"] = any(_SCHEMA_RIGHTS.search(g.split(" ON ", 1)[0]) for g in info["grants"])
+    info["grants"] = grants + logging_grants
+    info["schema_rights"] = schema_rights or logging_schema_rights
     info["ok"] = not info["missing_tables"]
     return info
 
@@ -262,9 +270,9 @@ def record_components(db: Session, results: list[dict[str, Any]], *, checked_by:
                 INSERT INTO infra_component_status
                   (component, label, category, status, latency_ms, message, checked_by, details_json, checked_at)
                 VALUES (:component, :label, :category, :status, :latency, :message, :checked_by, :details, :now)
-                ON DUPLICATE KEY UPDATE label = VALUES(label), category = VALUES(category), status = VALUES(status),
-                  latency_ms = VALUES(latency_ms), message = VALUES(message), checked_by = VALUES(checked_by),
-                  details_json = VALUES(details_json), checked_at = VALUES(checked_at)
+                ON CONFLICT (component) DO UPDATE SET label = EXCLUDED.label, category = EXCLUDED.category, status = EXCLUDED.status,
+                  latency_ms = EXCLUDED.latency_ms, message = EXCLUDED.message, checked_by = EXCLUDED.checked_by,
+                  details_json = EXCLUDED.details_json, checked_at = EXCLUDED.checked_at
                 """
             ),
             params,
@@ -306,7 +314,7 @@ def _core_side_checks() -> list[dict[str, Any]]:
         started = time.monotonic()
         try:
             with eng.connect() as conn:
-                version = conn.execute(text("SELECT VERSION()")).scalar()
+                version = "PostgreSQL " + str(conn.execute(text("SHOW server_version")).scalar())
             latency = int((time.monotonic() - started) * 1000)
             out.append({
                 "component": component, "label": label, "category": "data",
@@ -400,11 +408,12 @@ async def register_local_worker(db: Session) -> dict[str, Any] | None:
                     """
                     INSERT INTO infra_workers (name, host, port, use_tls, verify_tls, is_enabled)
                     VALUES (:name, :host, :port, :use_tls, :verify_tls, :is_enabled)
+                    RETURNING id
                     """
                 ),
                 row,
             )
-            record_worker_check(db, int(result.lastrowid), check)
+            record_worker_check(db, int(result.scalar_one()), check)
             db.commit()
             return {"host": host, "port": port, "status": check["status"]}
     return None

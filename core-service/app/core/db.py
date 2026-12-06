@@ -8,6 +8,13 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import get_settings
 
+try:  # The flags are SMALLINT 0/1 (as the SQL compares them): a Python bool is sent as 1 / 0
+    from psycopg2.extensions import AsIs, register_adapter
+
+    register_adapter(bool, lambda value: AsIs("1" if value else "0"))
+except ImportError:  # pragma: no cover - the tests without the driver
+    pass
+
 # 🔴 OBLIGATOIRE : charge TOUS les modèles avant toute requête ORM
 import app.data.models  # noqa: F401
 
@@ -167,14 +174,17 @@ engine = create_engine(
 )
 
 
-@event.listens_for(engine, "connect")
-def _use_utc_session(dbapi_connection, _record) -> None:
-    """NOW() in UTC whatever the time zone of the database server: the code and the UI read naive dates as UTC."""
-    if engine.dialect.name not in {"mysql", "mariadb"}:
-        return
+def use_utc_session(dbapi_connection, _record) -> None:
+    """LOCALTIMESTAMP and NOW() in UTC whatever the time zone of the database server: the code and the UI read naive
+    dates as UTC."""
     cursor = dbapi_connection.cursor()
-    cursor.execute("SET time_zone = '+00:00'")
+    cursor.execute("SET TIME ZONE 'UTC'")
     cursor.close()
+    dbapi_connection.commit()
+
+
+if engine.dialect.name == "postgresql":
+    event.listen(engine, "connect", use_utc_session)
 
 SessionLocal = sessionmaker(
     autocommit=False,

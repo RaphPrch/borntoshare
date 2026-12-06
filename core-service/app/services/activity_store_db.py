@@ -35,24 +35,11 @@ def _compute_hash(prev_hash: str | None, event_payload: dict[str, Any]) -> tuple
     return prev, cur
 
 
-def _is_retryable_mysql_lock_error(exc: Exception) -> bool:
-    """MySQL deadlock / lock-timeout detection (PyMySQL wrapped by SQLAlchemy)."""
+def _is_retryable_lock_error(exc: Exception) -> bool:
+    """PostgreSQL deadlock (40P01), lock not available (55P03) or serialization failure (40001)."""
     if not isinstance(exc, OperationalError):
         return False
-
-    # SQLAlchemy wraps DBAPI error in .orig, usually (errno, message)
-    orig = getattr(exc, "orig", None)
-    args = getattr(orig, "args", ()) if orig is not None else ()
-
-    errno = None
-    if args:
-        try:
-            errno = int(args[0])
-        except Exception:
-            errno = None
-
-    # 1213 = deadlock, 1205 = lock wait timeout exceeded
-    return errno in {1213, 1205}
+    return getattr(getattr(exc, "orig", None), "pgcode", None) in {"40P01", "55P03", "40001"}
 
 
 def _row_to_activity(r: dict[str, Any]) -> dict[str, Any]:
@@ -213,7 +200,7 @@ def list_latest(*, limit: int = 100, business_only: bool = False) -> list[dict[s
             text(
                 """
                 SELECT
-                  LOWER(HEX(id)) AS id,
+                  encode(id, 'hex') AS id,
                   event_time,
                   actor_type,
                   actor_id,
@@ -271,7 +258,7 @@ def list_for_person(
     statement = text(
         f"""
         SELECT
-          LOWER(HEX(id)) AS id,
+          encode(id, 'hex') AS id,
           event_time, actor_type, actor_id, action,
           entity_type, entity_id,
           zone_id, root_id, endpoint_id,
@@ -302,7 +289,7 @@ def list_by_target(*, target_type: str, target_id: str | None = None, limit: int
                 text(
                     """
                     SELECT
-                      LOWER(HEX(id)) AS id,
+                      encode(id, 'hex') AS id,
                       event_time, actor_type, actor_id, action,
                       entity_type, entity_id,
                       zone_id, root_id, endpoint_id,
@@ -321,7 +308,7 @@ def list_by_target(*, target_type: str, target_id: str | None = None, limit: int
                 text(
                     """
                     SELECT
-                      LOWER(HEX(id)) AS id,
+                      encode(id, 'hex') AS id,
                       event_time, actor_type, actor_id, action,
                       entity_type, entity_id,
                       zone_id, root_id, endpoint_id,
@@ -430,6 +417,7 @@ def create_event(payload: dict[str, Any]) -> dict[str, Any]:
         try:
             with LoggingSessionLocal() as db:
                 # Concurrency: lock last row hash for consistent chain
+                db.execute(text("SELECT pg_advisory_xact_lock(hashtext('b2s_audit_chain'))"))
                 last = db.execute(
                     text("""SELECT hash_current FROM audit_event ORDER BY event_time DESC LIMIT 1 FOR UPDATE""")
                 ).mappings().first()
@@ -485,7 +473,7 @@ def create_event(payload: dict[str, Any]) -> dict[str, Any]:
                 db.commit()
                 break
         except OperationalError as exc:
-            if not _is_retryable_mysql_lock_error(exc):
+            if not _is_retryable_lock_error(exc):
                 raise
 
             last_lock_exc = exc
@@ -505,7 +493,7 @@ def create_event(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 _SEARCH_COLUMNS = """
-  LOWER(HEX(id)) AS id, event_time, actor_type, actor_id, action, entity_type, entity_id,
+  encode(id, 'hex') AS id, event_time, actor_type, actor_id, action, entity_type, entity_id,
   zone_id, root_id, endpoint_id, result, severity, correlation_id, source_service, metadata_json
 """
 # Technical traces never shown in Observability › Events (same rule as the business filter)
@@ -534,7 +522,7 @@ def search_events(
     where = [_NOISY_SQL]
     params: dict[str, Any] = {}
     if hours:
-        where.append("event_time >= UTC_TIMESTAMP() - INTERVAL :hours HOUR")
+        where.append("event_time >= LOCALTIMESTAMP - (:hours * INTERVAL '1 hour')")
         params["hours"] = int(hours)
     if module:
         where.append("action LIKE :module")
@@ -547,10 +535,10 @@ def search_events(
     elif outcome == "success":
         where.append("LOWER(result) = 'success'")
     if actor:
-        where.append("LOWER(JSON_UNQUOTE(JSON_EXTRACT(metadata_json, '$.actor_display'))) LIKE :actor")
+        where.append("LOWER((CAST(metadata_json AS JSONB) #>> '{actor_display}')) LIKE :actor")
         params["actor"] = f"%{actor.lower()}%"
     if q:
-        where.append("(LOWER(action) LIKE :q OR LOWER(CAST(metadata_json AS CHAR)) LIKE :q)")
+        where.append("(LOWER(action) LIKE :q OR LOWER(CAST(metadata_json AS TEXT)) LIKE :q)")
         params["q"] = f"%{q.lower()}%"
     clause = " AND ".join(where)
     with LoggingSessionLocal() as db:
@@ -564,7 +552,7 @@ def search_events(
             for r in db.execute(
                 text(
                     f"""
-                    SELECT SUBSTRING_INDEX(action, '.', 1) AS m FROM audit_event
+                    SELECT split_part(action, '.', 1) AS m FROM audit_event
                     WHERE {_NOISY_SQL} AND action LIKE '%.%'
                     GROUP BY m ORDER BY m
                     """
