@@ -8,6 +8,10 @@ from ldap3.core.exceptions import LDAPSSLConfigurationError
 
 from app.shared.name_resolution import hosts_of  # noqa: F401  (also used by the callers of ldap_client)
 
+# Paged results control (RFC 2696): how many entries per answer, under the 1000 of Active Directory
+PAGED_RESULTS = "1.2.840.113556.1.4.319"
+PAGE_SIZE = 500
+
 
 def tls_config(verify_tls: bool, ca_pem: str | None = None, server_name: str | None = None) -> Tls:
     """Certificate check set on the directory: its CA (PEM) and, for a host given by IP, the name in the certificate."""
@@ -78,7 +82,9 @@ def search(
     attributes: list[str],
     limit: int,
     scope: str = "subtree",
-) -> list[dict[str, Any]]:
+) -> list[Any]:
+    """Every entry found, up to limit, page after page: Active Directory gives at most 1000 entries per answer
+    (MaxPageSize), the rest only through the paged results control. conn.entries holds the last page only."""
     normalized = str(scope or "subtree").strip().lower()
     ldap_scope = SUBTREE
     if normalized in {"base"}:
@@ -86,14 +92,20 @@ def search(
     elif normalized in {"one", "onelevel", "children"}:
         ldap_scope = LEVEL
 
-    conn.search(
-        search_base=str(base_dn or "").strip(),
-        search_filter=str(search_filter or "").strip(),
-        search_scope=ldap_scope,
-        attributes=list(attributes or []),
-        size_limit=max(1, int(limit or 1)),
-    )
-    out: list[dict[str, Any]] = []
-    for entry in conn.entries:
-        out.append(dict(getattr(entry, "entry_attributes_as_dict", {}) or {}))
-    return out
+    limit = max(1, int(limit or 1))
+    entries: list[Any] = []
+    cookie: Any = None
+    while True:
+        conn.search(
+            search_base=str(base_dn or "").strip(),
+            search_filter=str(search_filter or "").strip(),
+            search_scope=ldap_scope,
+            attributes=list(attributes or []),
+            size_limit=limit,
+            paged_size=min(PAGE_SIZE, limit),
+            paged_cookie=cookie,
+        )
+        entries.extend(list(conn.entries or []))
+        cookie = (((getattr(conn, "result", None) or {}).get("controls") or {}).get(PAGED_RESULTS) or {}).get("value", {}).get("cookie")
+        if not cookie or len(entries) >= limit:
+            return entries[:limit]

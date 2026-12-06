@@ -104,7 +104,7 @@ def test_collect_directory_snapshot_normalizes_member_external_ids(monkeypatch) 
             _conn.entries = group_entries
         else:
             _conn.entries = []
-        return []
+        return _conn.entries
 
     monkeypatch.setattr(action.ldap_client, "connect", _fake_connect)
     monkeypatch.setattr(action.ldap_client, "bind", _fake_bind)
@@ -165,7 +165,7 @@ def test_collect_directory_snapshot_keeps_every_member_of_a_group(monkeypatch) -
 
     def _fake_search(_conn, *, search_filter: str, **kwargs):
         _conn.entries = users if "objectClass=user" in search_filter else [admins]
-        return []
+        return _conn.entries
 
     monkeypatch.setattr(action.ldap_client, "connect", lambda **kw: conn)
     monkeypatch.setattr(action.ldap_client, "bind", lambda *a, **kw: True)
@@ -207,7 +207,7 @@ def test_the_primary_group_of_a_user_is_a_membership(monkeypatch) -> None:
 
     def _fake_search(_conn, *, search_filter: str, **kwargs):
         _conn.entries = users if "objectClass=user" in search_filter else [domain_users, other]
-        return []
+        return _conn.entries
 
     monkeypatch.setattr(action.ldap_client, "connect", lambda **kw: conn)
     monkeypatch.setattr(action.ldap_client, "bind", lambda *a, **kw: True)
