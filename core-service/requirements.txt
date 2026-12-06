@@ -9,5 +9,5 @@ psycopg2-binary==2.9.13
 cryptography==50.0.2
 bcrypt==5.0.0
 dramatiq==2.2.1
-redis==8.1.0
+redis==8.2.0
 httpx==0.29.0
