@@ -33,6 +33,8 @@ ExclusiveArch:  x86_64
 # mod_ssl, krb5-workstation, samba-client without containers; Podman with them.
 Requires:       bash coreutils findutils grep sed gawk tar gzip xz make openssl curl util-linux procps-ng iproute
 Requires:       hostname diffutils python3 sudo
+# The Node.js of the kit (official build) needs libatomic, in BaseOS
+Requires:       libatomic
 
 %description
 BornToShare replaces e-mailed access requests and hand-made groups on Windows file shares: a user asks for access

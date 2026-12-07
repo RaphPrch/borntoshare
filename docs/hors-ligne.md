@@ -85,7 +85,7 @@ b2s-ctl setup
 `b2s-ctl load-images` charge les images (`podman load`) et écrit `B2S_PREBUILT_IMAGES=1` dans `.env`. Ensuite,
 `make wizard` et `make deploy` utilisent ces images telles quelles : aucune image n'est construite ni tirée d'un
 registre. En hybride, l'interface et son Node.js partent vers le serveur web annexe dans le même paquet (par SSH ou
-paquet à copier) : l'annexe n'a besoin que de httpd et mod_ssl.
+paquet à copier) : l'annexe n'a besoin que de httpd, mod_ssl et libatomic (BaseOS, demandée par Node.js).
 
 podman-compose n'est pas dans les dépôts de base d'EL 9 (il est dans EPEL). S'il manque, `install.sh` l'installe
 depuis le kit dans `/opt/borntoshare/tools/podman-compose`, avec un lien `/usr/local/bin/podman-compose`.

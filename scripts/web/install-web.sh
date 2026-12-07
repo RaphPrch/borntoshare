@@ -24,6 +24,8 @@ if [ -z "$STAGE" ]; then
   # The Node.js of the package (offline kit) when it has one: installed with the interface, never downloaded
   if [ -x node/bin/node ]; then NODE=/opt/borntoshare/node/bin/node; NODE_CHECK=node/bin/node; else NODE=$(command -v node || true); NODE_CHECK=$NODE; fi
   [ -n "$NODE" ] || { echo "Node.js introuvable : dnf module install nodejs:26 (ou le paquet de l'interface du kit hors ligne, qui le contient)" >&2; exit 1; }
+  # The Node.js of the kit needs libatomic (BaseOS): said plainly instead of « error while loading shared libraries »
+  "$NODE_CHECK" --version >/dev/null 2>&1 || { echo "Node.js ne démarre pas sur ce serveur ($("$NODE_CHECK" --version 2>&1 | tail -1)) : dnf install libatomic" >&2; exit 1; }
   major=$("$NODE_CHECK" -p 'process.versions.node.split(".")[0]')
   [ "$major" -ge 26 ] || { echo "Node.js $major trop ancien : 26 au moins (dnf module install nodejs:26)" >&2; exit 1; }
   command -v httpd >/dev/null || { echo "httpd introuvable : dnf install httpd mod_ssl" >&2; exit 1; }
