@@ -14,7 +14,7 @@
   <a href="https://github.com/RaphPrch/borntoshare/actions/workflows/ci.yml"><img src="https://github.com/RaphPrch/borntoshare/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/RaphPrch/borntoshare/actions/workflows/codeql.yml"><img src="https://github.com/RaphPrch/borntoshare/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/RaphPrch/borntoshare?color=087f85" alt="Licence Apache-2.0"></a>
-  <a href="https://github.com/RaphPrch/borntoshare/releases"><img src="https://img.shields.io/github/v/release/RaphPrch/borntoshare?include_prereleases&label=version&color=78df35&labelColor=123b49" alt="Version"></a>
+  <a href="docs/qualification-v1.md"><img src="https://img.shields.io/badge/statut-b%C3%AAta-78df35?labelColor=123b49" alt="Statut : bêta"></a>
 </p>
 
 <p align="center">
@@ -65,7 +65,7 @@ The documentation is in French.
 
 ## Fonctionnalités
 
-| | |
+| Domaine | Ce que fait BornToShare |
 |---|---|
 | **Demandes et décisions** | demande, validation par le gardien, aperçu de l'ACL avant décision, durées et prolongations, révocation |
 | **Active Directory** | groupes créés dans une OU déléguée, nomenclature par zone, lecture paginée de l'annuaire, connexion AD, SSO Keycloak (OIDC) |
@@ -87,6 +87,8 @@ s'identifie auprès du core par son propre jeton ([securite.md](docs/securite.md
 | <sub>Une demande : ce que fera la validation, avant de décider</sub> | <sub>Un dossier gouverné sur son serveur : ACL conforme, gardiens, demandes</sub> |
 | ![Le choix de la façon d'installer](docs/img/wizard-modes.png) | ![Prérequis : où tourne chaque composant](docs/img/wizard-prerequis.png) |
 | <sub>Le wizard : conteneurs, hybride ou sans conteneur</sub> | <sub>Où tourne chaque composant, puis ce que le serveur offre</sub> |
+
+### L'interface
 
 Un menu ☰ en haut à gauche, en quatre sections (la page garde toute la largeur) : **Workspace** (Dashboard avec le Journal du jour,
 Assistant pour poser des questions sur les dossiers et exporter les réponses, ou poser / retirer un tag : « Ajoute le tag
