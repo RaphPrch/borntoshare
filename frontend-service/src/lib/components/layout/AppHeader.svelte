@@ -1,5 +1,6 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
+  import BrandMark from '#lib/components/ui/BrandMark.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { normalizeMe } from '#lib/types/me.ts';
   import { initials } from '#lib/utils/format.ts';
@@ -82,7 +83,7 @@
   <button type="button" class="ah__burger" class:is-on={menuOpen} aria-expanded={menuOpen} aria-label={t('Menu')} onclick={() => (menuOpen = !menuOpen)}>
     <i class={`bi ${menuOpen ? 'bi-x-lg' : 'bi-list'}`} aria-hidden="true"></i>
   </button>
-  <a href="/dashboard" class="ah__brand" aria-label="BornToShare"><span class="ah__logo" aria-hidden="true">B</span><b>BornToShare</b></a>
+  <a href="/dashboard" class="ah__brand" aria-label="BornToShare"><BrandMark size={28} onDark /><b>BornToShare</b></a>
   <span class="ah__sep" aria-hidden="true"></span>
   <div class="ah__search"><GlobalSearch canSeeAdmin={admin} canSeeStorageRoots={staff} canSeeObservability={admin} /></div>
   <div class="ah__right">
@@ -112,7 +113,6 @@
   .ah__burger:hover, .ah__burger.is-on { background: var(--b2s-topbar-bg-hover); }
   .ah__brand { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; white-space: nowrap; }
   .ah__brand b { font-size: 15.5px; letter-spacing: -0.02em; }
-  .ah__logo { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--b2s-brand); color: var(--b2s-topbar-bg); font-weight: 700; font-size: 14px; }
   .ah__sep { width: 1px; height: 24px; background: var(--b2s-topbar-line); }
   .ah__search { flex: 1 1 auto; max-width: 720px; min-width: 0; }
   /* The search field of the bar, on the dark background (it opens the ⌘K palette) */
