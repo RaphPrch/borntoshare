@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="BornToShare">
+  <title>BornToShare</title>
+  <rect width="104" height="104" rx="24" fill="#123b49"/>
+  <path d="M22 36a6 6 0 0 1 6-6h17.5a6 6 0 0 1 4.6 2.2l4.3 5.3H76a6 6 0 0 1 6 6V74a6 6 0 0 1-6 6H28a6 6 0 0 1-6-6z" fill="#78df35"/>
+  <path d="M22 45h60" stroke="#123b49" stroke-width="3" opacity=".25"/>
+  <path d="M38 61.5l8.5 8.5L66 50.5" fill="none" stroke="#123b49" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="86" cy="22" r="9" fill="#079c9c" stroke="#123b49" stroke-width="3"/>
+</svg>
