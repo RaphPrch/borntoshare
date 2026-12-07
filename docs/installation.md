@@ -17,9 +17,10 @@ BornToShare garde ses données dans trois bases PostgreSQL (`borntoshare`, `born
 avec le module 5S), sur un serveur à part ou sur ce serveur. Le wizard crée les bases et les comptes ; le serveur
 doit seulement être prêt. Deux façons de le préparer :
 
-> **PostgreSQL sur ce même serveur** : en conteneurs et en hybride, donner au wizard le nom ou l'adresse IP du serveur,
-> jamais `localhost` (vu d'un conteneur, `localhost` est le conteneur lui-même : le wizard le refuse), et faire
-> écouter PostgreSQL sur cette adresse (`listen_addresses`, `pg_hba.conf`). Sans conteneur, `localhost` convient.
+> **PostgreSQL sur ce même serveur** : en conteneurs et en hybride, donner au wizard **`host.containers.internal`**.
+> Vu d'un conteneur, `localhost` est le conteneur lui-même, et avec Podman sans root l'adresse IP de ce serveur ne
+> mène pas non plus à lui : le wizard refuse les deux et propose ce nom. PostgreSQL doit écouter sur une adresse de
+> ce serveur (`listen_addresses`) et `pg_hba.conf` accepter cette adresse. Sans conteneur, `localhost` convient.
 
 **Par le script** (EL 9 : AlmaLinux, Rocky, RHEL), en root sur le serveur de la base :
 
@@ -144,8 +145,8 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    ![Prérequis : où tourne chaque composant, puis ce que le serveur offre](img/wizard-prerequis.png)
 
 2. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; Suivant demande
-   des droits suffisants et l'extension `citext` disponible (paquet `contrib`). En conteneurs et en hybride,
-   `localhost` est refusé (voir « Serveur PostgreSQL » plus haut).
+   des droits suffisants et l'extension `citext` disponible (paquet `contrib`). En conteneurs et en hybride, une base
+   sur ce serveur se donne par `host.containers.internal` (voir « Serveur PostgreSQL » plus haut).
 3. **Bases et comptes SQL** : `DB_NAME`, `LOGGING_DB_NAME`, `DB_USER` (lecture et écriture), `DB_MIGRATE_USER`
    (schéma) ; mots de passe générés. Une base choisie qui contient déjà des tables est gardée telle quelle : il faut
    le confirmer (case « Je garde ces données »).

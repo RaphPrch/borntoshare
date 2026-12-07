@@ -307,6 +307,25 @@ def test_postgresql_on_this_server_seen_from_containers_needs_its_name(host):
             install.validate(plan)
 
 
+def test_postgresql_by_the_address_of_this_server_is_refused_in_containers(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["192.168.100.20", "10.88.0.1"]}))
+    for host in ("192.168.100.20", "b2s01", "B2S01.corp.local"):
+        plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
+        plan["server"]["host"] = host
+        with pytest.raises(install.InstallError, match="host.containers.internal"):
+            install.validate(plan)
+
+
+def test_postgresql_on_this_server_by_host_containers_internal_is_accepted(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["192.168.100.20"]}))
+    plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
+    plan["server"]["host"] = "host.containers.internal"
+    assert install.validate(plan)["server"]["host"] == "host.containers.internal"
+    assert deploy_plan.validate_analytics({"where": "database"}, "host.containers.internal") == {"where": "here"}
+
+
 def test_postgresql_on_this_server_is_fine_without_containers():
     plan = _plan(deploy={**HYBRID_ANNEX, "mode": "native", "web": {**HYBRID_ANNEX["web"], "location": "local"}})
     plan["server"]["host"] = "localhost"

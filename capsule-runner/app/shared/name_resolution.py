@@ -95,10 +95,20 @@ def query_a(name: str, server: str, timeout: float = 3.0) -> str | None:
     return None
 
 
+# Names the usual resolver did not know, kept a while: its answer can take 5 s (a DNS of the host that never answers
+# for the domain), paid by every health check of redis or a file server once a directory proposed its domain
+_SYSTEM_MISS_SECONDS = 600
+_system_misses: dict[str, float] = {}
+
+
 def _system(name: str) -> str | None:
+    key = name.lower()
+    if _system_misses.get(key, 0.0) > time.monotonic():
+        return None
     try:
         return socket.getaddrinfo(name, None, type=socket.SOCK_STREAM)[0][4][0]
     except OSError:
+        _system_misses[key] = time.monotonic() + _SYSTEM_MISS_SECONDS
         return None
 
 
@@ -113,6 +123,10 @@ def domain_resolve(host: str, dns_map: list[dict[str, Any]] | None = None) -> tu
         domain = str(entry["domain"]).lower().strip(".")
         # A short name (FILER01) is tried in each domain; a full name only in its own
         candidates = [f"{name}.{domain}"] if "." not in name else [name] if lowered == domain or lowered.endswith("." + domain) else []
+        if entry.get("fallback") and "." not in name and _system(name):
+            # Proposed by a directory: the usual resolver goes first, for the short name too (redis, core-service:
+            # names of the containers, never sent to the domain)
+            return None
         for candidate in candidates:
             if entry.get("fallback"):
                 # Proposed by a directory, not set by an administrator: the usual resolver goes first

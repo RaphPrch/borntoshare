@@ -95,7 +95,7 @@ def search_ldap_principals(params: dict[str, Any]):
         if not ldap_client.bind(conn, bind_dn=username, password=password):
             return False, "LDAP search failed", {"host": host, "port": port, "error": "bind_failed"}
 
-        ldap_client.search(
+        found = ldap_client.search(
             conn,
             base_dn=base_dn,
             search_filter=search_filter,
@@ -105,7 +105,7 @@ def search_ldap_principals(params: dict[str, Any]):
         )
 
         items: list[dict[str, Any]] = []
-        for entry in conn.entries:
+        for entry in found:
             data = entry.entry_attributes_as_dict or {}
             object_classes = [str(v).lower() for v in (data.get("objectClass") or [])]
             principal_type = "group" if dialect.is_group(set(object_classes)) else "user"

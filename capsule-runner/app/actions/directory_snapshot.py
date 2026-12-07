@@ -158,7 +158,7 @@ def collect_directory_snapshot(params: dict[str, Any]):
             None if is_ad else "uniqueMember",
         )
 
-        ldap_client.search(
+        user_rows = ldap_client.search(
             conn,
             base_dn=base_dn,
             search_filter=dialect.user_filter,
@@ -166,7 +166,6 @@ def collect_directory_snapshot(params: dict[str, Any]):
             limit=5000,
             scope="subtree",
         )
-        user_rows = list(getattr(conn, "entries", []) or [])
 
         users: list[dict[str, Any]] = []
         # (user external id, SID of its primary group): resolved once the groups are read
@@ -216,7 +215,7 @@ def collect_directory_snapshot(params: dict[str, Any]):
                 }
             )
 
-        ldap_client.search(
+        group_rows = ldap_client.search(
             conn,
             base_dn=base_dn,
             search_filter=dialect.group_filter,
@@ -224,7 +223,6 @@ def collect_directory_snapshot(params: dict[str, Any]):
             limit=5000,
             scope="subtree",
         )
-        group_rows = list(getattr(conn, "entries", []) or [])
 
         groups: list[dict[str, Any]] = []
         group_external_by_sid: dict[str, str] = {}
