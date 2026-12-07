@@ -5,6 +5,8 @@ Cinq onglets : base de données, workers, Keycloak, planification, composants su
 Keycloak est décrit dans [keycloak.md](keycloak.md). L'état de la plateforme se consulte dans
 **Governance Jobs › Santé** (voir [observability.md](observability.md)).
 
+![Infrastructure : la base de données en service et les droits du compte de l'application](img/app-infrastructure.png)
+
 ## Santé (Governance Jobs)
 
 État de chaque composant : opérationnel, dégradé (réponse en plus de 1,5 s ou partielle), en panne, inconnu

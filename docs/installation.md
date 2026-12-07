@@ -201,7 +201,9 @@ crée ses bases et son compte, puis déploie de lui-même.
 
 À la première connexion avec le compte administrateur, l'assistant `/setup` guide la déclaration de :
 l'annuaire (LDAPS, certificat, compte de service), le premier serveur de fichiers (compte, partages trouvés),
-les identités autorisées à se connecter et les administrateurs, puis les premiers dossiers gouvernés.
+les identités autorisées à se connecter et les administrateurs, puis les premiers dossiers gouvernés. À la fin du
+parcours, le worker de l'installation est déclaré dans Settings › Infrastructure › Workers : son agent y est surveillé
+(santé, version, portée). Les travaux et les contrôles de santé passent par la file, avec ou sans cette déclaration.
 
 Ensuite, dans Administration › Settings : Réseau et DNS (serveurs DNS de chaque domaine), Infrastructure (workers,
 planifications), Politique de nommage des groupes AD, Gouvernance (durées et motif
