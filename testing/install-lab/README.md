@@ -45,9 +45,10 @@ arrêtés, image absente sans registre, annexe injoignable, clé SSH inconnue, c
 certificat introuvable, `.env` incomplet ; chacune doit échouer avec sa cause, puis `make deploy` reprend.
 
 Hors ligne (`offline`) : le bundle (`B2S_LAB_BUNDLE=<fichier>`, sinon construit depuis la copie de travail par
-`packaging/offline/build-kit.sh`, ce qui demande Internet sur la machine du labo) est copié sur `lab-app`, vérifié et
-installé par son `install.sh --mode native --no-system-packages` (le RPM depuis le seul dépôt du bundle), puis
-`b2s-ctl init --db-host lab-db` ; le wizard et le déploiement suivent comme en natif. Contrôles en plus : aucun accès
+`packaging/offline/build-kit.sh`, ce qui demande Internet sur la machine du labo) est copié sur `lab-app`, puis
+installé et contrôlé par `packaging/offline/smoke.sh`, les mêmes étapes que la CI : `install.sh --mode native
+--no-system-packages` (le RPM depuis le seul dépôt du bundle), `b2s-ctl init --db-host lab-db`, puis le kit. Le wizard
+et le déploiement suivent comme en natif. Contrôles en plus : aucun accès
 Internet, environnements Python et Kerberos venus du kit, interface servie par le Node.js du kit, paquets SQL sans
 client PostgreSQL, `make backup` qui laisse les bases au serveur PostgreSQL, `make reset-admin` sans conteneur.
 
