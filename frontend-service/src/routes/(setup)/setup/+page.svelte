@@ -2,6 +2,7 @@
 
   import { goto } from '$app/navigation';
   import { t } from '#lib/i18n/index.ts';
+  import BrandMark from '#lib/components/ui/BrandMark.svelte';
   import { createZone, updateZone, putZoneProvisioningPolicy } from '#lib/api/zones.ts';
   import { createIdentitySource, updateIdentitySource, runIdentitySnapshot } from '#lib/api/identity-sources.ts';
   import { createStorageEndpoint, updateStorageEndpoint, recordStorageEndpointProbeResult } from '#lib/api/storage-endpoints.ts';
@@ -623,7 +624,7 @@
 
 <div class="sp">
   <aside class="sp-path" aria-label={t('Setup steps')}>
-    <div class="sp-brand"><b aria-hidden="true">B</b><strong>BornToShare</strong></div>
+    <div class="sp-brand"><BrandMark size={40} /><strong>BornToShare</strong></div>
     <h1>{t('Let\'s set everything up.')} <mark>{t('Eight steps.')}</mark></h1>
     <p>{t('The application is empty. Each step is saved: you can leave and come back here.')}</p>
     <ol class="sp-steps">
@@ -942,7 +943,6 @@
   .sp { display: flex; gap: 18px; align-items: flex-start; min-height: 100vh; max-width: 1480px; margin: 0 auto; padding: 24px 28px 36px; }
   .sp-path { flex: 0 0 300px; display: flex; flex-direction: column; gap: 22px; }
   .sp-brand { display: flex; align-items: center; gap: 12px; }
-  .sp-brand b { width: 40px; height: 40px; border-radius: 12px; background: var(--b2s-accent); color: var(--b2s-on-accent); display: flex; align-items: center; justify-content: center; font-weight: 700; }
   .sp-brand strong { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
   .sp-path h1 { margin: 0; font-size: 38px; line-height: 1.05; font-weight: 600; letter-spacing: -.03em; }
   .sp-path h1 mark { background: var(--b2s-color-neutral-soft); color: inherit; padding: 0 .14em; border-radius: .14em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

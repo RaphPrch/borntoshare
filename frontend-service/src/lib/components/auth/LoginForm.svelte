@@ -2,6 +2,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { enhance } from '$app/forms';
   import LanguageSwitcher from '#lib/components/ui/LanguageSwitcher.svelte';
+  import BrandMark from '#lib/components/ui/BrandMark.svelte';
 
   interface Props {
     form?: { error?: string } | null;
@@ -37,6 +38,7 @@
 <div class="lg">
   <section class="lg__hero">
     <div class="lg__pitch">
+      <div class="lg__brand"><BrandMark size={40} /><strong>BornToShare</strong></div>
       <p class="lg__headline">{t('Who accesses what.')}<br />{t('What is in there.')}<br /><mark>{t('And why.')}</mark></p>
       <p class="lg__lead">{t('BornToShare governs your shared folders: who may access them, from the request to the permissions on the file server, and what they hold, with volumes, duplicates and dormant data measured over time.')}</p>
       <ul class="lg__features">
@@ -150,6 +152,7 @@
     gap: 28px;
   }
 
+  .lg__brand { display: flex; align-items: center; gap: 12px; color: var(--b2s-color-heading); font-size: 20px; letter-spacing: -0.02em; }
   .lg__headline {
     margin: 0;
     color: var(--b2s-color-heading);
