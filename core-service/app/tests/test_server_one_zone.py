@@ -8,7 +8,7 @@ from app.api import storage_endpoints as api
 ROWS = [
     {"id": 1, "name": "brest", "host": "DFS01.CORP.LOCAL", "zone_id": 1},
     {"id": 2, "name": "Paris", "host": "DFS01.CORP.LOCAL", "zone_id": 1},
-    {"id": 3, "name": "FILER01", "host": "172.22.98.56", "zone_id": 2},
+    {"id": 3, "name": "FILER01", "host": "198.51.100.56", "zone_id": 2},
 ]
 
 

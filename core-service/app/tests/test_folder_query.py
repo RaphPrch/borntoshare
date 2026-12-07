@@ -4,11 +4,11 @@ from __future__ import annotations
 from app.services import folder_query as fq
 
 ROWS = [
-    {"storage_root_id": 1, "storage_root_name": "Finance", "root_path": "\\\\172.22.98.56\\PiloteB2S\\Finance", "zone_name": "CORP",
+    {"storage_root_id": 1, "storage_root_name": "Finance", "root_path": "\\\\198.51.100.56\\PiloteB2S\\Finance", "zone_name": "CORP",
      "storage_endpoint_name": "FILER01", "tags": [{"label": "Données RH"}], "guardian_names": ["Alice Martin", "alice.martin"],
      "guardians_count": 1, "open_alerts_count": 0, "last_probe_status": "success", "content_size_bytes": 2 * 1024**3,
      "sensitive_files": 2, "dfs_path": "\\\\corp.local\\brest\\Corporate\\Finance"},
-    {"storage_root_id": 2, "storage_root_name": "Archives", "root_path": "\\\\172.22.98.56\\Archives", "zone_name": "MAISON",
+    {"storage_root_id": 2, "storage_root_name": "Archives", "root_path": "\\\\198.51.100.56\\Archives", "zone_name": "MAISON",
      "storage_endpoint_name": "FILER01", "tags": [], "guardian_names": [], "guardians_count": 0, "open_alerts_count": 3,
      "open_alert_types": "missing_guardian,acl_profile_missing", "last_probe_status": "failed", "content_size_bytes": 0,
      "inheritance_broken": True},
@@ -55,8 +55,8 @@ def test_new_sensitivity_states() -> None:
 
 
 def test_path_matches_whole_words() -> None:
-    rh = {"root_path": "\\\\172.22.98.56\\Lyon\\Lyon - RH"}
-    archives = {"root_path": "\\\\172.22.98.56\\Archives\\Marhaba"}
+    rh = {"root_path": "\\\\198.51.100.56\\Lyon\\Lyon - RH"}
+    archives = {"root_path": "\\\\198.51.100.56\\Archives\\Marhaba"}
     assert fq.matches(rh, "chemin:rh") and not fq.matches(archives, "chemin:rh")
     assert fq.matches({"root_path": "\\\\srv\\Siège\\Ressources humaines"}, 'chemin:"ressources humaines"')
     assert fq.matches({"root_path": "\\\\srv\\Data", "dfs_path": "\\\\corp.local\\brest\\Finance"}, "chemin:finance")

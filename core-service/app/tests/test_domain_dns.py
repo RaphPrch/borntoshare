@@ -4,7 +4,7 @@ from app.services import domain_dns
 
 
 def test_valid_settings_are_accepted() -> None:
-    assert domain_dns.validate_entries([{"domain": "corp.local", "servers": ["172.20.3.86"]}]) is None
+    assert domain_dns.validate_entries([{"domain": "corp.local", "servers": ["192.0.2.86"]}]) is None
     assert domain_dns.validate_entries([]) is None
 
 

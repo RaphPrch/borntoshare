@@ -58,11 +58,11 @@ def test_public_keys_are_the_ones_of_the_core():
 
 
 def test_defaults_come_from_env_without_password(monkeypatch):
-    monkeypatch.setenv("DB_HOST", "192.168.100.12")
+    monkeypatch.setenv("DB_HOST", "198.51.100.12")
     monkeypatch.setenv("DB_USER", "app_user")
     monkeypatch.setenv("DB_PASSWORD", "secret")
     data = client.get("/api/defaults").json()
-    assert data["server"]["host"] == "192.168.100.12"
+    assert data["server"]["host"] == "198.51.100.12"
     assert data["app"] == {"db_name": "borntoshare", "logging_db_name": "borntoshare_logging", "user": "app_user", "migrate_user": "b2s_migrate"}
     assert data["fives"]["db_name"] == "b2s_fives"
     assert "secret" not in json.dumps(data)
@@ -309,8 +309,8 @@ def test_postgresql_on_this_server_seen_from_containers_needs_its_name(host):
 
 def test_postgresql_by_the_address_of_this_server_is_refused_in_containers(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["192.168.100.20", "10.88.0.1"]}))
-    for host in ("192.168.100.20", "b2s01", "B2S01.corp.local"):
+    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["198.51.100.20", "10.88.0.1"]}))
+    for host in ("198.51.100.20", "b2s01", "B2S01.corp.local"):
         plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
         plan["server"]["host"] = host
         with pytest.raises(install.InstallError, match="host.containers.internal"):
@@ -319,7 +319,7 @@ def test_postgresql_by_the_address_of_this_server_is_refused_in_containers(tmp_p
 
 def test_postgresql_on_this_server_by_host_containers_internal_is_accepted(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["192.168.100.20"]}))
+    (tmp_path / ".host-check.json").write_text(json.dumps({"host": "b2s01.corp.local", "addresses": ["198.51.100.20"]}))
     plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
     plan["server"]["host"] = "host.containers.internal"
     assert install.validate(plan)["server"]["host"] == "host.containers.internal"
@@ -416,10 +416,10 @@ def test_the_5s_inventory_stays_here_unless_the_database_server_is_chosen() -> N
 
     assert deploy_plan.validate_analytics(None, "db.corp.local") == {"where": "here"}
     assert deploy_plan.analytics_env_lines({"where": "here"}, "db.corp.local") == []
-    chosen = deploy_plan.validate_analytics({"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}, "192.168.100.12")
+    chosen = deploy_plan.validate_analytics({"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}, "198.51.100.12")
     assert chosen == {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}
-    assert deploy_plan.analytics_env_lines(chosen, "192.168.100.12") == [
-        ["B2S_ANALYTICS_HOST", "192.168.100.12"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"], ["B2S_ANALYTICS_SSH_KEY", "~/.ssh/b2s_analytics_ed25519"]]
+    assert deploy_plan.analytics_env_lines(chosen, "198.51.100.12") == [
+        ["B2S_ANALYTICS_HOST", "198.51.100.12"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"], ["B2S_ANALYTICS_SSH_KEY", "~/.ssh/b2s_analytics_ed25519"]]
     # The database on this very server: the same place as « here »
     assert deploy_plan.validate_analytics({"where": "database"}, "localhost") == {"where": "here"}
 
@@ -434,7 +434,7 @@ def test_a_wrong_choice_for_the_5s_inventory_is_refused(raw) -> None:
     from backend.app import deploy_plan
 
     with pytest.raises(deploy_plan.PlanError):
-        deploy_plan.validate_analytics(raw, "192.168.100.12")
+        deploy_plan.validate_analytics(raw, "198.51.100.12")
 
 
 def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_path) -> None:

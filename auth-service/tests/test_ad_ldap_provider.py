@@ -119,7 +119,7 @@ def test_authenticate_for_source_uses_resolved_source(monkeypatch) -> None:
         assert source_id == 2
         return module.ADConfig(
             source_id=2,
-            url="ldap://192.168.100.40:389",
+            url="ldap://198.51.100.40:389",
             base_dn="DC=corp,DC=local",
             user_filter="",
             bind_user="CORP\\Administrator",
@@ -158,7 +158,7 @@ def test_build_ad_config_accepts_ldap_when_identity_source_declares_it(monkeypat
         {
             "id": 2,
             "protocol": "ldap",
-            "host": "192.168.100.40",
+            "host": "198.51.100.40",
             "port": 389,
             "base_dn": "DC=corp,DC=local",
             "bind_dn": "CORP\\Administrator",
@@ -167,7 +167,7 @@ def test_build_ad_config_accepts_ldap_when_identity_source_declares_it(monkeypat
         target="2",
     )
 
-    assert cfg.url == "ldap://192.168.100.40:389"
+    assert cfg.url == "ldap://198.51.100.40:389"
 
 
 def _source(**overrides) -> dict:

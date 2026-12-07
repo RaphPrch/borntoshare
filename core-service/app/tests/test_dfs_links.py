@@ -14,8 +14,8 @@ class _Servers:
 
 
 SERVERS = _Servers([
-    {"id": 1, "name": "FILER01", "host": "172.20.12.195", "alias": "filer01"},
-    {"id": 2, "name": "FILER02", "host": "172.20.12.196", "alias": "filer02"},
+    {"id": 1, "name": "FILER01", "host": "192.0.2.195", "alias": "filer01"},
+    {"id": 2, "name": "FILER02", "host": "192.0.2.196", "alias": "filer02"},
 ])
 
 
@@ -30,11 +30,11 @@ def test_states_of_dfs_folders():
         {"path": r"Archives", "targets": [r"\\NAS-ARCH\Archives"]},
         {"path": r"Vide", "targets": []},
     ]
-    roots = {(1, r"\\172.20.12.195\piloteb2s"): 10, (1, r"\\172.20.12.195\rh"): 11}
+    roots = {(1, r"\\192.0.2.195\piloteb2s"): 10, (1, r"\\192.0.2.195\rh"): 11}
     out = dfs_links.describe_links(None, _namespace(links), servers=SERVERS, roots=roots)
     assert [link["state"] for link in out] == ["managed", "partial", "unknown_server", "no_target"]
     assert out[0]["dfs_path"] == r"\\corp.local\brest\Commons\PiloteB2S"
-    assert out[0]["targets"][0]["root_path"] == r"\\172.20.12.195\PiloteB2S"
+    assert out[0]["targets"][0]["root_path"] == r"\\192.0.2.195\PiloteB2S"
     assert out[1]["targets"][1]["storage_root_id"] is None
 
 
@@ -45,9 +45,9 @@ def test_unc_is_split_into_server_and_rest():
 
 def test_folders_below_a_dfs_target_get_their_dfs_path(monkeypatch):
     rows = [
-        {"id": 10, "storage_endpoint_id": 1, "root_path": r"\\172.20.12.195\PiloteB2S"},
-        {"id": 12, "storage_endpoint_id": 1, "root_path": r"\\172.20.12.195\PiloteB2S\Finance\2026"},
-        {"id": 13, "storage_endpoint_id": 1, "root_path": r"\\172.20.12.195\PiloteB2Sv2\Finance"},
+        {"id": 10, "storage_endpoint_id": 1, "root_path": r"\\192.0.2.195\PiloteB2S"},
+        {"id": 12, "storage_endpoint_id": 1, "root_path": r"\\192.0.2.195\PiloteB2S\Finance\2026"},
+        {"id": 13, "storage_endpoint_id": 1, "root_path": r"\\192.0.2.195\PiloteB2Sv2\Finance"},
     ]
 
     class _Result:

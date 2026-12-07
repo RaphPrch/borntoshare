@@ -4,7 +4,7 @@ from app.services import server_breaker as sb
 
 NOW = datetime(2026, 11, 12, 12, 0)
 DOWN = "SMB storage root read failed: do_connect: Connection to DFS01.corp.local failed (Error NT_STATUS_UNSUCCESSFUL)"
-REFUSED = "do_connect: Connection to 172.22.98.56 failed (Error NT_STATUS_CONNECTION_REFUSED)"
+REFUSED = "do_connect: Connection to 198.51.100.56 failed (Error NT_STATUS_CONNECTION_REFUSED)"
 
 
 def _ago(minutes):
@@ -13,7 +13,7 @@ def _ago(minutes):
 
 def test_the_same_server_has_one_key():
     assert sb.host_key("DFS01.corp.local") == sb.host_key("dfs01") == "dfs01"
-    assert sb.host_key("172.22.98.56") == "172.22.98.56"
+    assert sb.host_key("198.51.100.56") == "198.51.100.56"
     assert sb.host_key({"payload": {"target": {"host": "X"}}}.get("none")) == ""
     assert sb.host_of_payload('{"payload": {"target": {"host": "FILER01.corp.local"}}}') == "filer01"
 
@@ -46,7 +46,7 @@ def test_the_admin_test_button_is_never_refused(monkeypatch):
 
 
 def test_directory_jobs_count_by_their_host_and_their_codes():
-    assert sb.host_of_payload({"action": "grant_ad_access", "payload": {"host": "172.22.107.251"}}) == "172.22.107.251"
+    assert sb.host_of_payload({"action": "grant_ad_access", "payload": {"host": "192.0.2.251"}}) == "192.0.2.251"
     rows = [("FAILED", "The domain controller could not be reached", _ago(i), "AD_UNREACHABLE") for i in (1, 2, 3)]
     assert sb.evaluate(rows, NOW)["down"] is True
     assert sb.evaluate([("FAILED", "bind refused", _ago(i), "AD_BIND_FAILED") for i in (1, 2, 3)], NOW)["down"] is False

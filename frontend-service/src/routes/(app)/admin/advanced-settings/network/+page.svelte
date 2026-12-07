@@ -104,7 +104,7 @@
         <tr>
           <td><input class="b2s-input mono" aria-label={t('Domain')} placeholder="corp.local" bind:value={row.domain} /></td>
           <td>
-            <input class="b2s-input mono" aria-label={t('DNS servers')} placeholder="172.20.3.86" bind:value={row.servers} />
+            <input class="b2s-input mono" aria-label={t('DNS servers')} placeholder="192.0.2.86" bind:value={row.servers} />
             {#if (row.domain || row.servers) && errors[index]}<small class="error">{errors[index]}</small>{/if}
           </td>
           <td class="end"><button type="button" class="b2s-btn b2s-btn-secondary b2s-btn-sm" aria-label={t('Remove {name}', { name: row.domain })} onclick={() => (rows = rows.filter((_, i) => i !== index))}>{t('Remove')}</button></td>
