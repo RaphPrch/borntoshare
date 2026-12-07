@@ -28,6 +28,10 @@ DEFAULT_HOME=/opt/borntoshare/install
 KEEP_RE='^(\.env|\.env\.from-backup|secrets|backups|dist|\.wizard-venv|analytics-certs|capsule-runner/certs/[^/]+\.(pem|crt|key)|offline|\.release-files)(/|$)'
 
 die() { echo "b2s-ctl : $*" >&2; exit 1; }
+[ -f "$RELEASE/scripts/lib.sh" ] || die "$RELEASE/scripts/lib.sh absent : le RPM borntoshare est-il installé ?"
+# The shared functions of the scripts (set_env, random_token…)
+# shellcheck source=/dev/null
+. "$RELEASE/scripts/lib.sh"
 
 pointer_file() { if [ "$(id -u)" = 0 ]; then echo /etc/borntoshare/home; else echo "${XDG_CONFIG_HOME:-$HOME/.config}/borntoshare/home"; fi; }
 
@@ -41,7 +45,6 @@ home_dir() {
 
 release_version() { cat "$RELEASE/offline/VERSION" 2>/dev/null || echo inconnue; }
 
-random_token() { head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48; }
 
 # The files of the release into DIR: new and changed ones copied, those the previous release had and this one has not
 # removed; what belongs to the installation (KEEP_RE) is never touched. offline/ is a link to the kit of the release.
@@ -66,15 +69,6 @@ sync_release() {
   echo "$(release_version)" > "$dir/.release-version"
 }
 
-set_env() {  # file name value: the line replaced, or added
-  local file=$1 name=$2 value=$3
-  if grep -qE "^$name=" "$file"; then
-    sed -i "s|^$name=.*|$name=$value|" "$file"
-  else
-    printf '%s=%s\n' "$name" "$value" >> "$file"
-  fi
-}
-
 cmd_init() {
   local dir="" db_host="" db_port=""
   while [ $# -gt 0 ]; do
@@ -92,15 +86,15 @@ cmd_init() {
   sync_release "$dir"
   if [ ! -f "$dir/.env" ]; then
     (umask 077; cp "$dir/.env.example" "$dir/.env")
-    set_env "$dir/.env" INTERNAL_TOKEN "$(random_token)"
-    set_env "$dir/.env" PRINCIPAL_SIGNING_KEY "$(random_token)"
+    set_env INTERNAL_TOKEN "$(random_token 48)" "$dir/.env"
+    set_env PRINCIPAL_SIGNING_KEY "$(random_token 48)" "$dir/.env"
     echo ".env créé : $dir/.env (jetons générés)"
   else
     echo ".env gardé : $dir/.env"
   fi
   chmod 600 "$dir/.env"
-  [ -z "$db_host" ] || set_env "$dir/.env" DB_HOST "$db_host"
-  [ -z "$db_port" ] || set_env "$dir/.env" DB_PORT "$db_port"
+  [ -z "$db_host" ] || set_env DB_HOST "$db_host" "$dir/.env"
+  [ -z "$db_port" ] || set_env DB_PORT "$db_port" "$dir/.env"
   install -d -m 700 "$dir/secrets"
   install -d "$(dirname "$(pointer_file)")"
   echo "$dir" > "$(pointer_file)"
@@ -116,7 +110,7 @@ cmd_load_images() {
   dir=$(home_dir)
   [ -f "$dir/.env" ] || die "$dir/.env absent : b2s-ctl init d'abord"
   podman load -i "$file"
-  set_env "$dir/.env" B2S_PREBUILT_IMAGES 1
+  set_env B2S_PREBUILT_IMAGES 1 "$dir/.env"
   echo "Images chargées pour le compte $(id -un) ; B2S_PREBUILT_IMAGES=1 dans $dir/.env : rien ne sera construit ni téléchargé"
 }
 

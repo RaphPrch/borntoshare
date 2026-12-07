@@ -7,6 +7,33 @@ env_value() {
   printf '%s' "${value:-${2:-}}"
 }
 
+# Writes NAME=value in .env (or another file): the line replaced, or added. Values of the scripts only (no « | »)
+#   set_env NAME VALUE [FILE]
+set_env() {
+  local file=${3:-.env}
+  if grep -qE "^$1=" "$file"; then
+    sed -i "s|^$1=.*|$1=$2|" "$file"
+  else
+    printf '%s=%s\n' "$1" "$2" >> "$file"
+  fi
+}
+
+# A random token of letters and digits (passwords, service tokens): random_token [LENGTH, 40 by default]
+random_token() { head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-40}"; }
+# A 256-bit key in base64 (b2s_master_key: the AES-GCM key of the stored passwords)
+random_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+
+# Waits for an URL to answer (2xx): wait_http URL [TRIES, 40] [SECONDS between, 3] [curl options…]
+wait_http() {
+  local url=$1 tries=${2:-40} pause=${3:-3} _
+  shift $(( $# < 3 ? $# : 3 ))
+  for _ in $(seq 1 "$tries"); do
+    curl -sf -o /dev/null "$@" "$url" && return 0
+    sleep "$pause"
+  done
+  return 1
+}
+
 has_secret() {
   if [ "$(deploy_mode)" = native ]; then as_root test -f "$NATIVE_SECRETS/$1"; return; fi
   podman secret inspect "$1" >/dev/null 2>&1
@@ -160,7 +187,7 @@ ensure_service_tokens() {
   local name made=""
   for name in B2S_TOKEN_FRONTEND B2S_TOKEN_AUTH B2S_TOKEN_CAPSULE B2S_TOKEN_FIVES; do
     [ -n "$(env_value "$name")" ] && continue
-    printf '%s=%s\n' "$name" "$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48)" >> .env
+    printf '%s=%s\n' "$name" "$(random_token 48)" >> .env
     made="$made $name"
   done
   [ -n "$made" ] && echo "jetons des services créés dans .env :$made"

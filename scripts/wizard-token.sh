@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
   new)
     install -d -m 700 secrets
-    (umask 077; head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > secrets/.wizard-token.tmp)
+    (umask 077; random_token 40 > secrets/.wizard-token.tmp)
     mv secrets/.wizard-token.tmp secrets/.wizard-token ;;
   links)
     token=$(cat secrets/.wizard-token)

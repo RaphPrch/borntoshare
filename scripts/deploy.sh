@@ -164,8 +164,7 @@ wait_healthy() {
   if [ "$MODE" = native ]; then
     local port
     for port in "$(env_value B2S_AUTH_PORT 8101)" "$(env_value B2S_CORE_PORT 8102)"; do
-      for _ in $(seq 1 40); do curl -sf -o /dev/null "http://127.0.0.1:$port/health" && break; sleep 3; done
-      curl -sf -o /dev/null "http://127.0.0.1:$port/health" || { echo "Le service du port $port ne répond pas : journalctl -u 'b2s-*'" >&2; return 1; }
+      wait_http "http://127.0.0.1:$port/health" || { echo "Le service du port $port ne répond pas : journalctl -u 'b2s-*'" >&2; return 1; }
     done
     systemctl --no-pager --plain list-units 'b2s-*' | grep -E '^b2s-' || true
     return 0

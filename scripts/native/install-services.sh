@@ -58,16 +58,16 @@ do_secrets() {
   # 2. Generated when missing (key of the stored passwords, Redis)
   umask 077
   if [ ! -f "$SECRETS/b2s_master_key" ]; then
-    head -c 32 /dev/urandom | base64 | tr -d '\n' > "$SECRETS/b2s_master_key"
+    random_key > "$SECRETS/b2s_master_key"
     echo "secret b2s_master_key : généré (à sauvegarder à part : /etc/borntoshare/secrets/b2s_master_key)"
   fi
   if [ ! -f "$SECRETS/b2s_redis" ]; then
-    head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$SECRETS/b2s_redis"
+    random_token 40 > "$SECRETS/b2s_redis"
     echo "secret b2s_redis : généré"
   fi
   # The token between the 5S module and fives-analytics (its inventory in DuckDB): with the module only
   if [ -f "$SECRETS/b2s_db_fives" ] && [ ! -f "$SECRETS/b2s_analytics_token" ]; then
-    head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 > "$SECRETS/b2s_analytics_token"
+    random_token 48 > "$SECRETS/b2s_analytics_token"
     echo "secret b2s_analytics_token : généré"
   fi
   for name in b2s_db_core b2s_db_migrate; do
