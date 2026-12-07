@@ -309,8 +309,8 @@
                   <span class="rv__name"><b>{item.display_name ?? item.username ?? '—'}</b><small>{item.username ?? t('account unknown')}</small></span>
                   <span class="rv__chips">
                     <span class={`rv__chip is-${item.level === 'write' ? 'dark' : 'grey'}`}>{item.level === 'write' ? t('Modify') : t('Read')}</span>
-                    {#each viaChips(item) as chip (chip.label)}<span class={`rv__chip is-${chip.tone}`}>{chip.label}</span>{/each}
-                    {#each signals(item).filter((chip) => chip.label !== t('Modify')) as chip (chip.label)}<span class={`rv__chip is-${chip.tone}`}>{chip.label}</span>{/each}
+                    {#each viaChips(item) as chip, ci (`${ci}:${chip.label}`)}<span class={`rv__chip is-${chip.tone}`}>{chip.label}</span>{/each}
+                    {#each signals(item).filter((chip) => chip.label !== t('Modify')) as chip, si (`${si}:${chip.label}`)}<span class={`rv__chip is-${chip.tone}`}>{chip.label}</span>{/each}
                   </span>
                   {#if item.outcome}<small class={`rv__note is-${item.outcome}`}>{OUTCOME()[item.outcome]}{item.outcome_detail ? ` — ${item.outcome_detail}` : ''}</small>
                   {:else if item.decision}<small class="rv__note">{item.decision === 'keep' ? t('Kept') : t('To remove')} · {item.decided_by ?? ''} {item.decided_at ? formatDateTime(item.decided_at) : ''}</small>
