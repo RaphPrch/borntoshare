@@ -80,7 +80,7 @@ B2S_SOURCE="$WORK/$NAME" scripts/images.sh web "$KIT/web"
 
 echo "== paquets Python (wheels pour Python $PYTHON) et Node.js"
 podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e NODE_VERSION="${NODE_VERSION:-}" "$BUILD_IMAGE" bash -ec '
-  dnf -y -q install "python$PYTHON" "python$PYTHON-pip" "python$PYTHON-devel" gcc krb5-devel xz tar findutils >/dev/null
+  dnf -y -q install "python$PYTHON" "python$PYTHON-pip" "python$PYTHON-devel" gcc krb5-devel xz tar findutils libatomic >/dev/null
   cd /kit
   # Every requirements file of the release, the Kerberos ones included, and the tools of the containers mode
   reqs=$(ls */requirements.txt capsule-runner/requirements-kerberos.txt packaging/offline/tools-requirements.txt 2>/dev/null | grep -v "^frontend-service/")
