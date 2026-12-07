@@ -176,11 +176,18 @@ function prereqs() {
   if (h.ntp_synchronized !== undefined && h.ntp_synchronized !== null) {
     add("Heure synchronisée (NTP)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", h.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", h.ntp_synchronized ? "ok" : "warn");
   }
-  if (h.internet) {
+  const kit = h.offline || null;
+  if (kit) {
+    // The offline kit (RPM of BornToShare): nothing is downloaded, the repositories are not needed at all
+    add("Kit hors ligne", "paquets Python, interface et Node.js fournis : rien n’est téléchargé", kit.version || "présent", "ok");
+    if (state.mode !== "native") {
+      add("Images du kit", "chargées par install.sh du kit (podman load), jamais construites ici", kit.images ? "chargées" : "non chargées : install.sh --images", kit.images ? "ok" : "bad");
+    }
+  } else if (h.internet) {
     // What the deployment downloads: base images (not in native), Python packages, the packages of the interface
     const needs = [state.mode !== "native" && ["images (docker.io)", h.internet.images], ["pypi.org", h.internet.pypi], ["npm", h.internet.npm]].filter(Boolean);
     const missing = needs.filter(([, ok]) => !ok).map(([name]) => name);
-    add("Accès aux dépôts", "le déploiement construit les images et l’interface (direct ou par le proxy du système)", missing.length ? `injoignable : ${missing.join(", ")}` : "joignables", missing.length ? "warn" : "ok");
+    add("Accès aux dépôts", "le déploiement construit les images et l’interface (direct ou par le proxy du système) ; sans accès, installer le kit hors ligne", missing.length ? `injoignable : ${missing.join(", ")}` : "joignables", missing.length ? "warn" : "ok");
   }
   if (state.mode !== "native") {
     add("Podman", "images et services", h.podman || "absent", h.podman ? "ok" : "bad");
@@ -191,14 +198,21 @@ function prereqs() {
     add("Port de l’interface", "publié pour les navigateurs", h.port_frontend === "free" ? "libre" : "déjà pris (une installation existante sera remplacée)", h.port_frontend === "free" ? "ok" : "warn");
   }
   if (state.mode === "native") {
-    add("Python 3.12 ou plus", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
+    if (kit && kit.python) {
+      // The wheels of the kit are built for one version of Python: that one, from the repository of the distribution
+      add(`Python ${kit.python}`, "un environnement par service, depuis les paquets du kit", kit.python_found || `absent : dnf install python${kit.python}`, kit.python_found ? "ok" : "bad");
+    } else {
+      add("Python 3.12 ou plus", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
+    }
     add("Redis", "file des travaux et sessions (redis-server)", h.redis || "absent : dnf install redis", h.redis ? "ok" : "bad");
-    add("Client PostgreSQL 17", "paquets SQL, sauvegardes", h.pg_client || "absent : dnf install postgresql17 (dépôt PGDG)", h.pg_client ? "ok" : "bad");
-    add("npm", "construit l’interface sur ce serveur", h.npm || "absent : dnf module install nodejs:26", h.npm ? "ok" : "bad");
+    if (!(kit && kit.web)) add("npm", "construit l’interface sur ce serveur", h.npm || "absent : dnf module install nodejs:26", h.npm ? "ok" : "bad");
     add("Droits root", "le déploiement crée le compte de service et les services système", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "à donner au déploiement", sudo ? "ok" : "warn");
   }
+  // The database is external: a client of this host only serves the backups of the databases (never installed by BornToShare)
+  add("pg_dump (facultatif)", "sauvegarde des bases par make backup ; sinon, les sauvegardes du serveur PostgreSQL", h.pg_client || "absent : bases laissées aux sauvegardes du serveur PostgreSQL", h.pg_client ? "ok" : "warn");
   if (state.mode !== "containers" && !annex()) {
-    add("Node.js 26 ou plus", "l’interface, en service systemd", h.node || "absent : dnf module install nodejs:26", major(h.node) >= 26 ? "ok" : "bad");
+    if (kit && kit.node) add("Node.js", "l’interface, en service systemd : celui du kit", kit.node, "ok");
+    else add("Node.js 26 ou plus", "l’interface, en service systemd", h.node || "absent : dnf module install nodejs:26", major(h.node) >= 26 ? "ok" : "bad");
     add("httpd et mod_ssl", "publication HTTPS", h.httpd ? (h.mod_ssl ? h.httpd : `${h.httpd}, sans mod_ssl`) : "absent : dnf install httpd mod_ssl", h.httpd && h.mod_ssl ? "ok" : "bad");
     add("SELinux : httpd vers l’interface", "booléen httpd_can_network_connect", h.selinux === "Disabled" ? "SELinux inactif" : h.httpd_can_network_connect || "?", h.selinux === "Disabled" || h.httpd_can_network_connect === "on" ? "ok" : "warn");
     add("Port 443", "le vhost de BornToShare", h.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
@@ -208,7 +222,7 @@ function prereqs() {
     if (val("n_host") && isThisServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
     if (state.push === "bundle") {
-      add("Serveur annexe", "Node.js 26+, httpd et mod_ssl : vérifiés par install-web.sh sur l’annexe, avant d’y installer quoi que ce soit", "à l’installation du paquet", "warn");
+      add("Serveur annexe", `${kit && kit.node ? "httpd et mod_ssl (Node.js vient dans le paquet)" : "Node.js 26+, httpd et mod_ssl"} : vérifiés par install-web.sh sur l’annexe, avant d’y installer quoi que ce soit`, "à l’installation du paquet", "warn");
     } else {
       add("Client SSH", "pousse l’interface sur le serveur annexe", h.ssh ? "présent" : "absent", h.ssh ? "ok" : "bad");
       annexPrereqs(add);
@@ -236,7 +250,9 @@ function annexPrereqs(add) {
   }
   add("Connexion SSH à l’annexe", `${a.user}@${a.host}, avec la clé`, a.hostname || "joint", "ok");
   add("sudo sans mot de passe (annexe)", "le déploiement installe l’interface en root sur l’annexe", a.sudo === "nopasswd" ? "oui" : "mot de passe demandé", a.sudo === "nopasswd" ? "ok" : "bad");
-  add("Node.js 26 ou plus (annexe)", "l’interface, en service systemd", a.node || "absent : dnf module install nodejs:26", major(a.node) >= 26 ? "ok" : "bad");
+  const kitNode = state.host.offline && state.host.offline.node;
+  if (kitNode) add("Node.js (annexe)", "celui du kit, envoyé avec l’interface", kitNode, "ok");
+  else add("Node.js 26 ou plus (annexe)", "l’interface, en service systemd", a.node || "absent : dnf module install nodejs:26", major(a.node) >= 26 ? "ok" : "bad");
   add("httpd et mod_ssl (annexe)", "publication HTTPS", a.httpd ? (a.mod_ssl ? a.httpd : `${a.httpd}, sans mod_ssl`) : "absent : dnf install httpd mod_ssl", a.httpd && a.mod_ssl ? "ok" : "bad");
   add("SELinux : httpd vers l’interface (annexe)", "booléen httpd_can_network_connect, activé par le déploiement", a.selinux === "Disabled" ? "SELinux inactif" : a.httpd_can_network_connect || "?", a.selinux === "Disabled" || a.httpd_can_network_connect === "on" ? "ok" : "warn");
   add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");

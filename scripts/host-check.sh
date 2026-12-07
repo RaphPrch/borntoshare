@@ -35,8 +35,20 @@ PORT_443=$(port_free 443 && echo free || echo used)
 SSH=$(has ssh && echo yes)
 # Kerberos (AD, WinRM) refuses a clock more than 5 minutes off: the clock of this server synchronised (NTP)
 NTP=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
-# The deployment builds the images (base images, pip, npm): reached directly or through the proxy of the system
-reach() { has curl && curl -s -o /dev/null --max-time 6 -w '%{http_code}' "$1" 2>/dev/null | grep -qE '^[1-4][0-9][0-9]$' && echo yes; }
+# The offline kit (offline/, installed by the RPM of BornToShare): Python packages, interface and Node.js inside,
+# images loaded by its install.sh. With it nothing is downloaded, and the repositories below are not tried at all
+KIT=""; KIT_VERSION=""; KIT_PYTHON=""; KIT_PYTHON_FOUND=""; KIT_WEB=""; KIT_NODE=""; KIT_IMAGES=""
+if [ -d offline/wheels ]; then
+  KIT=yes
+  KIT_VERSION=$(cat offline/VERSION 2>/dev/null || true)
+  KIT_PYTHON=$(tr -d '[:space:]' < offline/PYTHON 2>/dev/null || true)
+  if [ -n "$KIT_PYTHON" ] && has "python$KIT_PYTHON"; then KIT_PYTHON_FOUND=$(version_of "python$KIT_PYTHON" --version); fi
+  [ -f offline/web/build/index.js ] && KIT_WEB=yes
+  [ -x offline/node/bin/node ] && KIT_NODE=$(version_of offline/node/bin/node --version)
+  grep -qE '^B2S_PREBUILT_IMAGES=1' .env 2>/dev/null && KIT_IMAGES=yes
+fi
+# Without the kit, the deployment builds the images (base images, pip, npm): reached directly or through the proxy
+reach() { [ -z "$KIT" ] && has curl && curl -s -o /dev/null --max-time 6 -w '%{http_code}' "$1" 2>/dev/null | grep -qE '^[1-4][0-9][0-9]$' && echo yes; }
 NET_IMAGES=$(reach https://registry-1.docker.io/v2/)
 NET_PYPI=$(reach https://pypi.org/simple/pip/)
 NET_NPM=$(reach https://registry.npmjs.org/)
@@ -45,7 +57,8 @@ SECRETS_OK=$( [ -w secrets ] && echo yes)
 ADDRESSES=$(hostname -I 2>/dev/null || true)
 
 export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
-  PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES
+  PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES \
+  KIT KIT_VERSION KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
 # The values go through the environment, never pasted into code
 python3 - <<'PY' > secrets/.host-check.json.tmp || { rm -f secrets/.host-check.json.tmp; echo "Lecture des prérequis impossible" >&2; exit 1; }
 import datetime, getpass, json, os, socket
@@ -61,6 +74,8 @@ print(json.dumps({
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",
     "ntp_synchronized": {"yes": True, "no": False}.get(e("NTP")),
     "internet": {"images": e("NET_IMAGES") == "yes", "pypi": e("NET_PYPI") == "yes", "npm": e("NET_NPM") == "yes"},
+    "offline": {"version": e("KIT_VERSION"), "python": e("KIT_PYTHON"), "python_found": e("KIT_PYTHON_FOUND"),
+                "web": e("KIT_WEB") == "yes", "node": e("KIT_NODE"), "images": e("KIT_IMAGES") == "yes"} if e("KIT") == "yes" else None,
 }, indent=1))
 PY
 mv secrets/.host-check.json.tmp secrets/.host-check.json

@@ -6,6 +6,7 @@
 #   web.secrets    the token of the services and the key of the sessions (0600): the only secret of the package
 #   site.conf      name, HTTPS port, certificate and key for the httpd virtual host
 #   install-web.sh run as root on the web server
+#   node/          with the offline kit: the Node.js runtime (the web server then needs no Node.js of its own)
 # With podman, the interface is the one of its image (same build as the containers); without, npm builds it here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,8 +16,13 @@ OUT=dist/borntoshare-web
 rm -rf "$OUT"
 install -d -m 0700 dist "$OUT" "$OUT/app"
 
-if command -v podman >/dev/null 2>&1 && [ "$(deploy_mode)" != native ]; then
-  podman-compose -f podman-compose.yml build frontend-service >/dev/null
+if [ -f offline/web/build/index.js ]; then
+  # The offline kit: the interface already built (the same build as the image), nothing downloaded
+  cp -r offline/web/build "$OUT/app/build"
+  cp offline/web/package.json "$OUT/app/package.json"
+elif command -v podman >/dev/null 2>&1 && [ "$(deploy_mode)" != native ]; then
+  # Images of the offline kit: used as loaded, never built here
+  prebuilt_images || podman-compose -f podman-compose.yml build frontend-service >/dev/null
   cid=$(podman create localhost/b2s-frontend-service:latest)
   trap 'podman rm -f "$cid" >/dev/null 2>&1 || true' EXIT
   podman cp "$cid:/app/build" "$OUT/app/build"
@@ -59,6 +65,11 @@ CERT=$(env_value B2S_WEB_CERT)
 KEY=$(env_value B2S_WEB_KEY)
 CONF
 install -m 0700 scripts/web/install-web.sh "$OUT/install-web.sh"
+# The Node.js runtime of the offline kit travels with the interface: the web server (here or the annex) needs none
+if [ -x offline/node/bin/node ]; then
+  cp -r offline/node "$OUT/node"
+  echo "  Node.js du kit joint ($("$OUT/node/bin/node" --version))"
+fi
 
 if [ "$(env_value B2S_WEB_PUSH ssh)" = bundle ] && [ "$(web_location)" = annex ]; then
   (umask 077; tar -C dist -czf dist/borntoshare-web.tar.gz borntoshare-web)
