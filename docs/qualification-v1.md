@@ -24,6 +24,7 @@ module>` ajoute les suites du 5S. Installation : `testing/install-lab/lab.sh run
 | P12 | Aperçu d'un dossier : « permissions indisponibles » au lieu d'un chargement sans fin ; revue des erreurs avalées et des actions sensibles (déjà confirmées ou annulables) | voir `git log` | interface | 25 + check | cas d'échec non reproduit en réel | `git revert` |
 | N3 | Deux déclarations simultanées du même serveur de fichiers passaient toutes les deux (doublon « AD lab file server » sur le build) : verrou nommé MariaDB autour du contrôle et de l'insertion (`app/services/named_lock.py`) | voir `git log` | core ; essai réel | core 595 ; sur le build, deux déclarations simultanées : 200 et 409, un seul serveur | changement d'adresse aussi sous ce verrou, avec une lecture verrouillante (REPEATABLE READ) : 3 essais réels de chaque cas, 200 et 409, un seul serveur | `git revert` |
 | H4 | Jeton par service vers core-service (`X-Service-Token`), droits fixés par le core (routes du worker et du module 5S, portées), identité signée (`X-B2S-Actor`, clé du cookie principal) par le BFF et auth-service, relayée par le module 5S ; mode d'avant tant que `make deploy` n'a pas créé les jetons ; contrôle « Identité des services » du diagnostic | voir `git log` | core, auth, capsule, interface, module 5S ; tentatives réelles ; e2e AD | core 605 ; auth 77 ; capsule 169 ; interface 27 + check ; 5S 59 + 53 ; usurpations depuis le worker, le module 5S et l'interface refusées (403) ; e2e AD 64/64 en mode par service | appels vers auth-service, le worker et le module 5S encore au jeton partagé ; labo hybride et natif à repasser | `git revert` ; sans les jetons, le mode d'avant |
+| PG | Passage à PostgreSQL 17 (#90, module #8), puis **recette réelle** : build réinstallé par les écrans du wizard (conteneurs, PostgreSQL sur le même serveur), annuaire AD01 (CORP.LOCAL, LDAPS vérifié, comptes de service séparés), serveur de fichiers DFS01. Défauts trouvés et corrigés (#111) : audit refusé (`FOR UPDATE` sans droit UPDATE), `INSTR` de MySQL (création d'un dossier en 500), recherche LDAP non paginée (1000 groupes lus sur 1591), base locale joignable par `host.containers.internal` seulement (Podman sans root), noms de conteneurs envoyés au DNS du domaine (5 s) | #90, #110, #111 | toutes les suites ; labo complet ; parcours réel | core 642 ; capsule 177 ; wizard 57 ; auth 77 ; interface 36 + check ; 5S 87 + 54 ; labo containers 37/37, hybrid 44/44, native 35/35, faults 41/41, restore 41/41, fives 34/34, upgrade 33/33 ; sur AD01/DFS01 : instantané 28 utilisateurs / 1591 groupes, connexion AD (401 / 403 / 200), demande → groupe dans `OU=B2S Groups` + membre + ACL `READ OI\|CI` vérifiés à la source, révocation, audit chaîné écrit | pas de chemin de mise à jour depuis MariaDB (réinstallation) ; WinRM, lecture DFS et module 5S non rejoués sur le réel ; mode natif à valider sur une vraie VM | `git revert` des PR |
 
 Statut : **READY WITH LIMITATIONS** (rapport de qualification).
 
@@ -46,6 +47,12 @@ Anomalies retenues, par gravité (détail : rapport d'audit) :
 | M5 | MEDIUM | Installation hors ligne impossible | limite documentée |
 
 ## Constats en cours
+
+- Installation réelle du 2026-12-07 : sur un hôte dont le DNS ne répond pas pour le domaine de l'AD, chaque contrôle
+  d'un serveur déclaré par son nom complet attend 5 s (résolveur système, puis DNS du domaine) ; sans effet sur un
+  hôte qui utilise le DNS de l'AD.
+- Le chargeur de secrets (`secret_files.py`) diffère entre le dépôt public et le module 5S (noms lus depuis un
+  fichier) ; sans effet aujourd'hui, à réaligner.
 
 - Espace disque du build : `/` à 99 % pendant la campagne (volumes anonymes de conteneurs supprimés, images de
   rollback) ; deux exécutions du labo ont échoué faute de place ; 90 % après nettoyage.
