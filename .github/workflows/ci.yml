@@ -83,8 +83,7 @@ jobs:
   secrets:
     name: secrets (Gitleaks)
     runs-on: ubuntu-latest
-    # Reported, not blocking yet, like the dependency audit below
-    continue-on-error: true
+    # Blocking: a secret in a change stops the pull request (the history was scanned clean, 2026-12-07)
     steps:
       - uses: actions/checkout@v7
         with:

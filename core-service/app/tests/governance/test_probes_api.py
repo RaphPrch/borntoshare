@@ -77,7 +77,7 @@ def test_storage_root_probe_enrichment_reads_permissions_and_leaves_the_measure_
         return {
             "storage_root_id": 8015,
             "storage_root_name": "FINANCE",
-            "root_path": r"\\192.168.100.40\FINANCE",
+            "root_path": r"\\198.51.100.40\FINANCE",
             "storage_endpoint_id": 7011,
             "endpoint_port": 445,
             "endpoint_bind_dn": "svc-probe",
@@ -98,7 +98,7 @@ def test_storage_root_probe_enrichment_reads_permissions_and_leaves_the_measure_
         )
     )
 
-    assert target["host"] == "192.168.100.40"
+    assert target["host"] == "198.51.100.40"
     assert target["share"] == "FINANCE"
     assert auth["username"] == "svc-probe"
     assert auth["secret_ref"] == "sm://endpoint/7011"

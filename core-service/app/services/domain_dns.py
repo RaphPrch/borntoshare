@@ -2,7 +2,7 @@
 
 Each connected directory proposes its domain controller as the DNS of its domain; an administrator can add or
 replace domains. The worker reads the effective list; core-service uses it to recognise a DFS target (FILER01)
-as a declared file server (172.20.12.195).
+as a declared file server (192.0.2.195).
 """
 from __future__ import annotations
 

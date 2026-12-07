@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { parseRequestSentence, type SentenceRoot } from './request-sentence';
 
 const roots: SentenceRoot[] = [
-  { id: 1, name: 'Achats', path: '\\\\172.20.12.195\\PiloteB2Sv3\\Achats', dfsPath: '' },
-  { id: 2, name: 'Compta', path: '\\\\172.20.12.195\\PiloteB2Sv3\\Compta', dfsPath: '' },
-  { id: 3, name: 'Finance', path: '\\\\172.20.12.195\\PiloteB2S\\Finance', dfsPath: '' },
-  { id: 4, name: 'Finance', path: '\\\\172.20.12.195\\PiloteB2Sv2\\Finance', dfsPath: '' },
-  { id: 5, name: 'PiloteB2S', path: '\\\\172.20.12.195\\PiloteB2S', dfsPath: '\\\\corp.local\\brest\\Corporate\\Commons\\PiloteB2S' }
+  { id: 1, name: 'Achats', path: '\\\\192.0.2.195\\PiloteB2Sv3\\Achats', dfsPath: '' },
+  { id: 2, name: 'Compta', path: '\\\\192.0.2.195\\PiloteB2Sv3\\Compta', dfsPath: '' },
+  { id: 3, name: 'Finance', path: '\\\\192.0.2.195\\PiloteB2S\\Finance', dfsPath: '' },
+  { id: 4, name: 'Finance', path: '\\\\192.0.2.195\\PiloteB2Sv2\\Finance', dfsPath: '' },
+  { id: 5, name: 'PiloteB2S', path: '\\\\192.0.2.195\\PiloteB2S', dfsPath: '\\\\corp.local\\brest\\Corporate\\Commons\\PiloteB2S' }
 ];
 const now = new Date(2026, 10, 3);
 
