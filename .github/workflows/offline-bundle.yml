@@ -1,0 +1,132 @@
+name: Offline bundle
+
+# The offline bundle of BornToShare (packaging/offline/build-kit.sh): RPM with its kit (Python wheels, interface,
+# Node.js), local dnf repository, install.sh, checksums; with the images for the containers and hybrid modes.
+# Then installed on an EL host with NO network at all, as a customer does (docs/hors-ligne.md).
+#   pull request touching packaging, scripts or requirements: bundle without images, installed offline (smoke)
+#   tag vX.Y.Z: both bundles (without and with images), signed when the key is configured, attached to the release
+#   by hand (workflow_dispatch): choose whether the images are included
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "scripts/**"
+      - "**/requirements*.txt"
+      - "frontend-service/package*.json"
+      - "wizard-ui/backend/app/db_tool.py"
+      - "wizard-ui/backend/app/migrations_runner.py"
+      - ".github/workflows/offline-bundle.yml"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Bundle with the container images (containers and hybrid modes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: bundle ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [rpm, images]
+    env:
+      # Optional: the private key (armored) and its id; without them the bundle is checked by its checksums only
+      GPG_PRIVATE_KEY: ${{ secrets.B2S_GPG_PRIVATE_KEY }}
+      GPG_KEY_ID: ${{ secrets.B2S_GPG_KEY_ID }}
+    steps:
+      - name: Skip the images variant when it is not asked
+        id: want
+        run: |
+          want=yes
+          if [ "${{ matrix.variant }}" = images ]; then
+            case "${{ github.event_name }}" in
+              push) ;;
+              workflow_dispatch) [ "${{ inputs.images }}" = true ] || want=no ;;
+              *) want=no ;;
+            esac
+          fi
+          echo "run=$want" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.want.outputs.run == 'yes'
+        with:
+          fetch-depth: 0
+      - name: Signing key
+        if: steps.want.outputs.run == 'yes' && env.GPG_PRIVATE_KEY != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rpm >/dev/null
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+      - name: Build the bundle
+        if: steps.want.outputs.run == 'yes'
+        run: |
+          args=()
+          [ "${{ matrix.variant }}" = images ] && args+=(--images)
+          [ -n "$GPG_KEY_ID" ] && args+=(--sign "$GPG_KEY_ID")
+          packaging/offline/build-kit.sh "${args[@]}"
+          ls -lh dist/
+      - name: Install it on an EL host without network
+        if: steps.want.outputs.run == 'yes'
+        run: |
+          podman build -q -t b2s-offline-host -f testing/install-lab/Containerfile.offline-host testing/install-lab
+          bundle=$(ls dist/borntoshare-*-offline*.tar.gz | head -1)
+          podman run --rm --network none -v "$PWD/dist:/dist:ro,z" -e BUNDLE="$(basename "$bundle")" b2s-offline-host bash -ec '
+            ! curl -s -o /dev/null --max-time 5 https://pypi.org/simple/ || { echo "this host must have no network"; exit 1; }
+            tar -xzf "/dist/$BUNDLE" -C /root
+            cd /root/borntoshare-*-offline*
+            ./install.sh --mode native --no-system-packages
+            b2s-ctl init --db-host db.invalid
+            cd "$(b2s-ctl home)"
+            b2s-ctl version
+            scripts/host-check.sh
+            jq -e ".offline.python_found != \"\" and .offline.web and (.offline.node | length > 0)" secrets/.host-check.json
+            . scripts/lib.sh
+            ensure_wizard_venv
+            PYTHONPATH=wizard-ui .wizard-venv/bin/python -m backend.app.db_tool --help >/dev/null && echo "outil de base de données : ok"
+            for svc in auth-service core-service capsule-runner; do
+              python3.12 -m venv "/tmp/$svc"
+              pip_install "/tmp/$svc" -r "$svc/requirements.txt"
+              [ ! -f "$svc/requirements-kerberos.txt" ] || pip_install "/tmp/$svc" -r "$svc/requirements-kerberos.txt"
+              echo "$svc : environnement construit depuis le kit"
+            done
+            /tmp/capsule-runner/bin/python -c "import gssapi, krb5; print(\"Kerberos du worker : ok\")"
+            offline/node/bin/node -e "require(\"fs\").accessSync(\"offline/web/build/index.js\"); console.log(\"interface : ok\", process.version)"
+          '
+      - uses: actions/upload-artifact@v4
+        if: steps.want.outputs.run == 'yes'
+        with:
+          name: borntoshare-offline-${{ matrix.variant }}
+          path: |
+            dist/borntoshare-*-offline*.tar.gz
+            dist/borntoshare-*-offline*.tar.gz.sha256
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    name: attach to the release
+    if: github.event_name == 'push'
+    needs: bundle
+    runs-on: ubuntu-latest
+    # The only job that writes: the bundles attached to the release of the tag
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: borntoshare-offline-*
+          path: dist
+          merge-multiple: true
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release upload "$GITHUB_REF_NAME" dist/borntoshare-*-offline*.tar.gz dist/borntoshare-*-offline*.tar.gz.sha256 --clobber

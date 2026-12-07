@@ -83,6 +83,9 @@ fi
 # Unreachable repositories (an Internet one left enabled) are skipped instead of failing the whole transaction
 DNF=(dnf -y --setopt=skip_if_unavailable=True)
 LOCAL_REPO=(--repofrompath="borntoshare-offline,file://$BUNDLE/repo" --setopt="borntoshare-offline.gpgcheck=$GPGCHECK")
+# Without the system packages, the RPM comes from the bundle alone: its requirements must already be installed (dnf
+# says which are missing), and no other repository is even read
+[ -n "$SYSTEM" ] || LOCAL_REPO+=(--disablerepo='*' --enablerepo=borntoshare-offline)
 if [ -n "$SYSTEM" ] && [ -n "$PACKAGES" ]; then
   say "paquets du système ($MODE) : $PACKAGES"
   # shellcheck disable=SC2086

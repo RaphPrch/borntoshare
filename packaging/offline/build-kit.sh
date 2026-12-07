@@ -18,8 +18,8 @@
 #   3. offline/web and offline/node: the interface built with npm, and the Node.js runtime that serves it
 #   4. the RPM (packaging/rpm/borntoshare.spec), signed with --sign
 #   5. --images: the images of every service (the same Containerfiles as make deploy) and Redis, in one podman save
-#   6. the bundle: dist/borntoshare-<version>-el<N>-x86_64-offline.tar.gz = repo/ (RPM + repodata), images/,
-#      install.sh, SHA256SUMS (+ SHA256SUMS.asc and the public key with --sign)
+#   6. the bundle: dist/borntoshare-<version>-el<N>-x86_64-offline[-images].tar.gz = repo/ (RPM + repodata),
+#      images/ (with --images), install.sh, SHA256SUMS (+ SHA256SUMS.asc and the public key with --sign)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
@@ -47,7 +47,7 @@ else
 fi
 [[ "$VERSION" =~ ^[0-9A-Za-z.+~_]+$ && "$RELEASE" =~ ^[0-9A-Za-z.+~_]+$ ]] || { echo "Version RPM invalide : $VERSION-$RELEASE" >&2; exit 1; }
 NAME="borntoshare-$VERSION"
-BUNDLE="borntoshare-$VERSION-$RELEASE-el$EL-x86_64-offline"
+BUNDLE="borntoshare-$VERSION-$RELEASE-el$EL-x86_64-offline${IMAGES:+-images}"
 WORK="$ROOT/build/offline"
 echo "== BornToShare $VERSION-$RELEASE (commit $COMMIT), EL $EL, Python $PYTHON"
 
