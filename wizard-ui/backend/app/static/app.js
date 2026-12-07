@@ -181,7 +181,7 @@ function prereqs() {
     // The offline kit (RPM of BornToShare): nothing is downloaded, the repositories are not needed at all
     add("Kit hors ligne", "paquets Python, interface et Node.js fournis : rien n’est téléchargé", kit.version || "présent", "ok");
     if (state.mode !== "native") {
-      add("Images du kit", "chargées par install.sh du kit (podman load), jamais construites ici", kit.images ? "chargées" : "non chargées : install.sh --images", kit.images ? "ok" : "bad");
+      add("Images du kit", "chargées par b2s-ctl load-images (podman load), jamais construites ici", kit.images ? "chargées" : "non chargées : b2s-ctl load-images <images du kit>", kit.images ? "ok" : "bad");
     }
   } else if (h.internet) {
     // What the deployment downloads: base images (not in native), Python packages, the packages of the interface

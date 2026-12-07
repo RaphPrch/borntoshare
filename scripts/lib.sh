@@ -32,7 +32,7 @@ b2s_dbtool() {
     return
   fi
   if ! podman image exists "$WIZARD_IMAGE"; then
-    if prebuilt_images; then echo "Image $WIZARD_IMAGE absente : recharger les images du kit hors ligne (install.sh)" >&2; return 1; fi
+    if prebuilt_images; then echo "Image $WIZARD_IMAGE absente : b2s-ctl load-images <images du kit hors ligne>" >&2; return 1; fi
     podman build -q -t "$WIZARD_IMAGE" wizard-ui >/dev/null
   fi
   # B2S_DB_NETWORK: network of the container, when the server is a container (tests); the host's otherwise
@@ -96,7 +96,7 @@ pip_install() {
 #   offline/VERSION   the version of BornToShare of the kit
 # With it, nothing is downloaded: no PyPI, no npm, no image registry.
 offline_kit() { [ -d offline/wheels ]; }
-# The images were loaded from the kit (podman load, install.sh): never built here, never pulled
+# The images were loaded from the kit (b2s-ctl load-images): never built here, never pulled
 prebuilt_images() { [ "$(env_value B2S_PREBUILT_IMAGES 0)" = 1 ]; }
 
 # A PostgreSQL client of this host (pg_dump, psql), for the backups and restores of the databases only. It is never
@@ -106,9 +106,8 @@ prebuilt_images() { [ "$(env_value B2S_PREBUILT_IMAGES 0)" = 1 ]; }
 pg_host_tool() {
   local tool=$1 path server client
   path=$(command -v "$tool" 2>/dev/null || true)
-  if [ -z "$path" ]; then
-    for path in /usr/pgsql-*/bin/"$tool"; do [ -x "$path" ] && break; path=""; done
-  fi
+  # The PGDG layout too (/usr/pgsql-<version>/bin, not in PATH): the most recent one
+  [ -n "$path" ] || path=$(ls -1 /usr/pgsql-*/bin/"$tool" 2>/dev/null | sort -V | tail -1)
   [ -n "$path" ] || { echo "$tool absent de ce serveur" >&2; return 1; }
   server=$(b2s_dbtool b2s_db_migrate "$(env_value DB_MIGRATE_USER b2s_migrate)" server-version "$(env_value DB_NAME borntoshare)" 2>/dev/null | tail -1)
   client=$("$path" --version | grep -oE '[0-9]+' | head -1)

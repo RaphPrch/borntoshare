@@ -108,12 +108,12 @@ if [ "$MODE" = native ]; then
   # fives-analytics ready, its inventory given back by make restore (the module waits for it at its start)
   if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
 else
-  # The images of the offline kit (B2S_PREBUILT_IMAGES=1, loaded by its install.sh): used as they are, never built
+  # The images of the offline kit (B2S_PREBUILT_IMAGES=1, b2s-ctl load-images): used as they are, never built
   # here (a build pulls base images and downloads packages)
   if prebuilt_images; then
     phase services "images du kit hors ligne + recreate: $SERVICES"
     for s in $SERVICES; do
-      podman image exists "localhost/b2s-$s:latest" || { echo "Image localhost/b2s-$s:latest absente : relancer install.sh du kit hors ligne" >&2; exit 1; }
+      podman image exists "localhost/b2s-$s:latest" || { echo "Image localhost/b2s-$s:latest absente : b2s-ctl load-images <images du kit hors ligne>" >&2; exit 1; }
     done
   else
     phase services "build + recreate: $SERVICES"

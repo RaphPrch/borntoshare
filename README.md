@@ -147,12 +147,18 @@ Détail des réseaux, des flux et du placement sur un ou plusieurs serveurs : [d
 
 Mises à jour : `make deploy`. Sauvegarde, restauration et dépannage : [docs/exploitation.md](docs/exploitation.md).
 
+**Sans accès Internet** : le bundle hors ligne de chaque release (un RPM avec son kit : paquets Python, interface,
+Node.js ; les images en option) s'installe avec `install.sh`, puis `b2s-ctl init` et `b2s-ctl setup`, sans rien
+télécharger. Les trois façons d'installer sont couvertes : [docs/hors-ligne.md](docs/hors-ligne.md). PostgreSQL reste
+externe : BornToShare n'en installe ni n'en télécharge jamais aucun binaire.
+
 ## Documentation
 
 | Sujet | Fichier |
 |---|---|
 | Architecture, réseaux, flux à ouvrir | [docs/architecture.md](docs/architecture.md) |
 | Installation, `.env`, wizard, mises à jour | [docs/installation.md](docs/installation.md) |
+| Installation hors ligne : bundle, RPM, `b2s-ctl` | [docs/hors-ligne.md](docs/hors-ligne.md) |
 | Exploitation : sauvegarde et restauration, journaux, santé, jobs, dépannage | [docs/exploitation.md](docs/exploitation.md) |
 | Sécurité : jetons, secrets, protocoles, conteneurs | [docs/securite.md](docs/securite.md) |
 | **Droits minimums des comptes dans l'AD et sur les serveurs** | [docs/droits-ad.md](docs/droits-ad.md) |
@@ -187,12 +193,16 @@ make mail-up           serveur de mails de test Mailpit, http://<hôte>:8025 (ja
 make lint              contrôle du code Python des quatre services (Ruff, règles dans ruff.toml)
 ```
 
+Installé par le RPM hors ligne, les mêmes cibles passent par `b2s-ctl <cible>` (par exemple `b2s-ctl deploy`,
+`b2s-ctl restore FROM=…`), depuis n'importe quel dossier.
+
 ## Qualité
 
 Chaque changement passe la CI : lint (Ruff), tests de chaque service, interface (build, tests, types), CodeQL, Gitleaks,
-pip-audit et npm audit, Trivy. Le [labo d'installation](testing/install-lab/README.md) rejoue une vraie installation par
-les écrans du wizard sur des hôtes simulés : conteneurs, hybride avec serveur web annexe, sans conteneur, pannes,
-restauration, module 5S et mise à jour. La recette sur un Active Directory et des serveurs Windows réels est suivie dans
+pip-audit et npm audit, Trivy. Le bundle hors ligne est construit puis installé sur un hôte EL sans réseau à chaque
+changement de l'installation. Le [labo d'installation](testing/install-lab/README.md) rejoue une vraie installation par
+les écrans du wizard sur des hôtes simulés : conteneurs, hybride avec serveur web annexe, sans conteneur, hors ligne,
+pannes, restauration, module 5S et mise à jour. La recette sur un Active Directory et des serveurs Windows réels est suivie dans
 [docs/qualification-v1.md](docs/qualification-v1.md).
 
 ## Aide et contributions

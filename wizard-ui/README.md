@@ -16,6 +16,7 @@ Puis il déploie de lui-même et s'arrête : les mises à jour passent par `make
 | Port | 8080, **publié** (`WIZARD_PORT`) le temps de l'installation |
 | Profil | `wizard` : ne démarre pas avec `make up` |
 | Appelle | PostgreSQL (compte d'installation saisi à l'écran, jamais enregistré) |
+| Outil des scripts | `python -m backend.app.db_tool` (ou `b2s-wizard db`) : paquets SQL de `make deploy`, mot de passe provisoire de `make reset-admin`, version du serveur pour `make backup` ; aucun client PostgreSQL |
 
 ## Utilisation
 
@@ -114,3 +115,21 @@ SQL qui existe déjà reçoit un nouveau mot de passe généré.
 - Il ne répond qu'à qui a son lien (jeton de `secrets/.wizard-token`, puis un cookie HttpOnly) : sans lui, rien
   d'autre que `/health`.
 - Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`), son jeton retiré.
+
+## Outil de base de données des scripts
+
+La base est externe : ni le serveur de BornToShare ni ses scripts n'ont de client PostgreSQL (plus d'image
+`postgres:17`). Le travail des scripts sur la base passe par `backend/app/db_tool.py`, le même code que le wizard
+(`migrations_runner.py` : mêmes fichiers, même ordre, une transaction par base) :
+
+```text
+python -m backend.app.db_tool --host H [--port P] --user U --password-file F COMMANDE
+  packs BASE main|logging|fives…     paquets SQL (make deploy)            [--sql-dir DIR]
+  scalar BASE                        première valeur de la requête lue sur l'entrée standard
+  server-version [BASE]              version du serveur (make backup : pg_dump assez récent ?)
+  reset-password BASE COMPTE         mot de passe provisoire lu sur l'entrée standard (make reset-admin)
+```
+
+Le mot de passe est lu dans un fichier (secret podman monté, ou `/etc/borntoshare/secrets`), jamais en argument.
+`scripts/lib.sh` (`b2s_dbtool`) le lance dans l'image du wizard (conteneurs, hybride) ou avec son environnement
+Python sur l'hôte (sans conteneur : `.wizard-venv`, depuis le kit hors ligne quand il est là, ou `b2s-wizard db`).
