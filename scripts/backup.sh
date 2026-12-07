@@ -118,7 +118,7 @@ rmdir "$TARGET/.secrets"
 # ---- manifest ----
 {
   echo "date=$(date -Is)"
-  echo "version=$(git rev-parse --short HEAD 2>/dev/null || echo inconnue)"
+  echo "version=$(git rev-parse --short HEAD 2>/dev/null || cat .release-version 2>/dev/null || echo inconnue)"
   echo "mode=$MODE"
   echo "databases=$DATABASES"
   echo "databases_external=$EXTERNAL"
