@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { applySuggestion, folderSuggestions, matchesFolderQuery, parseFolderQuery, removeFilter } from './folder-query';
 
 const rows = [
-  { storage_root_id: 1, storage_root_name: 'Finance', root_path: '\\\\172.22.98.56\\PiloteB2S\\Finance', zone_name: 'CORP', storage_endpoint_name: 'FILER01',
+  { storage_root_id: 1, storage_root_name: 'Finance', root_path: '\\\\198.51.100.56\\PiloteB2S\\Finance', zone_name: 'CORP', storage_endpoint_name: 'FILER01',
     tags: [{ label: 'Données RH' }], guardian_names: ['Alice Martin', 'alice.martin'], guardians_count: 1, backup_covered: false, open_alerts_count: 0,
     last_probe_status: 'success', content_size_bytes: 2 * 1024 ** 3, sensitive_files: 2, dfs_path: '\\\\corp.local\\brest\\Corporate\\Finance' },
-  { storage_root_id: 2, storage_root_name: 'Archives', root_path: '\\\\172.22.98.56\\Archives', zone_name: 'MAISON', storage_endpoint_name: 'FILER01',
+  { storage_root_id: 2, storage_root_name: 'Archives', root_path: '\\\\198.51.100.56\\Archives', zone_name: 'MAISON', storage_endpoint_name: 'FILER01',
     tags: [], guardian_names: [], guardians_count: 0, open_alerts_count: 3, open_alert_types: 'missing_guardian,acl_profile_missing',
     last_probe_status: 'failed', content_size_bytes: 0, inheritance_broken: true }
 ];
@@ -72,8 +72,8 @@ console.log('folder-query: ok');
   const row = { personal_files: 2, bank_files: 0, risky_files: 1 };
   assert.equal(matchesFolderQuery(row, parseFolderQuery('est:donnees-personnelles est:fichiers-a-risque').filters), true);
   assert.equal(matchesFolderQuery(row, parseFolderQuery('est:bancaire').filters), false);
-  const rh = { root_path: '\\\\172.22.98.56\\Lyon\\Lyon - RH' };
-  const archives = { root_path: '\\\\172.22.98.56\\Archives\\Marhaba' };
+  const rh = { root_path: '\\\\198.51.100.56\\Lyon\\Lyon - RH' };
+  const archives = { root_path: '\\\\198.51.100.56\\Archives\\Marhaba' };
   assert.equal(matchesFolderQuery(rh, parseFolderQuery('chemin:rh').filters), true);
   assert.equal(matchesFolderQuery(archives, parseFolderQuery('chemin:rh').filters), false);
   assert.equal(matchesFolderQuery({ root_path: '\\\\srv\\Data', dfs_path: '\\\\corp.local\\brest\\Finance' }, parseFolderQuery('chemin:finance').filters), true);

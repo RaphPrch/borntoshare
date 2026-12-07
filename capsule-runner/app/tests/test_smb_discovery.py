@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.actions import smb_discovery as action
 
 NEGOTIATION = """
- negotiated dialect[SMB3_11] against server[172.20.12.195]
+ negotiated dialect[SMB3_11] against server[192.0.2.195]
                         AvNbComputerName         : 'FILER01'
                         AvDnsDomainName          : 'CORP.LOCAL'
                         AvDnsComputerName        : 'FILER01.corp.local'
