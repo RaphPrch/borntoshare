@@ -91,7 +91,8 @@
           <button type="button" onclick={copyPath} aria-label={t('Copy the path')}><i class="bi bi-copy" aria-hidden="true"></i>{t('Copy')}</button>
         </span>
       {/if}
-      {#each chips as chip (chip.label)}
+      <!-- Two chips may read the same (a zone whose code is its name: CORP · CORP): keyed by position too -->
+      {#each chips as chip, i (`${i}:${chip.label}`)}
         <span class="ehc__chip" class:mono={chip.mono} class:is-warning={chip.tone === 'warning'}>{#if chip.icon}<i class={`bi ${chip.icon}`} aria-hidden="true"></i>{/if}{chip.label}</span>
       {/each}
     </div>

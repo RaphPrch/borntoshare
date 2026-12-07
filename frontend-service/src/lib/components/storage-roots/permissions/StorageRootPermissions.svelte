@@ -420,7 +420,7 @@
         <section class="pm-card" aria-label={t('AD groups')}>
           <header><h2>{t('AD groups')}</h2></header>
           <dl class="pm-kv">
-            {#each data.groups as group (group.name)}
+            {#each data.groups as group, gi (`${gi}:${group.name}`)}
               <div>
                 <dt>{levelLabel(group.level)}</dt>
                 <dd><span class="mono">{group.name}</span><small>{t('{count} member(s)', { count: group.members_count })} · {ACE_LABEL[group.ace]?.() ?? t('ACL not read')}</small></dd>

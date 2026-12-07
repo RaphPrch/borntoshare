@@ -169,7 +169,7 @@
       {#if top.length}
         <div class="cc__chart">
           <h3>{t('Where the weight is')}</h3>
-          {#each top as row, rank (row.name)}
+          {#each top as row, rank (`${rank}:${row.name}`)}
             <div class="cc__bar" title={`${row.name} · ${size(row.bytes)} · ${t('{count} file(s)', { count: row.files })}`}>
               <span class="cc__label">{row.name}</span>
               <span class="cc__track"><i class="b2s-grow" style="width:{Math.max(2, (row.bytes / maxTop) * 100)}%;--i:{rank}"></i></span>
