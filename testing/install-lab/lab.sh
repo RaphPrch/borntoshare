@@ -15,6 +15,9 @@
 #   containers  lab-db (PostgreSQL) + lab-app (every service and the interface in Podman)
 #   hybrid      lab-db + lab-app (services in Podman, ports open to the annex) + lab-web (annex web server: systemd,
 #               httpd, Node.js; the interface is pushed to it over SSH with a key made for this run)
+#   offline     lab-db + lab-app WITHOUT Internet: the offline bundle (packaging/offline/build-kit.sh, or
+#               B2S_LAB_BUNDLE=<bundle .tar.gz>) installed by its install.sh, b2s-ctl init, then the wizard and the
+#               checks of native; no Node.js, npm, compiler nor PostgreSQL client on the host
 #
 # Everything of a run lives in $B2S_LAB_CACHE/runs/<date>-<scenario> (default ~/.cache/b2s-install-lab): the
 # report, the generated configuration (secrets masked), the logs. The passwords of a run are test values made for
@@ -41,6 +44,7 @@ images() {
   podman image exists localhost/b2s-lab-app-host || podman build -q -t localhost/b2s-lab-app-host -f "$LAB/Containerfile.app-host" "$LAB"
   podman image exists localhost/b2s-lab-web-host || podman build -q -t localhost/b2s-lab-web-host -f "$LAB/Containerfile.web-host" "$LAB"
   podman image exists localhost/b2s-lab-native-host || podman build -q -t localhost/b2s-lab-native-host -f "$LAB/Containerfile.native-host" "$LAB"
+  podman image exists localhost/b2s-lab-offline-host || podman build -q -t localhost/b2s-lab-offline-host -f "$LAB/Containerfile.offline-host" "$LAB"
   podman image exists "$CONTROLLER_IMAGE" || podman build -q -t "$CONTROLLER_IMAGE" -f "$LAB/Containerfile.controller" "$LAB"
   # The product images are built from this working copy first (B2S_LAB_SKIP_BUILD=1: the :latest images as they are),
   # otherwise an old image would be tested with new scripts
@@ -86,8 +90,8 @@ setup_scenario() {
   # TOPO: the hosts of the scenario; « faults » breaks a hybrid installation one way at a time
   case "$SCEN" in containers) NET_N=31; TOPO=containers ;; hybrid) NET_N=32; TOPO=hybrid ;; faults) NET_N=33; TOPO=hybrid ;;
     native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
-    fives) NET_N=37; TOPO=containers ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives)" >&2; exit 1 ;; esac
+    fives) NET_N=37; TOPO=containers ;; offline) NET_N=38; TOPO=offline ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline)" >&2; exit 1 ;; esac
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
@@ -122,7 +126,9 @@ check() {
   return 0
 }
 
-app() { podman exec -w /srv/borntoshare "$P-app" "$@"; }
+# The directory of the installation on lab-app: the copy of the code, or the one of b2s-ctl init (offline)
+APP_DIR=/srv/borntoshare
+app() { podman exec -w "$APP_DIR" "$P-app" "$@"; }
 # SQL on lab-db as its administrator (a local connection inside its container): db_sql DATABASE STATEMENT…
 db_sql() { local database=$1; shift; podman exec "$P-db" psql -U postgres -At -v ON_ERROR_STOP=1 -d "$database" -c "$*"; }
 db_tables() { db_sql "$1" "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'"; }
@@ -149,6 +155,22 @@ DO $$ DECLARE r record; BEGIN
   END LOOP;
 END $$;
 SQL
+  done
+  echo "tables : $(db_tables borntoshare) et $(db_tables borntoshare_logs)"
+}
+# The backups of the PostgreSQL server itself (its administrator, as postgres on lab-db), when make backup leaves them to it
+db_dba_dump() {
+  local d
+  for d in borntoshare borntoshare_logs; do
+    podman exec "$P-db" pg_dump -U postgres --clean --if-exists -d "$d" > "$RUN/dba-$d.sql"
+    echo "$d : $(wc -l < "$RUN/dba-$d.sql") lignes"
+  done
+}
+db_dba_restore() {
+  local d
+  for d in borntoshare borntoshare_logs; do
+    podman exec -i "$P-db" psql -U postgres -q -v ON_ERROR_STOP=1 -d "$d" < "$RUN/dba-$d.sql" >/dev/null
+    rm -f "$RUN/dba-$d.sql"
   done
   echo "tables : $(db_tables borntoshare) et $(db_tables borntoshare_logs)"
 }
@@ -201,14 +223,30 @@ up() {
   if [ "$TOPO" = native ] && [ -x "$REPO/dist/b2s-wizard" ]; then install -D -m 0755 "$REPO/dist/b2s-wizard" "$RUN/repo/dist/b2s-wizard"; fi
   local origin="http://lab-app:3000"
   [ "$TOPO" = hybrid ] && origin="https://lab-web"
-  [ "$TOPO" = native ] && origin="https://lab-app"
+  { [ "$TOPO" = native ] || [ "$TOPO" = offline ]; } && origin="https://lab-app"
   # .env of a new installation (as the documentation asks: .env.example filled in), the wizard adds the rest
   sed -e "s|^INTERNAL_TOKEN=.*|INTERNAL_TOKEN=$(secret 48)|" -e "s|^PRINCIPAL_SIGNING_KEY=.*|PRINCIPAL_SIGNING_KEY=$(secret 48)|" \
       -e "s|^DB_HOST=.*|DB_HOST=lab-db|" -e "s|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|" \
       "$RUN/repo/.env.example" > "$RUN/repo/.env"
   chmod 0600 "$RUN/repo/.env"
 
-  if [ "$TOPO" = native ]; then
+  if [ "$TOPO" = offline ]; then
+    # Offline: the bundle only, on a host without Internet; installed as its documentation says (docs/hors-ligne.md)
+    podman run -d --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" localhost/b2s-lab-offline-host >/dev/null
+    for _ in $(seq 1 30); do podman exec "$P-app" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
+    podman exec "$P-app" sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
+      -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
+    podman cp "$BUNDLE_FILE" "$P-app:/root/bundle.tar.gz"
+    check "hors ligne : lab-app sans accès Internet" podman exec "$P-app" sh -c '! curl -s -o /dev/null --max-time 5 https://pypi.org/simple/ && echo "pypi.org injoignable"'
+    check "hors ligne : ni Node.js, ni npm, ni compilateur, ni client PostgreSQL" podman exec "$P-app" sh -c \
+      'for t in node npm gcc pg_dump psql; do command -v $t && exit 1; done; echo "absents : node npm gcc pg_dump psql"'
+    check "hors ligne : install.sh du bundle (empreintes, RPM du dépôt local)" podman exec -w /root "$P-app" sh -c \
+      'tar -xzf bundle.tar.gz && cd borntoshare-*-offline* && ./install.sh --mode native --no-system-packages'
+    check "hors ligne : b2s-ctl init (dossier d'installation, .env)" podman exec "$P-app" b2s-ctl init --db-host lab-db
+    APP_DIR=/opt/borntoshare/install
+    app sh -c "if grep -q '^FRONTEND_PUBLIC_ORIGIN=' .env; then sed -i 's|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|' .env; else echo FRONTEND_PUBLIC_ORIGIN=$origin >> .env; fi"
+    check "hors ligne : version de la release dans l'installation" app b2s-ctl version
+  elif [ "$TOPO" = native ]; then
     # Native: systemd, the Python and Redis of the distribution; the second network gives it PyPI and npm (as a real server)
     podman run -d --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
       -v "$RUN/repo:/srv/borntoshare:z" localhost/b2s-lab-native-host >/dev/null
@@ -241,7 +279,7 @@ up() {
 
 plan_json() {
   local deploy
-  if [ "$TOPO" = native ]; then
+  if [ "$TOPO" = native ] || [ "$TOPO" = offline ]; then
     deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 443, "cert": "/etc/pki/lab/web.crt", "key": "/etc/pki/lab/web.key"}}'
   elif [ "$TOPO" = containers ]; then
     deploy='{"mode": "containers", "web": {"origin": "http://lab-app:3000", "published_port": 3000}}'
@@ -257,7 +295,7 @@ plan_json() {
      --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080", wizard_token: $token,
-    app_url: (if $topo == "containers" then "http://lab-app:3000" elif $topo == "native" then "https://lab-app" else "https://lab-web" end),
+    app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then "https://lab-app" else "https://lab-web" end),
     plan: ({server: {host: "lab-db", port: 5432, user: "postgres", password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
@@ -383,7 +421,7 @@ checks_faults() {
   check "reprise : make deploy relance le worker" redeploy
 
   # Missing image on a server without Internet access: the deployment builds it, and its base image cannot be pulled
-  # (no offline installation: nothing ships the images)
+  # (an installation without the offline kit; with it, B2S_PREBUILT_IMAGES=1 and the images come from the bundle)
   app podman untag localhost/b2s-core-service:latest localhost/b2s-core-service:latest
   expect_failure "panne : image absente, serveur sans accès au registre" "registry|pull|no such host" redeploy
   app podman load -q -i /lab/images.tar >/dev/null
@@ -444,6 +482,19 @@ checks_native() {
   checks_uninstall
 }
 
+# ---- offline: nothing downloaded, everything from the kit (then the checks of native) ----
+checks_offline() {
+  check "hors ligne : environnements Python construits depuis le kit (sans index)" app sh -c \
+    'grep -h "pip install" secrets/.deploy.log 2>/dev/null | head -1; ls /opt/borntoshare/app; /opt/borntoshare/app/core-service/venv/bin/python -c "import fastapi, psycopg2; print(\"core : fastapi, psycopg2\")"'
+  check "hors ligne : Kerberos du worker venu tout construit (gssapi)" app /opt/borntoshare/app/capsule-runner/venv/bin/python -c "import gssapi, krb5; print('gssapi', gssapi.__version__ if hasattr(gssapi, '__version__') else 'ok')"
+  check "hors ligne : interface servie par le Node.js du kit" app sh -c 'grep -E "^ExecStart=/opt/borntoshare/node/bin/node " /etc/systemd/system/b2s-web.service && /opt/borntoshare/node/bin/node --version'
+  check "hors ligne : paquets SQL appliqués sans client PostgreSQL" db_installed
+  check "hors ligne : make backup sans pg_dump (bases laissées au serveur PostgreSQL)" app sh -c \
+    'make backup > /tmp/b.out 2>&1 || { tail -5 /tmp/b.out; exit 1; }; d=$(ls -1d backups/2* | tail -1); grep -E "^databases(_external)?=" "$d/MANIFEST"; grep -q "^databases_external=borntoshare" "$d/MANIFEST"'
+  check "hors ligne : make reset-admin sans conteneur ni client PostgreSQL" app sh -c \
+    'printf "Lab-Reset-Passw0rd!\nLab-Reset-Passw0rd!\n" | make reset-admin 2>&1 | tail -2 | tee /dev/stderr | grep -q "Done: admin"'
+}
+
 # ---- native with the 5S module: units, fives-analytics on 127.0.0.1, inventory read and written, backup ----
 checks_fives_native() {
   check "natif 5S : unités b2s-analytics, b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-analytics b2s-fives b2s-scanner'
@@ -469,7 +520,7 @@ checks_uninstall() {
   check "désinstallation : make uninstall sans CONFIRM ne retire rien" app sh -c 'make uninstall > /tmp/u.out 2>&1; rc=$?; tail -4 /tmp/u.out; grep -q "Rien n.a été retiré" /tmp/u.out && [ $rc = 0 ]'
   check "désinstallation : CONFIRM=yes make uninstall" app sh -c 'CONFIRM=yes make uninstall > /tmp/u.out 2>&1; rc=$?; tail -6 /tmp/u.out; exit $rc'
   case "$TOPO" in
-    native) gone='! systemctl list-unit-files "b2s-*" --no-legend | grep -q . && [ ! -d /opt/borntoshare/app ] && [ ! -f /etc/httpd/conf.d/borntoshare.conf ] && echo "unités, code et vhost retirés"'
+    native|offline) gone='! systemctl list-unit-files "b2s-*" --no-legend | grep -q . && [ ! -d /opt/borntoshare/app ] && [ ! -f /etc/httpd/conf.d/borntoshare.conf ] && echo "unités, code et vhost retirés"'
             kept='ls /etc/borntoshare/secrets | tr "\n" " "' ;;
     *) gone='! podman ps -a --format "{{.Names}}" | grep -Eq "^(core-service|auth-service|capsule-runner|frontend-service|redis)$" && echo "conteneurs retirés"'
        kept='podman secret ls --format "{{.Name}}" | grep b2s_ | tr "\n" " "' ;;
@@ -484,7 +535,7 @@ checks_uninstall() {
   case "$TOPO" in
     containers) check "réinstallation : interface de nouveau servie" app sh -c 'for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3000/login && echo "http://lab-app:3000/login 200" && exit 0; sleep 3; done; exit 1' ;;
     hybrid) check "réinstallation : interface de nouveau servie par l'annexe" web sh -c 'curl -sk -o /dev/null -w "https://lab-web/login %{http_code}\n" https://lab-web/login | grep " 200"' ;;
-    native) check "réinstallation : interface de nouveau servie" app sh -c 'curl -sk -o /dev/null -w "https://lab-app/login %{http_code}\n" https://lab-app/login | grep " 200"' ;;
+    native|offline) check "réinstallation : interface de nouveau servie" app sh -c 'curl -sk -o /dev/null -w "https://lab-app/login %{http_code}\n" https://lab-app/login | grep " 200"' ;;
   esac
 }
 
@@ -559,14 +610,21 @@ print(store(db, "lab/restore-proof", "valeur-de-preuve"))
 db.commit()
 PY
   check "sauvegarde : make backup (bases, .env, certificats, secrets)" app sh -c 'make backup > /tmp/b.out 2>&1; rc=$?; tail -8 /tmp/b.out; exit $rc'
-  check "sauvegarde : manifeste et empreintes" app sh -c 'd=$(ls -d backups/*/ | tail -1); cat "$d/MANIFEST"; ls -l "$d"; grep -c "^[0-9a-f]\{64\}  " "$d/MANIFEST" | grep -qx 4'
+  # 4 files with the databases (pg_dump of the host), 2 when they are left to the PostgreSQL server (no client here)
+  check "sauvegarde : manifeste et empreintes" app sh -c 'd=$(ls -d backups/*/ | tail -1); cat "$d/MANIFEST"; ls -l "$d"; n=2; grep -q "^databases=." "$d/MANIFEST" && n=4; grep -c "^[0-9a-f]\{64\}  " "$d/MANIFEST" | grep -qx $n'
   check "sauvegarde : fichiers lisibles par leur seul propriétaire" app sh -c 'd=$(ls -d backups/*/ | tail -1); stat -c "%a %n" "$d" "$d"/*; ! stat -c %a "$d" "$d"/* | grep -qv "^[67]00$"'
   check "sauvegarde chiffrée : secrets et configuration illisibles sans la phrase de passe" app sh -c 'head -c 32 /dev/urandom | base64 > /root/b2s.pass; rm -rf /tmp/enc; B2S_BACKUP_PASSPHRASE_FILE=/root/b2s.pass ./scripts/backup.sh /tmp/enc > /tmp/e.out 2>&1 || { tail -5 /tmp/e.out; exit 1; }; ls /tmp/enc; [ ! -e /tmp/enc/config.tar.gz ] && [ ! -e /tmp/enc/secrets.tar.gz ] && ! zcat -f /tmp/enc/*.enc 2>/dev/null | grep -aq INTERNAL_TOKEN'
   check "sauvegarde chiffrée : relue avec la phrase de passe, refusée sans ou avec une fausse" app sh -c 'B2S_BACKUP_PASSPHRASE_FILE=/root/b2s.pass ./scripts/restore.sh /tmp/enc > /tmp/r1.out 2>&1 && grep -q "Rien n.a été restauré" /tmp/r1.out || { tail -4 /tmp/r1.out; exit 1; }; ./scripts/restore.sh /tmp/enc > /tmp/r2.out 2>&1 && exit 1; echo faux > /tmp/bad.pass; B2S_BACKUP_PASSPHRASE_FILE=/tmp/bad.pass ./scripts/restore.sh /tmp/enc > /tmp/r3.out 2>&1 && exit 1; tail -1 /tmp/r2.out; tail -1 /tmp/r3.out; rm -rf /tmp/enc /root/b2s.pass /tmp/bad.pass'
   check "sauvegarde : une sauvegarde altérée est refusée" app sh -c 'd=$(ls -d backups/*/ | tail -1); rm -rf /tmp/bad; cp -a "$d" /tmp/bad; echo x >> /tmp/bad/config.tar.gz; ./scripts/restore.sh /tmp/bad > /tmp/r.out 2>&1; rc=$?; tail -2 /tmp/r.out; rm -rf /tmp/bad; [ $rc != 0 ] && grep -q altérée /tmp/r.out'
   # The server lost: BornToShare purged (services, secrets, images), .env gone, and the databases emptied
   check "perte du serveur : CONFIRM=yes PURGE=1 make uninstall, .env retiré" app sh -c 'CONFIRM=yes PURGE=1 make uninstall > /tmp/u.out 2>&1; rc=$?; rm -f .env; tail -3 /tmp/u.out; podman secret ls --format "{{.Name}}" | grep -c b2s_ | grep -qx 0 && exit $rc'
+  # Databases left to the PostgreSQL server by make backup: its administrator saves them at the same moment (here, as
+  # lab-db's postgres), and restores them before make restore, as docs/exploitation.md says
+  local external
+  external=$(app sh -c 'd=$(ls -d backups/*/ | tail -1); sed -n "s/^databases_external=//p" "$d/MANIFEST"')
+  [ -z "$external" ] || check "sauvegarde des bases par le serveur PostgreSQL (son administrateur)" db_dba_dump
   check "perte des données : bases vidées sur lab-db" db_wipe
+  [ -z "$external" ] || check "restauration des bases par le serveur PostgreSQL (son administrateur)" db_dba_restore
   app podman load -q -i /lab/images.tar >/dev/null
   check "restauration : make restore sans CONFIRM ne change rien" app sh -c 'd=$(ls -d backups/*/ | tail -1); make restore FROM="$d" > /tmp/r.out 2>&1; rc=$?; tail -12 /tmp/r.out; [ $rc = 0 ] && grep -q "Rien n.a été restauré" /tmp/r.out && [ ! -f .env ]'
   check "restauration : CONFIRM=yes make restore" app bash -c 'd=$(ls -d backups/*/ | tail -1); CONFIRM=yes make restore FROM="$d" > /tmp/r.out 2>&1; rc=$?; tail -10 /tmp/r.out; exit $rc'
@@ -581,6 +639,19 @@ print("relu :", "conforme" if value == "valeur-de-preuve" else "DIFFÉRENT")
 assert value == "valeur-de-preuve"
 PY
   check "restauration : interface servie, première connexion" app sh -c 'for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3000/login && echo "http://lab-app:3000/login 200" && exit 0; sleep 3; done; exit 1'
+}
+
+# The offline bundle under test: B2S_LAB_BUNDLE, else the one built from this working copy (packaging/offline/build-kit.sh,
+# without images: the scenario installs natively)
+offline_bundle() {
+  BUNDLE_FILE="${B2S_LAB_BUNDLE:-}"
+  if [ -z "$BUNDLE_FILE" ]; then
+    say "bundle hors ligne construit depuis le code (packaging/offline/build-kit.sh)"
+    "$REPO/packaging/offline/build-kit.sh"
+    BUNDLE_FILE=$(ls -t "$REPO"/dist/borntoshare-*-offline.tar.gz | head -1)
+  fi
+  [ -f "$BUNDLE_FILE" ] || { echo "bundle introuvable : $BUNDLE_FILE" >&2; exit 1; }
+  echo "bundle : $BUNDLE_FILE"
 }
 
 down() {
@@ -604,6 +675,7 @@ run_scenario() {
   fi
   images
   setup_scenario "$1"
+  [ "$TOPO" = offline ] && offline_bundle
   down "$SCEN" 2>/dev/null || true
   # A run stopped halfway (a command failing under set -e, Ctrl-C) still removes its hosts, passwords and SSH key
   trap 'echo "== $SCEN : interrompu, nettoyage"; down "$SCEN"' EXIT
@@ -618,7 +690,10 @@ run_scenario() {
   podman run --rm --network "$NET" -v "$LAB:/lab:ro,z" -v "$RUN:/run-dir:z" --entrypoint python3 "$CONTROLLER_IMAGE" \
     /lab/controller.py /run-dir/run.json /run-dir/steps.json || true
   say "$SCEN : contrôles depuis les hôtes"
-  if [ "$TOPO" = native ]; then
+  if [ "$TOPO" = offline ]; then
+    checks_offline
+    checks_native
+  elif [ "$TOPO" = native ]; then
     checks_native
   else
     checks_after_install
@@ -637,7 +712,7 @@ run_scenario() {
 
 case "${1:-}" in
   images) images ;;
-  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade ou fives}" ;;
+  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade, fives ou offline}" ;;
   down) down "${2:?scénario}" ;;
   report) python3 "$LAB/report.py" "$CACHE" ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
