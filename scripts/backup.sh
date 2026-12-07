@@ -1,8 +1,12 @@
 #!/bin/bash
 # Saves what a restore needs, in one directory (make backup [directory]; backups/<date> by default):
-#   <base>.sql.gz   each database of this host (BornToShare, its audit, the 5S module when installed), with the
-#                   migration account (secret b2s_db_migrate), pg_dump in SQL: each object dropped then created again
-#                   at the restore; owners and rights left out (the wizard gives them on the target server)
+#   <base>.sql.gz   each database of this installation (BornToShare, its audit, the 5S module when installed), with
+#                   the migration account (secret b2s_db_migrate), pg_dump in SQL: each object dropped then created
+#                   again at the restore; owners and rights left out (the wizard gives them on the target server).
+#                   Only when this server has a pg_dump as recent as the PostgreSQL server: BornToShare never installs
+#                   nor downloads one (the database is external). Without it, the databases are left to the backups of
+#                   the PostgreSQL server (said here and in the MANIFEST, databases_external=…); B2S_BACKUP_DATABASES=
+#                   required refuses a backup without them
 #   config.tar.gz   .env, the certificates of the worker (capsule-runner/certs, or /etc/b2s/certs in native) and the
 #                   authority of fives-analytics (analytics-certs, when it runs on the database server)
 #   secrets.tar.gz  the secrets, the key of the stored passwords (b2s_master_key) included: without it a restored
@@ -42,10 +46,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# ---- databases ----
+# ---- databases: with the pg_dump of this server, when it has one recent enough ----
+EXTERNAL=""
+if ! PG_DUMP=$(pg_host_tool pg_dump 2>"$TARGET/.pg-reason"); then
+  reason=$(cat "$TARGET/.pg-reason")
+  if [ "${B2S_BACKUP_DATABASES:-}" = required ]; then
+    echo "Bases non sauvegardées ($reason) et B2S_BACKUP_DATABASES=required" >&2; rm -f "$TARGET/.pg-reason"; exit 1
+  fi
+  echo "Bases non incluses ($reason) : elles relèvent des sauvegardes du serveur PostgreSQL $(env_value DB_HOST)."
+  EXTERNAL="$DATABASES"
+  DATABASES=""
+fi
+rm -f "$TARGET/.pg-reason"
 for db in $DATABASES; do
   # One consistent snapshot (pg_dump reads in one transaction); DROP … IF EXISTS before each object for the restore
-  b2s_db b2s_db_migrate "$MIGRATE_USER" pg_dump --clean --if-exists --no-owner --no-privileges "$db" | gzip > "$TARGET/$db.sql.gz"
+  b2s_pg b2s_db_migrate "$MIGRATE_USER" "$PG_DUMP" --clean --if-exists --no-owner --no-privileges "$db" | gzip > "$TARGET/$db.sql.gz"
   # Its end mark (pg_dump 17.6+ writes its \unrestrict line after it)
   gzip -dc "$TARGET/$db.sql.gz" | tail -8 | grep -q "^-- PostgreSQL database dump complete" || { echo "Dump incomplet : $db" >&2; exit 1; }
   echo "$TARGET/$db.sql.gz"
@@ -103,10 +118,11 @@ rmdir "$TARGET/.secrets"
 # ---- manifest ----
 {
   echo "date=$(date -Is)"
-  echo "version=$(git rev-parse --short HEAD 2>/dev/null || echo inconnue)"
+  echo "version=$(git rev-parse --short HEAD 2>/dev/null || cat .release-version 2>/dev/null || echo inconnue)"
   echo "mode=$MODE"
   echo "databases=$DATABASES"
-  (cd "$TARGET" && sha256sum -- *.sql.gz config.tar.gz* secrets.tar.gz* && { [ ! -f fives-analytics.tar ] || sha256sum -- fives-analytics.tar; })
+  echo "databases_external=$EXTERNAL"
+  (cd "$TARGET" && { [ -z "$DATABASES" ] || sha256sum -- *.sql.gz; } && sha256sum -- config.tar.gz* secrets.tar.gz* && { [ ! -f fives-analytics.tar ] || sha256sum -- fives-analytics.tar; })
 } > "$TARGET/MANIFEST"
 complete=1
 echo "Sauvegarde complète : $TARGET"

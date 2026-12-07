@@ -1,22 +1,18 @@
 #!/bin/bash
 # The wizard without container (a host without podman, installation « sans conteneur », or WIZARD=binary make wizard):
 # the single executable dist/b2s-wizard when it is there (make wizard-binary: no Python needed), otherwise its own
-# Python environment in .wizard-venv. On WIZARD_PORT, the secrets of the accounts in secrets/ as with the container;
-# scripts/after-wizard.sh follows it by its process (B2S_WIZARD_PID).
+# Python environment in .wizard-venv (from the offline kit when there is one: offline/wheels). On WIZARD_PORT, the
+# secrets of the accounts in secrets/ as with the container; scripts/after-wizard.sh follows it by its process
+# (B2S_WIZARD_PID).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 
 BINARY=""
 [ -x dist/b2s-wizard ] && BINARY="$PWD/dist/b2s-wizard"
-PY=""
-for candidate in "${B2S_PYTHON:-}" python3.14 python3.13 python3.12; do
-  if [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then PY=$candidate; break; fi
-done
-[ -n "$PY" ] || [ -n "$BINARY" ] || { echo "Python 3.12 ou plus requis (dnf install python3.12), ou le binaire : make wizard-binary" >&2; exit 1; }
-if [ -z "$BINARY" ] && [ ! -x .wizard-venv/bin/uvicorn ]; then
-  "$PY" -m venv .wizard-venv
-  .wizard-venv/bin/pip install -q --disable-pip-version-check -r wizard-ui/requirements.txt
+# Its Python environment (.wizard-venv): from the wheels of the offline kit when there is one (nothing downloaded)
+if [ -z "$BINARY" ]; then
+  ensure_wizard_venv || { echo "ou le binaire : make wizard-binary" >&2; exit 1; }
 fi
 
 # The fields of the wizard start from .env (names only, never a password)

@@ -1,0 +1,4 @@
+# Tools of the offline kit, outside the services: built as wheels with them (packaging/offline/build-kit.sh)
+# podman-compose: the containers and hybrid modes, on a server whose repositories do not have it (EPEL); installed by
+# install.sh of the bundle in /opt/borntoshare/tools, only when the system has none
+podman-compose==1.6.0

@@ -1,0 +1,141 @@
+#!/bin/bash
+# b2s-ctl: BornToShare installed by its RPM (offline kit). The RPM puts the release in /usr/share/borntoshare (read
+# only: scripts, SQL packs, the offline kit); the installation lives in its own directory, where .env, secrets/,
+# backups/ and the Python environments are written. An upgrade of the RPM never touches that directory: « b2s-ctl
+# sync » brings the new release into it, « b2s-ctl deploy » puts it in service.
+#
+#   b2s-ctl init [--home DIR] [--db-host HOST] [--db-port PORT]
+#                         makes the installation directory (/opt/borntoshare/install by default; for rootless Podman,
+#                         a directory of the account that runs it) and its .env (tokens generated, chmod 600)
+#   b2s-ctl load-images FILE
+#                         loads the images of the offline kit (podman load), for the account that runs Podman, and
+#                         writes B2S_PREBUILT_IMAGES=1: nothing is built nor pulled afterwards
+#   b2s-ctl setup         the wizard (make wizard): the link to open is printed
+#   b2s-ctl sync          after « dnf upgrade borntoshare »: the new release into the installation directory
+#   b2s-ctl upgrade       sync, then deploy
+#   b2s-ctl version       the version of the release and of the installation
+#   b2s-ctl home          the installation directory
+#   b2s-ctl <target> [VAR=value…]   a target of make in the installation directory: deploy, backup,
+#                         restore FROM=…, reset-admin ACCOUNT=…, wizard-check, wizard-down, uninstall, up, down, ps, logs…
+#
+# The installation directory: --home, else $B2S_HOME, else the one recorded by init for this account
+# (~/.config/borntoshare/home, or /etc/borntoshare/home for root), else /opt/borntoshare/install.
+set -euo pipefail
+
+RELEASE="${B2S_RELEASE_DIR:-/usr/share/borntoshare}"
+DEFAULT_HOME=/opt/borntoshare/install
+# What belongs to the installation and is never replaced nor removed by sync
+KEEP_RE='^(\.env|\.env\.from-backup|secrets|backups|dist|\.wizard-venv|analytics-certs|capsule-runner/certs/[^/]+\.(pem|crt|key)|offline|\.release-files)(/|$)'
+
+die() { echo "b2s-ctl : $*" >&2; exit 1; }
+
+pointer_file() { if [ "$(id -u)" = 0 ]; then echo /etc/borntoshare/home; else echo "${XDG_CONFIG_HOME:-$HOME/.config}/borntoshare/home"; fi; }
+
+home_dir() {
+  if [ -n "${B2S_HOME:-}" ]; then echo "$B2S_HOME"; return; fi
+  local pointer
+  pointer=$(pointer_file)
+  if [ -s "$pointer" ]; then cat "$pointer"; return; fi
+  echo "$DEFAULT_HOME"
+}
+
+release_version() { cat "$RELEASE/offline/VERSION" 2>/dev/null || echo inconnue; }
+
+random_token() { head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48; }
+
+# The files of the release into DIR: new and changed ones copied, those the previous release had and this one has not
+# removed; what belongs to the installation (KEEP_RE) is never touched. offline/ is a link to the kit of the release.
+sync_release() {
+  local dir=$1 list old
+  [ -d "$RELEASE" ] || die "$RELEASE absent : le RPM borntoshare est-il installé ?"
+  install -d "$dir"
+  list=$(mktemp)
+  (cd "$RELEASE" && find . -mindepth 1 \( -type f -o -type l \) ! -path './offline/*' -printf '%P\n' | grep -Ev "$KEEP_RE" | sort) > "$list"
+  if [ -f "$dir/.release-files" ]; then
+    comm -23 "$dir/.release-files" "$list" | while IFS= read -r old; do
+      [ -n "$old" ] && rm -f -- "$dir/$old"
+    done
+  fi
+  (cd "$RELEASE" && tar -cf - -T "$list") | (cd "$dir" && tar -xf - --no-same-owner)
+  install -m 0644 "$list" "$dir/.release-files"
+  rm -f "$list"
+  # The kit (Python packages, interface, Node.js) stays in the release: read where it is
+  if [ -d "$RELEASE/offline" ]; then
+    if [ -L "$dir/offline" ] || [ ! -e "$dir/offline" ]; then ln -sfn "$RELEASE/offline" "$dir/offline"; fi
+  fi
+  echo "$(release_version)" > "$dir/.release-version"
+}
+
+set_env() {  # file name value: the line replaced, or added
+  local file=$1 name=$2 value=$3
+  if grep -qE "^$name=" "$file"; then
+    sed -i "s|^$name=.*|$name=$value|" "$file"
+  else
+    printf '%s=%s\n' "$name" "$value" >> "$file"
+  fi
+}
+
+cmd_init() {
+  local dir="" db_host="" db_port=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --home) dir=$2; shift 2 ;;
+      --db-host) db_host=$2; shift 2 ;;
+      --db-port) db_port=$2; shift 2 ;;
+      *) die "option inconnue : $1 (init [--home DIR] [--db-host HOST] [--db-port PORT])" ;;
+    esac
+  done
+  dir=${dir:-$(home_dir)}
+  [[ "$dir" = /* ]] || die "--home attend un chemin absolu : $dir"
+  [ -z "$db_host" ] || [[ "$db_host" =~ ^[A-Za-z0-9.:-]+$ ]] || die "adresse de base invalide : $db_host"
+  [ -z "$db_port" ] || [[ "$db_port" =~ ^[0-9]{1,5}$ ]] || die "port invalide : $db_port"
+  sync_release "$dir"
+  if [ ! -f "$dir/.env" ]; then
+    (umask 077; cp "$dir/.env.example" "$dir/.env")
+    set_env "$dir/.env" INTERNAL_TOKEN "$(random_token)"
+    set_env "$dir/.env" PRINCIPAL_SIGNING_KEY "$(random_token)"
+    echo ".env créé : $dir/.env (jetons générés)"
+  else
+    echo ".env gardé : $dir/.env"
+  fi
+  chmod 600 "$dir/.env"
+  [ -z "$db_host" ] || set_env "$dir/.env" DB_HOST "$db_host"
+  [ -z "$db_port" ] || set_env "$dir/.env" DB_PORT "$db_port"
+  install -d -m 700 "$dir/secrets"
+  install -d "$(dirname "$(pointer_file)")"
+  echo "$dir" > "$(pointer_file)"
+  echo "Installation : $dir (version $(release_version))"
+  grep -qE '^DB_HOST=pgsql\.example\.local$' "$dir/.env" && echo "À renseigner : DB_HOST dans $dir/.env (le serveur PostgreSQL existant), ou b2s-ctl init --db-host <serveur>"
+  echo "Ensuite : b2s-ctl setup"
+}
+
+cmd_load_images() {
+  local file=${1:-} dir
+  [ -n "$file" ] && [ -f "$file" ] || die "load-images <fichier .tar des images du kit>"
+  command -v podman >/dev/null || die "podman absent : l'installer depuis le dépôt de la distribution"
+  dir=$(home_dir)
+  [ -f "$dir/.env" ] || die "$dir/.env absent : b2s-ctl init d'abord"
+  podman load -i "$file"
+  set_env "$dir/.env" B2S_PREBUILT_IMAGES 1
+  echo "Images chargées pour le compte $(id -un) ; B2S_PREBUILT_IMAGES=1 dans $dir/.env : rien ne sera construit ni téléchargé"
+}
+
+in_home() {
+  local dir
+  dir=$(home_dir)
+  [ -f "$dir/Makefile" ] || die "aucune installation dans $dir : b2s-ctl init"
+  cd "$dir"
+}
+
+case "${1:-help}" in
+  init) shift; cmd_init "$@" ;;
+  load-images) shift; cmd_load_images "$@" ;;
+  sync) in_home; sync_release "$PWD"; echo "Version $(release_version) dans $PWD : b2s-ctl deploy pour la mettre en service" ;;
+  upgrade) in_home; sync_release "$PWD"; shift; exec make deploy "$@" ;;
+  setup) in_home; shift; exec make wizard "$@" ;;
+  version) echo "release : $(release_version)"; d=$(home_dir); [ -f "$d/.release-version" ] && echo "installation ($d) : $(cat "$d/.release-version")"; true ;;
+  home) home_dir ;;
+  help|-h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
+  -*) die "option inconnue : $1 (b2s-ctl help)" ;;
+  *) in_home; exec make "$@" ;;
+esac

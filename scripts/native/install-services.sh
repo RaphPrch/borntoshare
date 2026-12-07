@@ -33,15 +33,9 @@ if [ "$(web_location)" = annex ]; then API_BIND=0.0.0.0; fi
 run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 owner() { [ -n "$STAGE" ] || chown "$@"; }
 
-python_bin() {
-  local candidate
-  for candidate in "${B2S_PYTHON:-}" python3.14 python3.13 python3.12; do
-    [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 &&
-      "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' && { echo "$candidate"; return; }
-  done
-  echo "Python 3.12 ou plus introuvable (dnf install python3.12 python3.12-devel) ; B2S_PYTHON=<chemin> pour un autre." >&2
-  exit 1
-}
+python_bin() { python_for_venv || exit 1; }
+OFFLINE=""
+offline_kit && OFFLINE=1
 
 do_secrets() {
   # Shared with the interface under httpd (b2s-web, web.env): crossed by both accounts, listed by none; each file
@@ -79,17 +73,13 @@ do_secrets() {
   for name in b2s_db_core b2s_db_migrate; do
     [ -f "$SECRETS/$name" ] || { echo "secret $name absent : lancer d'abord le wizard (make wizard)" >&2; exit 1; }
   done
-  # Password files of the PostgreSQL client (make deploy, make backup): root only, the password never in an argument
-  # (the generated passwords hold letters and digits only: nothing to escape)
-  for name in b2s_db_migrate b2s_db_fives; do
-    [ -f "$SECRETS/$name" ] || continue
-    printf '*:*:*:*:%s\n' "$(cat "$SECRETS/$name")" > "$SECRETS/$name.pgpass"
-  done
-  rm -f "$SECRETS"/b2s_*.cnf
-  # The services read their secret files as b2s; the password files stay root's
+  # The database tool (make deploy, make reset-admin) reads the passwords as root, from these files; no password file
+  # of a PostgreSQL client any more (make backup writes a temporary one when the host has pg_dump)
+  rm -f "$SECRETS"/b2s_*.cnf "$SECRETS"/b2s_*.pgpass
+  # The services read their secret files as b2s
   for file in "$SECRETS"/b2s_*; do
     chmod 0400 "$file"
-    case "$file" in *.pgpass) owner root:root "$file" ;; *) owner "$USER_NAME:$USER_NAME" "$file" ;; esac
+    owner "$USER_NAME:$USER_NAME" "$file"
   done
   owner root:root "$ETC"
   chmod 0751 "$SECRETS"
@@ -119,13 +109,15 @@ stage_code() {
   find "$next" -type d -name tests -prune -exec rm -rf {} +
 }
 
+# The Python environment of a service: from the wheels of the offline kit when there is one (nothing downloaded: the
+# Kerberos packages come built, no compiler needed), else from PyPI
 venv() {
   local dir=$1 py
-  if [ -n "$STAGE" ]; then echo "  (stage) venv + pip install -r requirements*.txt"; return; fi
+  if [ -n "$STAGE" ]; then echo "  (stage) venv + pip install -r requirements*.txt${OFFLINE:+ (kit hors ligne)}"; return; fi
   py=$(python_bin)
   "$py" -m venv "$dir/venv"
-  "$dir/venv/bin/pip" install -q --disable-pip-version-check -r "$dir/requirements.txt"
-  if [ -f "$dir/requirements-kerberos.txt" ]; then "$dir/venv/bin/pip" install -q --disable-pip-version-check -r "$dir/requirements-kerberos.txt"; fi
+  pip_install "$dir/venv" -r "$dir/requirements.txt"
+  if [ -f "$dir/requirements-kerberos.txt" ]; then pip_install "$dir/venv" -r "$dir/requirements-kerberos.txt"; fi
 }
 
 env_file() {  # name; lines NAME=value on stdin

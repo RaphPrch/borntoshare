@@ -56,7 +56,7 @@ core-service (`core-service/`, all business data and orchestration):
 - Shared helpers: response envelopes `ui_data`/`ui_list`/`ui_action` (`api/_helpers.py`), value helpers (`core/values.py`), shared pydantic rules `SecretRefRules`/`ProbeStatusRules` (`schemas/common.py`). Reuse them instead of re-implementing.
 - core-service never talks LDAP or SMB: directory and file-server work runs as capsule-runner jobs.
 - A new worker action is declared in `capsule-runner/app/core/action_registry.py`, `scope_guard.py`, both copies of `b2s_job_contracts`, and `core-service/app/services/probe_service.py` (template and job type); `test_action_wiring.py` (core and worker) fails when one is missing. Windows name rules live in `windows_names.py` (same file in both services).
-- A new SQL pack goes to `wizard-ui/backend/app/sql/schema/` and to `PACKS` in `scripts/deploy.sh`; packs are replayed on every deploy, so each one must apply again after the later ones.
+- A new SQL pack goes to `wizard-ui/backend/app/sql/schema/` (or `views/`, `indexes/`); its order is the one of `wizard-ui/backend/app/migrations_runner.py` (`pack_files`), used by the wizard and by `make deploy` through `db_tool.py`. Packs are replayed on every deploy, so each one must apply again after the later ones.
 
 Authorization:
 - The frontend BFF (`lib/server/bff/proxy.ts`) is the only client of the APIs: it drops every identity and service header sent by the browser, sets them from the session, and refuses `/api/*` without a session (sign-in routes excepted).
@@ -89,6 +89,7 @@ Database (PostgreSQL 17, driver psycopg2, SQL packs in `wizard-ui/backend/app/sq
 - The 5S module (`fives-service/`, `fives-scanner/`, `wizard-ui/backend/app/sql/fives*/`) is licensed and lives in its own private repository: it is gitignored here and must never be committed to this public repository. Its screens (`frontend-service/src/routes/(app)/five-s`) are versioned here.
 - Passwords are podman secrets mounted as files (`NAME_FILE`, read by `secret_files.py`, the same file in every service), never in `.env`. SQL accounts: `b2s_migrate` (schema, packs), `b2s_core` and `b2s_fives` (read/write only): a runtime CREATE/ALTER fails, put it in a pack.
 - There is no Alembic. `wizard-ui/backend/app/migrations_runner.py` applies `schema/` → `views/` → `indexes/`; the logging DB has its own `logging/schema` + `logging/indexes`. Every file must be idempotent: the runner re-applies the whole pack.
+- PostgreSQL is always external: never download nor install a PostgreSQL binary (server, client, or the `postgres` image) in the product. The scripts reach the database through `db_tool.py` (`b2s_dbtool` in `scripts/lib.sh`); only `make backup`/`make restore` use a `pg_dump`/`psql` that the host already has.
 - Tables, unique keys, foreign keys (in `DO $$ … EXCEPTION WHEN duplicate_object` blocks) and `b2s_touch` triggers (the former `ON UPDATE CURRENT_TIMESTAMP`): `schema/010_schema.sql`; initial rows: `schema/020_seed.sql` (`ON CONFLICT DO NOTHING`); other indexes: `CREATE INDEX IF NOT EXISTS` in `indexes/020_indexes.sql`. `scripts/deploy.sh` replays every pack in one transaction per database.
 - Before v1 there are no migrations: the pack describes the whole schema and the database is recreated from it (re-run the wizard on an empty database). Removing an object = deleting its definition.
 - Only create a view that code reads; `core-service/app/core/db.py` lists the views and columns checked at startup.
@@ -102,6 +103,11 @@ Containers:
 - Python lint: `make lint` (Ruff, `ruff.toml`); it must pass before a commit.
 - One root `podman-compose.yml` (all services, shared hardening via `x-hardening`) and one root `.env` (model: `.env.example`). Each service lists only the variables it reads in `environment:` — no `env_file`, so secrets are not spread to every container. Topology URLs are code defaults in the Python services; the frontend gets `B2S_AUTH_URL` / `B2S_CORE_URL` as fixed values in the compose file.
 - `make up` / `make down` / `make logs` / `make logs-<service>`; the database wizard runs on demand (`make wizard`, profile `wizard`).
+
+Offline installation (`packaging/`, `docs/hors-ligne.md`):
+- Nothing may be downloaded at install or deploy time when the offline kit is there (`offline/`: wheels, web, node): Python environments go through `pip_install` (`scripts/lib.sh`, `--no-index` with the kit), images are never built when `B2S_PREBUILT_IMAGES=1`.
+- A new Python dependency must have a wheel or build for Python 3.12 on EL 9 (the kit is built for it); a new system tool needed at runtime goes to the `Requires` of `packaging/rpm/borntoshare.spec` or to the packages of `packaging/offline/install.sh`.
+- The RPM is read-only (`/usr/share/borntoshare`); state lives in the installation directory of `b2s-ctl init`, never touched by an upgrade.
 
 ## Checks
 

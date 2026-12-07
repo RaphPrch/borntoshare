@@ -2,6 +2,7 @@
 # Installs the web interface of BornToShare on THIS server, published by Apache httpd (run as root, from the package
 # made by scripts/web/build-web.sh: on the server of BornToShare, or copied to an annex web server).
 #   - /opt/borntoshare/web: the interface (the one it replaces stays in web.previous, the rollback point);
+#   - /opt/borntoshare/node: the Node.js of the package, when it has one (offline kit), else the one of the system;
 #   - service b2s-web (Node.js on 127.0.0.1:3000, user b2s-web), its environment in /etc/borntoshare/web.env and
 #     web.secrets (0640 root:b2s-web);
 #   - /etc/httpd/conf.d/borntoshare.conf: HTTPS with the certificate given, HTTP redirected;
@@ -20,9 +21,10 @@ run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 
 if [ -z "$STAGE" ]; then
   [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)" >&2; exit 1; }
-  NODE=$(command -v node || true)
-  [ -n "$NODE" ] || { echo "Node.js introuvable : dnf module install nodejs:26" >&2; exit 1; }
-  major=$("$NODE" -p 'process.versions.node.split(".")[0]')
+  # The Node.js of the package (offline kit) when it has one: installed with the interface, never downloaded
+  if [ -x node/bin/node ]; then NODE=/opt/borntoshare/node/bin/node; NODE_CHECK=node/bin/node; else NODE=$(command -v node || true); NODE_CHECK=$NODE; fi
+  [ -n "$NODE" ] || { echo "Node.js introuvable : dnf module install nodejs:26 (ou le paquet de l'interface du kit hors ligne, qui le contient)" >&2; exit 1; }
+  major=$("$NODE_CHECK" -p 'process.versions.node.split(".")[0]')
   [ "$major" -ge 26 ] || { echo "Node.js $major trop ancien : 26 au moins (dnf module install nodejs:26)" >&2; exit 1; }
   command -v httpd >/dev/null || { echo "httpd introuvable : dnf install httpd mod_ssl" >&2; exit 1; }
   [ -e /etc/httpd/conf.modules.d/00-ssl.conf ] || { echo "mod_ssl absent : dnf install mod_ssl" >&2; exit 1; }
@@ -39,6 +41,15 @@ install -d -m 0755 "$STAGE/opt/borntoshare"
 # /etc/borntoshare may hold the native services too (b2s): crossed by both accounts, each file keeps its owner. Giving
 # the directory to b2s-web locked b2s out: its services failed at their next start (reboot included)
 install -d -m 0751 "$ETC"
+# The Node.js of the package (offline kit): beside the interface, replaced with it
+if [ -x node/bin/node ]; then
+  rm -rf "$STAGE/opt/borntoshare/node.next"
+  cp -r node "$STAGE/opt/borntoshare/node.next"
+  rm -rf "$STAGE/opt/borntoshare/node"
+  mv "$STAGE/opt/borntoshare/node.next" "$STAGE/opt/borntoshare/node"
+  chmod -R a+rX,go-w "$STAGE/opt/borntoshare/node"
+  [ -z "$STAGE" ] || NODE=/opt/borntoshare/node/bin/node
+fi
 # The interface: the running one becomes the rollback point
 rm -rf "$WEB.next"
 cp -r app "$WEB.next"

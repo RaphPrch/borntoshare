@@ -44,7 +44,7 @@ Anomalies retenues, par gravité (détail : rapport d'audit) :
 | M2 | MEDIUM | Logs non JSON, champs communs non garantis | 3 |
 | M3 | LOW | Pas de sonde de vie distincte (revu : podman ne redémarre pas un conteneur « unhealthy », pas de redémarrage en boucle) | 5 |
 | M4 | MEDIUM | Tests du 5S liés à un emplacement non documenté, pas de lanceur unique | 0 |
-| M5 | MEDIUM | Installation hors ligne impossible | limite documentée |
+| M5 | MEDIUM | Installation hors ligne impossible | corrigé : bundle hors ligne (RPM et kit, images en option), installé sans réseau par la CI et le labo (`run offline`) ; à valider sur VM (SELinux enforcing) — [hors-ligne.md](hors-ligne.md) |
 
 ## Constats en cours
 
