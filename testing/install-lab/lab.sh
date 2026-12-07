@@ -50,11 +50,9 @@ images() {
   # otherwise an old image would be tested with new scripts
   if [ "${B2S_LAB_SKIP_BUILD:-0}" != 1 ]; then
     say "construction des images produit depuis le code"
-    # The compose file requires INTERNAL_TOKEN and DB_HOST even to build (a working copy without .env): any value,
-    # never used by a build
-    (cd "$REPO" && export INTERNAL_TOKEN="${INTERNAL_TOKEN:-lab-build-only}" DB_HOST="${DB_HOST:-lab-build-only}" && podman-compose -f podman-compose.yml build core-service auth-service capsule-runner frontend-service >/dev/null &&
-      podman-compose --profile wizard -f podman-compose.yml build wizard-ui >/dev/null &&
-      if [ "${LAB_FIVES:-}" = 1 ]; then podman-compose --profile fives -f podman-compose.yml build fives-service fives-scanner >/dev/null; fi)
+    # The one way the product builds its images (scripts/images.sh: make deploy and the offline kit too)
+    "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
+    if [ "${LAB_FIVES:-}" = 1 ]; then "$REPO/scripts/images.sh" build fives-service fives-scanner >/dev/null; fi
   fi
   # The product images under test, saved once per set of image ids (the archive is reloaded in each simulated host)
   local ids
@@ -75,9 +73,8 @@ images_from() {
   say "images de la version de départ ($ref, $(git -C "$REPO" rev-parse --short "$ref"))"
   rm -rf "$src" && mkdir -p "$src"
   git -C "$REPO" archive "$ref" | tar -x -C "$src"
-  (cd "$src" && export INTERNAL_TOKEN=lab-build-only DB_HOST=lab-build-only &&
-    podman-compose -f podman-compose.yml build core-service auth-service capsule-runner frontend-service >/dev/null &&
-    podman-compose --profile wizard -f podman-compose.yml build wizard-ui >/dev/null)
+  # The script of this copy, on the code of the starting version
+  B2S_SOURCE="$src" "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
   rm -f "$CACHE/product-images-from.tar"
   podman save -m -o "$CACHE/product-images-from.tar" "${PRODUCT_IMAGES[@]}"
   echo "$ref $(git -C "$REPO" rev-parse --short "$ref")" > "$CACHE/product-images-from.ref"

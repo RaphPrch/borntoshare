@@ -103,6 +103,7 @@ Containers:
 - Python lint: `make lint` (Ruff, `ruff.toml`); it must pass before a commit.
 - One root `podman-compose.yml` (all services, shared hardening via `x-hardening`) and one root `.env` (model: `.env.example`). Each service lists only the variables it reads in `environment:` — no `env_file`, so secrets are not spread to every container. Topology URLs are code defaults in the Python services; the frontend gets `B2S_AUTH_URL` / `B2S_CORE_URL` as fixed values in the compose file.
 - `make up` / `make down` / `make logs` / `make logs-<service>`; the database wizard runs on demand (`make wizard`, profile `wizard`).
+- Product images are built only by `scripts/images.sh` (make deploy, make wizard, make up, the web interface outside its container, the offline kit, the install lab): a new service or build context goes there, never into another `podman build` or `podman-compose build`.
 
 Offline installation (`packaging/`, `docs/hors-ligne.md`):
 - Nothing may be downloaded at install or deploy time when the offline kit is there (`offline/`: wheels, web, node): Python environments go through `pip_install` (`scripts/lib.sh`, `--no-index` with the kit), images are never built when `B2S_PREBUILT_IMAGES=1`.

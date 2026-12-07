@@ -121,7 +121,8 @@ else
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
   [ "$WEB" = annex ] && export B2S_API_BIND=0.0.0.0
-  prebuilt_images || $COMPOSE build $SERVICES
+  # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
+  prebuilt_images || scripts/images.sh build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
   # fives-analytics before the module (it reads and writes its inventory there)
