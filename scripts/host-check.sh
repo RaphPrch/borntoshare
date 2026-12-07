@@ -41,16 +41,18 @@ NET_IMAGES=$(reach https://registry-1.docker.io/v2/)
 NET_PYPI=$(reach https://pypi.org/simple/pip/)
 NET_NPM=$(reach https://registry.npmjs.org/)
 SECRETS_OK=$( [ -w secrets ] && echo yes)
+# Its addresses: a database or an annex « elsewhere » that is in fact this server is recognised by the wizard
+ADDRESSES=$(hostname -I 2>/dev/null || true)
 
 export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
-  PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM
+  PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES
 # The values go through the environment, never pasted into code
 python3 - <<'PY' > secrets/.host-check.json.tmp || { rm -f secrets/.host-check.json.tmp; echo "Lecture des prérequis impossible" >&2; exit 1; }
 import datetime, getpass, json, os, socket
 e = lambda name: os.environ.get(name, "").strip()
 print(json.dumps({
     "checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "host": socket.getfqdn(), "user": getpass.getuser(),
+    "host": socket.getfqdn(), "user": getpass.getuser(), "addresses": e("ADDRESSES").split(),
     "podman": e("PODMAN"), "podman_compose": e("COMPOSE"),
     "python": e("PYTHON"), "python_bin": e("PYTHON_BIN"), "python_any": e("PYTHON_ANY"),
     "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "pg_client": e("PG_CLIENT"),

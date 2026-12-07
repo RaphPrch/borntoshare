@@ -416,10 +416,12 @@ def create_event(payload: dict[str, Any]) -> dict[str, Any]:
     for attempt in range(1, max_attempts + 1):
         try:
             with LoggingSessionLocal() as db:
-                # Concurrency: lock last row hash for consistent chain
+                # Concurrency: one writer of the chain at a time (transaction lock). No FOR UPDATE on the last row:
+                # PostgreSQL asks the UPDATE right for it, which the account of the core never has on the audit
+                # (append only): every audit write was refused
                 db.execute(text("SELECT pg_advisory_xact_lock(hashtext('b2s_audit_chain'))"))
                 last = db.execute(
-                    text("""SELECT hash_current FROM audit_event ORDER BY event_time DESC LIMIT 1 FOR UPDATE""")
+                    text("""SELECT hash_current FROM audit_event ORDER BY event_time DESC LIMIT 1""")
                 ).mappings().first()
                 prev_hash = None if not last else last.get("hash_current")
 
