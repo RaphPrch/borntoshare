@@ -72,8 +72,8 @@ BornToShare ne contourne jamais un refus.
 - **LDAPS (636)** : le chemin retenu partout. Le certificat du serveur est vérifié (autorité collée dans la
   fiche de l'annuaire, nom attendu si l'hôte est une adresse IP). Un AD durci (CIS L1) refuse le bind simple
   en clair sur 389.
-- **SMB 3 (445)** : authentification NTLM avec le compte du serveur ; déclarer le serveur par son adresse IP
-  si son nom n'a pas de SPN Kerberos.
+- **SMB 3 (445)** : authentification NTLM avec le compte du serveur, saisi sous la forme `DOMAINE\compte` (un serveur
+  durci refuse le compte sans son domaine) ; déclarer le serveur par son adresse IP si son nom n'a pas de SPN Kerberos.
 - **WinRM (5985)** : PowerShell sur les serveurs Windows (mesures, sensibilité, quotas FSRM, module 5S), en
   **Kerberos uniquement** (chiffrement du message par Kerberos, pas de NTLM, pas de délégation). Le mot de passe
   passe par l'entrée standard de `kinit`, dans un cache de tickets propre à chaque travail.

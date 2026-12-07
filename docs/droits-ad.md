@@ -111,7 +111,9 @@ Il est **administrateur local** du serveur de fichiers, et rien de plus. C'est n
 | Lire les droits des fichiers sensibles | SMB 445 (`smbcacls`) |
 
 WinRM en Kerberos demande le nom DNS du serveur (SPN `HTTP/<nom>`) : déclarer le serveur par son adresse IP reste
-possible, BornToShare retrouve alors son nom dans le DNS du domaine.
+possible, BornToShare retrouve alors son nom dans le DNS du domaine. Ce nom doit donc donner la bonne adresse dans le
+DNS de l'AD (un enregistrement A resté sur une ancienne adresse fait échouer SMB et WinRM). Le compte du serveur se
+saisit sous la forme `DOMAINE\compte`.
 
 Sans quotas FSRM ni création de partages, un compte non administrateur peut suffire : contrôle total NTFS sur les
 dossiers partagés et sur les partages, membre de « Utilisateurs de gestion à distance » pour WinRM. Ce montage n'a
