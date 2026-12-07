@@ -21,7 +21,7 @@ def effective_group_ou_case_sql() -> str:
     return f"""
               CASE
                 WHEN COALESCE(NULLIF(se.sub_ou_dn, ''), '') <> ''
-                     AND INSTR(UPPER(se.sub_ou_dn), 'DC=') = 0
+                     AND STRPOS(UPPER(se.sub_ou_dn), 'DC=') = 0
                      AND COALESCE(
                        {base_coalesce}
                      ) IS NOT NULL
