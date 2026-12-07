@@ -234,15 +234,13 @@ up() {
     podman exec "$P-app" sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
       -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
     podman cp "$BUNDLE_FILE" "$P-app:/root/bundle.tar.gz"
-    check "hors ligne : lab-app sans accès Internet" podman exec "$P-app" sh -c '! curl -s -o /dev/null --max-time 5 https://pypi.org/simple/ && echo "pypi.org injoignable"'
-    check "hors ligne : ni Node.js, ni npm, ni compilateur, ni client PostgreSQL" podman exec "$P-app" sh -c \
-      'for t in node npm gcc pg_dump psql; do command -v $t && exit 1; done; echo "absents : node npm gcc pg_dump psql"'
-    check "hors ligne : install.sh du bundle (empreintes, RPM du dépôt local)" podman exec -w /root "$P-app" sh -c \
-      'tar -xzf bundle.tar.gz && cd borntoshare-*-offline* && ./install.sh --mode native --no-system-packages'
-    check "hors ligne : b2s-ctl init (dossier d'installation, .env)" podman exec "$P-app" b2s-ctl init --db-host lab-db
+    podman cp "$REPO/packaging/offline/smoke.sh" "$P-app:/root/smoke.sh"
+    # The same steps as the CI (packaging/offline/smoke.sh): no network nor Node.js, npm, compiler, PostgreSQL client;
+    # install.sh, b2s-ctl init, then the kit
+    check "hors ligne : bundle installé sans réseau ni outils de construction (install.sh, RPM, b2s-ctl init)" podman exec "$P-app" /root/smoke.sh install /root/bundle.tar.gz lab-db
+    check "hors ligne : kit (prérequis, environnements sans index, Kerberos, interface)" podman exec "$P-app" /root/smoke.sh check
     APP_DIR=/opt/borntoshare/install
     app sh -c "if grep -q '^FRONTEND_PUBLIC_ORIGIN=' .env; then sed -i 's|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|' .env; else echo FRONTEND_PUBLIC_ORIGIN=$origin >> .env; fi"
-    check "hors ligne : version de la release dans l'installation" app b2s-ctl version
   elif [ "$TOPO" = native ]; then
     # Native: systemd, the Python and Redis of the distribution; the second network gives it PyPI and npm (as a real server)
     podman run -d --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
@@ -481,9 +479,8 @@ checks_native() {
 
 # ---- offline: nothing downloaded, everything from the kit (then the checks of native) ----
 checks_offline() {
-  check "hors ligne : environnements Python construits depuis le kit (sans index)" app sh -c \
-    'grep -h "pip install" secrets/.deploy.log 2>/dev/null | head -1; ls /opt/borntoshare/app; /opt/borntoshare/app/core-service/venv/bin/python -c "import fastapi, psycopg2; print(\"core : fastapi, psycopg2\")"'
-  check "hors ligne : Kerberos du worker venu tout construit (gssapi)" app /opt/borntoshare/app/capsule-runner/venv/bin/python -c "import gssapi, krb5; print('gssapi', gssapi.__version__ if hasattr(gssapi, '__version__') else 'ok')"
+  check "hors ligne : services déployés avec les environnements du kit" app sh -c \
+    'ls /opt/borntoshare/app; /opt/borntoshare/app/capsule-runner/venv/bin/python -c "import gssapi; print(\"worker : Kerberos ok\")"'
   check "hors ligne : interface servie par le Node.js du kit" app sh -c 'grep -E "^ExecStart=/opt/borntoshare/node/bin/node " /etc/systemd/system/b2s-web.service && /opt/borntoshare/node/bin/node --version'
   check "hors ligne : paquets SQL appliqués sans client PostgreSQL" db_installed
   check "hors ligne : make backup sans pg_dump (bases laissées au serveur PostgreSQL)" app sh -c \
