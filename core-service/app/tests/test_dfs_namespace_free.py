@@ -38,7 +38,7 @@ def test_a_namespace_not_read_is_refused() -> None:
 
 
 def test_dfs_folder_names() -> None:
-    from app.services.windows_names import dfs_folder_error
+    from b2s_common.windows_names import dfs_folder_error
 
     assert dfs_folder_error("Corporate\\Finance") is None
     for bad in ("", "a\\..\\b", "Fin:ance", "Fin|ance", "a\\\\b", "Corporate\\CON", "Finance."):

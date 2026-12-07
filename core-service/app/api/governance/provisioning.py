@@ -14,7 +14,7 @@ from app.core.direct_call import call_route
 from app.api._helpers import ui_data, ui_list
 from app.services import job_board
 from app.jobs.b2s_job_contracts.actors import publish_job, run_provisioning_job
-from app.jobs.b2s_job_contracts.contracts import queue_job_types_csv
+from b2s_common.job_contracts import queue_job_types_csv
 from app.schemas.provisioning import EnsureAdGroupMemberIn, RemoveAdGroupMemberIn
 from app.services.identity_capsule_payloads import (
     build_identity_source_capsule_context,

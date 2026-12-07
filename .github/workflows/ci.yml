@@ -20,7 +20,7 @@ jobs:
       # Same version and rules as « make lint » (ruff.toml)
       - run: pip install ruff==0.13.0
       # The 5S module (fives-service, fives-scanner) lives in its private repository and is checked there
-      - run: ruff check --no-cache core-service auth-service capsule-runner wizard-ui
+      - run: ruff check --no-cache core-service auth-service capsule-runner wizard-ui shared
 
   python:
     name: tests ${{ matrix.service }}

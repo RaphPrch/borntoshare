@@ -89,7 +89,7 @@ def _dramatiq_processes() -> int:
 def _broker_state() -> dict:
     from redis import Redis
 
-    from app.shared.b2s_job_contracts.contracts import QUEUE_ACL, QUEUE_IDENTITY, QUEUE_PROBES, QUEUE_PROVISIONING
+    from b2s_common.job_contracts import QUEUE_ACL, QUEUE_IDENTITY, QUEUE_PROBES, QUEUE_PROVISIONING
 
     started = time.monotonic()
     try:

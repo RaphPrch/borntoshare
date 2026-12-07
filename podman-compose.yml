@@ -64,7 +64,7 @@ services:
     <<: *hardening
     container_name: auth-service
     image: b2s-auth-service:latest
-    build: ./auth-service
+    build: { context: ., dockerfile: auth-service/Containerfile }
     environment:
       <<: *common-env
       PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY}
@@ -90,7 +90,7 @@ services:
     <<: *hardening
     container_name: core-service
     image: b2s-core-service:latest
-    build: ./core-service
+    build: { context: ., dockerfile: core-service/Containerfile }
     environment:
       <<: *common-env
       # The token of each service: core-service names its callers by them (H4); the key verifies the person signed by
@@ -135,7 +135,7 @@ services:
     <<: *hardening
     container_name: capsule-runner
     image: b2s-capsule-runner:latest
-    build: ./capsule-runner
+    build: { context: ., dockerfile: capsule-runner/Containerfile }
     environment:
       <<: *common-env
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_CAPSULE:-}

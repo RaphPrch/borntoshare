@@ -7,7 +7,7 @@ from typing import Any
 from app.data.repositories import lookups_repo
 from app.data.repositories import storage_endpoints_sql
 from app.services.secret_store import forget_unused
-from app.services.windows_names import dfs_folder_error, share_name_error
+from b2s_common.windows_names import dfs_folder_error, share_name_error
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError

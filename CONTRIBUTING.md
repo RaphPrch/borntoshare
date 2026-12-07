@@ -20,8 +20,8 @@ signale pas en issue publique** : voir [SECURITY.md](SECURITY.md).
 2. Lire d'abord le code concerné et les règles du dépôt : [Agents.md](Agents.md) et
    [frontend-service/docs/ui-conventions.md](frontend-service/docs/ui-conventions.md) pour l'interface.
 3. Respecter l'architecture : le navigateur ne parle qu'aux routes `/api/*` du BFF ; core-service orchestre, le worker
-   (capsule-runner) agit sur l'AD et les serveurs ; un changement de contrat de travail se fait des deux côtés
-   (`b2s_job_contracts`).
+   (capsule-runner) agit sur l'AD et les serveurs ; le contrat des travaux est un seul fichier, partagé
+   par les deux (`shared/b2s_common/job_contracts.py`).
 4. Base de données : pas de migration automatique. Un changement de schéma est un paquet SQL **rejouable** dans
    `wizard-ui/backend/app/sql/` (PostgreSQL 17), que `make deploy` rejoue.
 5. Interface : tout texte visible passe par l'i18n (français et anglais) ; réutiliser les composants et les jetons CSS

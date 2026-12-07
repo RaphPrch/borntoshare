@@ -79,7 +79,7 @@ DRAMATIQ_DEFAULT_TIME_LIMIT_SECONDS = 600
 
 def worker_time_limit(job_type: Any) -> int | None:
     """The time limit of one attempt of the job; None for a type without contract (never closed by the watchdog)."""
-    from app.jobs.b2s_job_contracts.contracts import queue_for_job_type
+    from b2s_common.job_contracts import queue_for_job_type
 
     try:
         queue = queue_for_job_type(str(job_type or ""))
@@ -129,7 +129,7 @@ def _origin(row: dict[str, Any]) -> str:
 
 
 def _queue(job_type: Any) -> str | None:
-    from app.jobs.b2s_job_contracts.contracts import queue_for_job_type
+    from b2s_common.job_contracts import queue_for_job_type
 
     try:
         return str(queue_for_job_type(job_type)).removeprefix("capsule_")

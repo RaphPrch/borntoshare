@@ -1,6 +1,7 @@
 """Passwords read from files (podman secrets mounted in /run/secrets, mode 0400) rather than from the environment of
 the container, where `podman inspect` shows them: NAME_FILE=/run/secrets/x gives NAME. Read once, when the package is
-imported, before the settings. The same file in every service (a test checks it)."""
+imported, before the settings. One file for auth-service, core-service and capsule-runner (b2s_common); the
+5S module keeps its own copy, checked against this one by a test of the core."""
 from __future__ import annotations
 
 import os

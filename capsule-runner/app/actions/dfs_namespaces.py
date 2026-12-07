@@ -11,7 +11,7 @@ from typing import Any, Callable, Iterable
 
 from app.shared.name_resolution import resolve
 from app.shared.samba_auth import run_samba
-from app.shared.windows_names import dfs_folder_error
+from b2s_common.windows_names import dfs_folder_error
 
 _SYSTEM_SHARES = {"ADMIN$", "IPC$", "PRINT$", "SYSVOL", "NETLOGON"}
 _REPARSE_POINT = 0x400

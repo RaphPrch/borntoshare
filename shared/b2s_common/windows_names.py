@@ -1,6 +1,5 @@
 """Names Windows accepts for a folder, a share and a DFS folder: the same rules, and the same messages, in the core
-(refused before any job) and in the worker (refused before touching the server). This file has a twin in
-core-service/app/services/windows_names.py: a test of the core checks they stay the same."""
+(refused before any job) and in the worker (refused before touching the server): one file, b2s_common."""
 from __future__ import annotations
 
 import re

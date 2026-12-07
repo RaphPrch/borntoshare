@@ -43,7 +43,7 @@ from app.services.naming_policy import resolve_effective_policy
 from app.services.probe_results import ProbeResultService, normalize_probe_status_value
 from app.services.storage_root_permissions import StorageRootPermissions
 from app.services.storage_guards import root_access_counts, root_access_group_count, same_host, unc_host
-from app.services.windows_names import RESERVED_MESSAGE, folder_name_error
+from b2s_common.windows_names import RESERVED_MESSAGE, folder_name_error
 
 logger = logging.getLogger(__name__)
 router = APIRouter(

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app import secret_files
+from b2s_common import secret_files
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -33,9 +33,10 @@ def test_only_the_known_names_are_read(tmp_path):
     assert env == {"LDAP_CA_FILE": str(tmp_path / "ca.pem")}
 
 
-def test_same_loader_in_every_service():
-    copies = [ROOT / d / "secret_files.py" for d in ("auth-service/app", "capsule-runner/app", "fives-service/app", "fives-scanner/scanner")]
+def test_the_5s_module_keeps_the_same_loader():
+    # auth, core and the worker share b2s_common; the 5S module (its own repository) keeps a copy of it
+    copies = [ROOT / d / "secret_files.py" for d in ("fives-service/app", "fives-scanner/scanner")]
     if not all(path.exists() for path in copies):
-        pytest.skip("the other services are not next to core-service")
+        pytest.skip("the 5S module is not next to core-service")
     mine = Path(secret_files.__file__).read_text()
     assert [path.read_text() == mine for path in copies] == [True] * len(copies)

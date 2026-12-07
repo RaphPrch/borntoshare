@@ -7,7 +7,7 @@ import subprocess
 from typing import Any, Dict
 
 from app.shared.samba_auth import run_samba
-from app.shared.windows_names import folder_name_error, share_name_error
+from b2s_common.windows_names import folder_name_error, share_name_error
 
 logger = logging.getLogger(__name__)
 

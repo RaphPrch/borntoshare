@@ -15,11 +15,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies first (cached while requirements.txt is unchanged)
-COPY requirements.txt .
+# Built from the root of the repository (scripts/images.sh): it takes b2s_common, shared by the services
+COPY core-service/requirements.txt .
 RUN pip install -r requirements.txt
 
 # Application code: owned by root, read-only for the runtime user
-COPY app ./app
+COPY core-service/app ./app
+COPY shared/b2s_common ./b2s_common
 
 # Non-root runtime user, one UID per service
 RUN groupadd --system --gid 10002 app \

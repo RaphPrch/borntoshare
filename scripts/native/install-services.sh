@@ -105,6 +105,8 @@ stage_code() {
     *)
       cp -r "$svc/app" "$svc/requirements.txt" "$next/" ;;
   esac
+  # b2s_common beside app/, as in the images (shared by auth, core and the worker)
+  case "$svc" in auth-service|core-service|capsule-runner) cp -r shared/b2s_common "$next/b2s_common" ;; esac
   find "$next" -name '__pycache__' -prune -exec rm -rf {} +
   find "$next" -type d -name tests -prune -exec rm -rf {} +
 }

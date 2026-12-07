@@ -40,6 +40,9 @@ Frontend:
 - Typography and radius only from `lib/styles/tokens.css`: system font (`--b2s-font-sans`, `--b2s-font-mono` for paths, DNs and IDs only), sizes `--b2s-fs-xs|sm|md|lg|xl|2xl|page-title|console-title`, radius `--b2s-radius-sm|md|lg|pill`.
 - Keep the BornToShare theme (« teal / petrol », defined once in `lib/styles/tokens.css`): pick a color by its role token, never a raw value; the roles are listed in `frontend-service/docs/ui-conventions.md` (Colors). No dark theme.
 
+Shared Python code (`shared/b2s_common`):
+- Code needed by several Python services lives once in `shared/b2s_common` (secret files, Windows names, job contracts), never copied into a service. It sits beside `app/` in each image and native installation and is imported as `b2s_common`; the `conftest.py` at the root of each service puts it on the path for the tests.
+
 Gateway (frontend BFF):
 - There is no separate gateway service: the SvelteKit server is the only public API entrypoint.
 - Routing of `/api/*` to auth-service or core-service lives in `frontend-service/src/lib/server/service-routes.ts`; service URLs come from `B2S_AUTH_URL`, `B2S_CORE_URL`. Orchestration paths (`/access-requests/bulk`, `/identity/{search,import,snapshots,jobs,discover}`, `/admin/jobs`, `/probes`) go to core-service under `/governance`.
@@ -55,7 +58,7 @@ core-service (`core-service/`, all business data and orchestration):
 - Settings live in `core/config.py` only; `CAPSULE_BROKER_URL` is required at startup.
 - Shared helpers: response envelopes `ui_data`/`ui_list`/`ui_action` (`api/_helpers.py`), value helpers (`core/values.py`), shared pydantic rules `SecretRefRules`/`ProbeStatusRules` (`schemas/common.py`). Reuse them instead of re-implementing.
 - core-service never talks LDAP or SMB: directory and file-server work runs as capsule-runner jobs.
-- A new worker action is declared in `capsule-runner/app/core/action_registry.py`, `scope_guard.py`, both copies of `b2s_job_contracts`, and `core-service/app/services/probe_service.py` (template and job type); `test_action_wiring.py` (core and worker) fails when one is missing. Windows name rules live in `windows_names.py` (same file in both services).
+- A new worker action is declared in `capsule-runner/app/core/action_registry.py`, `scope_guard.py`, `shared/b2s_common/job_contracts.py` (one file for both services), and `core-service/app/services/probe_service.py` (template and job type); `test_action_wiring.py` (core and worker) fails when one is missing. Windows name rules live in `shared/b2s_common/windows_names.py`.
 - A new SQL pack goes to `wizard-ui/backend/app/sql/schema/` (or `views/`, `indexes/`); its order is the one of `wizard-ui/backend/app/migrations_runner.py` (`pack_files`), used by the wizard and by `make deploy` through `db_tool.py`. Packs are replayed on every deploy, so each one must apply again after the later ones.
 
 Authorization:
@@ -87,7 +90,7 @@ Database (PostgreSQL 17, driver psycopg2, SQL packs in `wizard-ui/backend/app/sq
 - Write PostgreSQL: `ON CONFLICT (key) DO UPDATE` (qualify the columns of the target in its expressions), `RETURNING id` (never `lastrowid`), `LOCALTIMESTAMP` for « now » (sessions are UTC, columns are naive `TIMESTAMP` in UTC), `(:n * INTERVAL '1 day')`, `CAST(col AS JSONB) #>> '{a,b}'` for JSON stored as `TEXT` (double the braces in an f-string), advisory locks (`app/services/named_lock.py`). Text columns are `CITEXT` (comparisons case-insensitive), flags `SMALLINT` 0/1 (`IntBool` in the ORM, a Python bool is sent as 1/0).
 - A failed statement aborts the whole transaction in PostgreSQL: never swallow a SQL error and go on with the same session (rollback, or a `begin_nested()` savepoint around a best-effort statement).
 - The 5S module (`fives-service/`, `fives-scanner/`, `wizard-ui/backend/app/sql/fives*/`) is licensed and lives in its own private repository: it is gitignored here and must never be committed to this public repository. Its screens (`frontend-service/src/routes/(app)/five-s`) are versioned here.
-- Passwords are podman secrets mounted as files (`NAME_FILE`, read by `secret_files.py`, the same file in every service), never in `.env`. SQL accounts: `b2s_migrate` (schema, packs), `b2s_core` and `b2s_fives` (read/write only): a runtime CREATE/ALTER fails, put it in a pack.
+- Passwords are podman secrets mounted as files (`NAME_FILE`, read by `b2s_common/secret_files.py`; the 5S module keeps a copy of it), never in `.env`. SQL accounts: `b2s_migrate` (schema, packs), `b2s_core` and `b2s_fives` (read/write only): a runtime CREATE/ALTER fails, put it in a pack.
 - There is no Alembic. `wizard-ui/backend/app/migrations_runner.py` applies `schema/` → `views/` → `indexes/`; the logging DB has its own `logging/schema` + `logging/indexes`. Every file must be idempotent: the runner re-applies the whole pack.
 - PostgreSQL is always external: never download nor install a PostgreSQL binary (server, client, or the `postgres` image) in the product. The scripts reach the database through `db_tool.py` (`b2s_dbtool` in `scripts/lib.sh`); only `make backup`/`make restore` use a `pg_dump`/`psql` that the host already has.
 - Tables, unique keys, foreign keys (in `DO $$ … EXCEPTION WHEN duplicate_object` blocks) and `b2s_touch` triggers (the former `ON UPDATE CURRENT_TIMESTAMP`): `schema/010_schema.sql`; initial rows: `schema/020_seed.sql` (`ON CONFLICT DO NOTHING`); other indexes: `CREATE INDEX IF NOT EXISTS` in `indexes/020_indexes.sql`. `scripts/deploy.sh` replays every pack in one transaction per database.
@@ -97,7 +100,7 @@ Database (PostgreSQL 17, driver psycopg2, SQL packs in `wizard-ui/backend/app/sq
 - Directory snapshots: only the active one and the previous archived one keep their user/group/membership rows (`DirectorySnapshotsRepo.purge_archived_details`).
 
 Containers:
-- One `Containerfile` and one `.containerignore` per service. Python services (capsule-runner included) share the same template: `python:3.14-slim-trixie`, no venv, code owned by root, non-root user `app` with one UID per service (auth 10001, core 10002, capsule 10003, wizard 10005, frontend 10006). The frontend uses `node:26-alpine`.
+- One `Containerfile` per service. auth-service, core-service and capsule-runner (and fives-scanner) are built from the root of the repository, filtered by the root `.containerignore` (an allow-list: a new file they copy must be added there); the others from their own directory, with their own `.containerignore`. Python services (capsule-runner included) share the same template: `python:3.14-slim-trixie`, no venv, code owned by root, non-root user `app` with one UID per service (auth 10001, core 10002, capsule 10003, wizard 10005, frontend 10006). The frontend uses `node:26-alpine`.
 - Dependencies are pinned (`==` in `requirements.txt`, lockfile for npm); a library shared by several services has the same version everywhere.
 - Every service has a compose healthcheck and services start once their dependencies are healthy. `/health` checks what the service needs and answers 503 otherwise: database + Redis (core), Redis (auth), Redis + Dramatiq processes (worker, `python -m app.healthcheck`, HTTPS or HTTP like `start.sh`); frontend `/login`.
 - Python lint: `make lint` (Ruff, `ruff.toml`); it must pass before a commit.
