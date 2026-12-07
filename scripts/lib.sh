@@ -12,23 +12,130 @@ has_secret() {
   podman secret inspect "$1" >/dev/null 2>&1
 }
 
-# A PostgreSQL client tool (psql, pg_dump) with the account USER, whose password is the podman secret SECRET:
-# mounted in the client container, read there; it is never in an argument nor in the environment of the host.
-#   b2s_db SECRET USER TOOL [arguments…] [DATABASE]     (stdin and stdout are the tool's)
-b2s_db() {
-  local secret=$1 user=$2 tool=$3
-  shift 3
-  # Without container: the client of the host, its password in a root-only password file (never an argument)
+# ---- the database (always external: BornToShare never downloads nor installs PostgreSQL) -------------------------
+# The work of the scripts on it (SQL packs, a count, a temporary password) goes through the database tool of the
+# wizard (wizard-ui/backend/app/db_tool.py), in Python: no psql, no image of PostgreSQL.
+#   b2s_dbtool SECRET USER COMMAND [arguments…]     (stdin and stdout are the tool's)
+# SECRET: the podman secret (containers, hybrid) or the file of /etc/borntoshare/secrets (native) of USER's password,
+# read by the tool from a file, never an argument nor the environment. The SQL packs are those of this copy.
+WIZARD_IMAGE="${B2S_WIZARD_IMAGE:-localhost/b2s-wizard-ui:latest}"
+b2s_dbtool() {
+  local secret=$1 user=$2
+  shift 2
+  local args=(--host "$(env_value DB_HOST)" --port "$(env_value DB_PORT 5432)" --user "$user")
   if [ "$(deploy_mode)" = native ]; then
-    as_root env PGPASSFILE="$NATIVE_SECRETS/$secret.pgpass" PGTZ=UTC \
-      "$tool" -w -h "$(env_value DB_HOST)" -p "$(env_value DB_PORT 5432)" -U "$user" "$@"
+    local runner
+    runner=$(wizard_python) || return 1
+    # shellcheck disable=SC2086
+    as_root env PYTHONPATH="$PWD/wizard-ui" PYTHONDONTWRITEBYTECODE=1 $runner "${args[@]}" \
+      --password-file "$NATIVE_SECRETS/$secret" --sql-dir "$PWD/wizard-ui/backend/app/sql" "$@"
     return
   fi
+  if ! podman image exists "$WIZARD_IMAGE"; then
+    if prebuilt_images; then echo "Image $WIZARD_IMAGE absente : recharger les images du kit hors ligne (install.sh)" >&2; return 1; fi
+    podman build -q -t "$WIZARD_IMAGE" wizard-ui >/dev/null
+  fi
+  # B2S_DB_NETWORK: network of the container, when the server is a container (tests); the host's otherwise
+  podman run --rm -i ${B2S_DB_NETWORK:+--network "$B2S_DB_NETWORK"} --secret "$secret" -e PYTHONDONTWRITEBYTECODE=1 \
+    -v "$PWD/wizard-ui/backend/app/sql:/b2s-sql:ro,z" "$WIZARD_IMAGE" \
+    python -m backend.app.db_tool "${args[@]}" --password-file "/run/secrets/$secret" --sql-dir /b2s-sql "$@"
+}
 
-  # B2S_DB_NETWORK: network of the client container, when the server is a container (tests); the host's otherwise
-  podman run --rm -i ${B2S_DB_NETWORK:+--network "$B2S_DB_NETWORK"} --secret "$secret" -e PGTZ=UTC docker.io/library/postgres:17 sh -c \
-    'PGPASSWORD="$(cat "/run/secrets/$0")" exec "$@"' "$secret" \
-    "$tool" -w -h "$(env_value DB_HOST)" -p "$(env_value DB_PORT 5432)" -U "$user" "$@"
+# The Python of the database tool on the host (native): the single executable of the wizard, or its environment
+# (.wizard-venv, made here when missing: from the wheels of the offline kit when there is one, never PyPI then)
+wizard_python() {
+  if [ -x dist/b2s-wizard ]; then echo "$PWD/dist/b2s-wizard db"; return; fi
+  ensure_wizard_venv >&2 || return 1
+  echo "$PWD/.wizard-venv/bin/python -m backend.app.db_tool"
+}
+ensure_wizard_venv() {
+  [ -x .wizard-venv/bin/python ] && .wizard-venv/bin/python -c 'import psycopg2, bcrypt, fastapi' 2>/dev/null && return 0
+  local py
+  py=$(python_for_venv) || return 1
+  "$py" -m venv .wizard-venv
+  pip_install .wizard-venv -r wizard-ui/requirements.txt
+}
+
+# Python 3.12 or later for the environments of the services; with the offline kit, the version its wheels were built
+# for (offline/PYTHON, e.g. 3.12): a wheel built for another version does not install
+python_for_venv() {
+  local candidate wanted=""
+  [ -f offline/PYTHON ] && wanted=$(tr -d '[:space:]' < offline/PYTHON)
+  if [ -n "$wanted" ]; then
+    for candidate in "${B2S_PYTHON:-}" "python$wanted"; do
+      [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 &&
+        [ "$("$candidate" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$wanted" ] && { echo "$candidate"; return; }
+    done
+    echo "Python $wanted introuvable : les paquets Python du kit hors ligne sont faits pour lui (dnf install python$wanted, depuis le dépôt de la distribution)." >&2
+    return 1
+  fi
+  for candidate in "${B2S_PYTHON:-}" python3.14 python3.13 python3.12; do
+    [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 &&
+      "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' && { echo "$candidate"; return; }
+  done
+  echo "Python 3.12 ou plus introuvable (dnf install python3.12 python3.12-devel) ; B2S_PYTHON=<chemin> pour un autre." >&2
+  return 1
+}
+
+# pip install into a venv: from the wheels of the offline kit only when there is one (nothing downloaded), else PyPI
+#   pip_install VENV_DIR pip-arguments…
+pip_install() {
+  local dir=$1
+  shift
+  if offline_kit; then
+    "$dir/bin/pip" install -q --disable-pip-version-check --no-index --find-links "$PWD/offline/wheels" "$@"
+  else
+    "$dir/bin/pip" install -q --disable-pip-version-check "$@"
+  fi
+}
+
+# ---- the offline kit (offline/, made by packaging/offline/build-kit.sh, installed by the RPM) ----------------------
+#   offline/wheels/   the Python packages of every service and of the wizard, for offline/PYTHON
+#   offline/web/      the web interface already built (SvelteKit adapter-node: build/ + package.json)
+#   offline/node/     the Node.js runtime of the interface (bin/node)
+#   offline/VERSION   the version of BornToShare of the kit
+# With it, nothing is downloaded: no PyPI, no npm, no image registry.
+offline_kit() { [ -d offline/wheels ]; }
+# The images were loaded from the kit (podman load, install.sh): never built here, never pulled
+prebuilt_images() { [ "$(env_value B2S_PREBUILT_IMAGES 0)" = 1 ]; }
+
+# A PostgreSQL client of this host (pg_dump, psql), for the backups and restores of the databases only. It is never
+# installed nor downloaded by BornToShare: when it is absent or older than the server (pg_dump refuses a newer
+# server), the databases are saved by the backups of the PostgreSQL server itself.
+#   pg_host_tool TOOL     prints its path when it is there and recent enough for the server, else fails with the reason
+pg_host_tool() {
+  local tool=$1 path server client
+  path=$(command -v "$tool" 2>/dev/null || true)
+  if [ -z "$path" ]; then
+    for path in /usr/pgsql-*/bin/"$tool"; do [ -x "$path" ] && break; path=""; done
+  fi
+  [ -n "$path" ] || { echo "$tool absent de ce serveur" >&2; return 1; }
+  server=$(b2s_dbtool b2s_db_migrate "$(env_value DB_MIGRATE_USER b2s_migrate)" server-version "$(env_value DB_NAME borntoshare)" 2>/dev/null | tail -1)
+  client=$("$path" --version | grep -oE '[0-9]+' | head -1)
+  [ -n "$server" ] || { echo "version du serveur PostgreSQL illisible" >&2; return 1; }
+  if [ "$client" -lt $((server / 10000)) ]; then
+    echo "$tool $client est plus ancien que le serveur PostgreSQL $((server / 10000))" >&2
+    return 1
+  fi
+  echo "$path"
+}
+# A tool of the host with the account USER, its password (secret SECRET) in a temporary password file (0600), never
+# an argument nor the environment; removed when the tool ends
+#   b2s_pg SECRET USER TOOL_PATH [arguments…] [DATABASE]
+b2s_pg() {
+  local secret=$1 user=$2 tool=$3 pass status=0
+  shift 3
+  pass=$(mktemp)
+  chmod 600 "$pass"
+  if [ "$(deploy_mode)" = native ]; then
+    as_root cat "$NATIVE_SECRETS/$secret" | tr -d '\n' | sed 's/[\\:]/\\&/g; s/^/*:*:*:*:/' > "$pass"
+  else
+    podman secret inspect --showsecret --format '{{.SecretData}}' "$secret" | tr -d '\n' | sed 's/[\\:]/\\&/g; s/^/*:*:*:*:/' > "$pass"
+  fi
+  echo >> "$pass"
+  PGPASSFILE="$pass" PGTZ=UTC "$tool" -w -h "$(env_value DB_HOST)" -p "$(env_value DB_PORT 5432)" -U "$user" "$@" || status=$?
+  shred -u "$pass" 2>/dev/null || rm -f "$pass"
+  return $status
 }
 
 # How this installation runs (the wizard writes it): containers | hybrid | native

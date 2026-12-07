@@ -1,7 +1,9 @@
 #!/bin/bash
-# Once, as root, on the database server (EL 9: AlmaLinux, Rocky, RHEL): PostgreSQL 17 ready for the wizard.
+# Once, as root, on the database server (EL 9: AlmaLinux, Rocky, RHEL): a PostgreSQL 17 ALREADY INSTALLED, made ready
+# for the wizard. BornToShare never downloads nor installs PostgreSQL: its server and contrib packages (the citext
+# extension) come from your own repositories (PGDG mirror, Satellite…), installed by you before this script.
 #   prepare-postgres.sh <address of the BornToShare server> [other addresses allowed…]
-# - PostgreSQL 17 from the PGDG repository (server and contrib: the citext extension), UTF-8, UTC;
+# - the cluster in UTF-8, UTC (made when it does not exist yet);
 # - listens on the network, passwords in SCRAM-SHA-256 only, open to the given addresses only (pg_hba.conf and
 #   firewalld), nothing else;
 # - the account of the wizard, b2s_admin (CREATEDB CREATEROLE, not superuser): its password generated here, written
@@ -21,13 +23,11 @@ DATA="/var/lib/pgsql/$VERSION/data"
 ADMIN=b2s_admin
 ADMIN_PW=/root/b2s_admin.pw
 
-# ---- packages: PGDG, the PostgreSQL module of the distribution off (an older version) ----
-if ! rpm -q "postgresql$VERSION-server" >/dev/null 2>&1; then
-  rpm -q pgdg-redhat-repo >/dev/null 2>&1 ||
-    dnf install -y "https://download.postgresql.org/pub/repos/yum/reporpms/EL-$(rpm -E %rhel)-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm"
-  dnf -qy module disable postgresql
-  dnf install -y "postgresql$VERSION-server" "postgresql$VERSION-contrib"
-fi
+# ---- packages: installed beforehand, from your repositories (nothing is downloaded here) ----
+for package in "postgresql$VERSION-server" "postgresql$VERSION-contrib"; do
+  rpm -q "$package" >/dev/null 2>&1 ||
+    { echo "$package absent : l'installer d'abord depuis vos dépôts (ce script n'installe ni ne télécharge rien)" >&2; exit 1; }
+done
 
 # ---- cluster: UTF-8, passwords hashed with SCRAM, local administration by the postgres system account ----
 if [ ! -f "$DATA/PG_VERSION" ]; then

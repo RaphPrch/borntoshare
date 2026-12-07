@@ -62,7 +62,7 @@ fi
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
 if [ -n "$FIVES" ] && [ "${FORCE:-0}" != "1" ]; then
   running=$(echo "SELECT COUNT(*) FROM scan_runs WHERE status = 'running'" \
-    | b2s_db b2s_db_fives "$(env_value FIVES_DB_USER b2s_fives)" psql -At "$(env_value FIVES_DB_NAME b2s_fives)" 2>/dev/null || echo 0)
+    | b2s_dbtool b2s_db_fives "$(env_value FIVES_DB_USER b2s_fives)" scalar "$(env_value FIVES_DB_NAME b2s_fives)" 2>/dev/null || echo 0)
   if [ "${running:-0}" -gt 0 ]; then
     echo "Une mesure 5S est en cours ($running) : le déploiement la couperait. Attendez sa fin, ou relancez avec FORCE=1 make deploy." >&2
     exit 2
@@ -71,22 +71,14 @@ fi
 
 # ---- database packs ---------------------------------------------------------------------------------------------
 # Schema changes with the migration account only (the accounts of the services only read and write). Every pack is
-# idempotent: all of them are replayed, in the order of the wizard (wizard-ui/backend/app/migrations_runner.py)
+# idempotent: all of them are replayed, one transaction per database, by the database tool of the wizard
+# (wizard-ui/backend/app/db_tool.py: the same files, in the same order as the wizard; no PostgreSQL client needed)
 MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
-SQL=wizard-ui/backend/app/sql
-packs() { # database, pack files in order
-  local database=$1; shift
-  { echo "SET client_min_messages = warning;"; cat "$@"; } \
-    | b2s_db b2s_db_migrate "$MIGRATE_USER" psql -q -v ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
-}
 phase database "compte $MIGRATE_USER${FIVES:+, module 5S}"
-VIEWS_FIRST="010_views_base 011_views_context 011b_views_effective_access 012_views_dashboard"
-views=(); for v in $VIEWS_FIRST; do views+=("$SQL/views/$v.sql"); done
-for f in "$SQL"/views/*.sql; do case " $VIEWS_FIRST " in *" $(basename "$f" .sql) "*) ;; *) views+=("$f") ;; esac; done
-packs "$(env_value DB_NAME borntoshare)" "$SQL"/schema/*.sql "${views[@]}" "$SQL"/indexes/*.sql
-packs "$(env_value LOGGING_DB_NAME borntoshare_logging)" "$SQL"/logging/schema/*.sql "$SQL"/logging/indexes/*.sql
+b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value DB_NAME borntoshare)" main
+b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value LOGGING_DB_NAME borntoshare_logging)" logging
 if [ -n "$FIVES" ]; then
-  packs "$(env_value FIVES_DB_NAME b2s_fives)" "$SQL"/fives/*.sql
+  b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value FIVES_DB_NAME b2s_fives)" fives
 fi
 
 # ---- rollback point ---------------------------------------------------------------------------------------------
@@ -116,11 +108,20 @@ if [ "$MODE" = native ]; then
   # fives-analytics ready, its inventory given back by make restore (the module waits for it at its start)
   if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
 else
-  phase services "build + recreate: $SERVICES"
+  # The images of the offline kit (B2S_PREBUILT_IMAGES=1, loaded by its install.sh): used as they are, never built
+  # here (a build pulls base images and downloads packages)
+  if prebuilt_images; then
+    phase services "images du kit hors ligne + recreate: $SERVICES"
+    for s in $SERVICES; do
+      podman image exists "localhost/b2s-$s:latest" || { echo "Image localhost/b2s-$s:latest absente : relancer install.sh du kit hors ligne" >&2; exit 1; }
+    done
+  else
+    phase services "build + recreate: $SERVICES"
+  fi
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
   [ "$WEB" = annex ] && export B2S_API_BIND=0.0.0.0
-  $COMPOSE build $SERVICES
+  prebuilt_images || $COMPOSE build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
   # fives-analytics before the module (it reads and writes its inventory there)

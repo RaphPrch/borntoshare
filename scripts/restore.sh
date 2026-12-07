@@ -5,7 +5,9 @@
 # B2S_BACKUP_PASSPHRASE_FILE=<file>: the passphrase of an encrypted backup (secrets.tar.gz.enc, config.tar.gz.enc).
 #
 # What is restored:
-#   - the databases: replaced by those of the backup (same names, those of .env), with the migration account;
+#   - the databases: replaced by those of the backup (same names, those of .env), with the migration account and
+#     the psql of this server (never installed by BornToShare). A backup made without them (databases_external in
+#     its MANIFEST) leaves them to the PostgreSQL server: restore them there first, at the same moment;
 #   - the key of the stored passwords (b2s_master_key): always, it is the one of the restored data;
 #   - the other secrets (passwords of the SQL accounts, Redis): only those this server does not have. A server
 #     reinstalled with the wizard keeps the passwords of its new SQL accounts;
@@ -111,10 +113,16 @@ else
   # shellcheck disable=SC2086
   act sh -c "$COMPOSE --profile fives stop >/dev/null 2>&1 || true"
 fi
+EXTERNAL=$(sed -n 's/^databases_external=//p' "$FROM/MANIFEST")
+[ -z "$EXTERNAL" ] || echo "- bases $EXTERNAL : absentes de cette sauvegarde, à restaurer sur le serveur PostgreSQL $(env_value DB_HOST) (ses propres sauvegardes, du même moment)"
+PSQL=""
+if [ -n "$DATABASES" ]; then
+  PSQL=$(pg_host_tool psql) || { echo "Les bases de la sauvegarde se restaurent avec le psql de ce serveur (absent ou trop ancien) : installer le client PostgreSQL du même niveau que le serveur depuis vos dépôts, ou restaurer les fichiers $FROM/*.sql.gz depuis le serveur PostgreSQL." >&2; exit 1; }
+fi
 for db in $DATABASES; do
   echo "- base $db sur $(env_value DB_HOST) : remplacée par celle de la sauvegarde"
   if [ "$DO" = 1 ]; then
-    gzip -dc "$FROM/$db.sql.gz" | b2s_db b2s_db_migrate "$MIGRATE_USER" psql -q -v ON_ERROR_STOP=1 --single-transaction "$db" >/dev/null ||
+    gzip -dc "$FROM/$db.sql.gz" | b2s_pg b2s_db_migrate "$MIGRATE_USER" "$PSQL" -q -v ON_ERROR_STOP=1 --single-transaction "$db" >/dev/null ||
       { echo "Restauration de $db échouée (la base et le compte $MIGRATE_USER existent-ils ? make wizard sur un nouveau serveur)." >&2
         echo "Les services restent arrêtés : corriger, puis relancer CONFIRM=yes make restore FROM=$FROM" >&2; exit 1; }
   fi
