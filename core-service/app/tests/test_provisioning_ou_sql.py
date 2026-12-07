@@ -12,4 +12,4 @@ def test_effective_group_ou_case_sql_uses_default_group_ou_only() -> None:
 
 def test_effective_group_ou_case_sql_does_not_append_when_sub_ou_contains_dc() -> None:
     sql = effective_group_ou_case_sql()
-    assert "INSTR(UPPER(se.sub_ou_dn), 'DC=') = 0" in sql
+    assert "STRPOS(UPPER(se.sub_ou_dn), 'DC=') = 0" in sql
