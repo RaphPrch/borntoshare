@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Jeton de chaque service (`B2S_TOKEN_FRONTEND`, `_AUTH`, `_CAPSULE`, `_FIVES`) | Appels vers core-service | En-tête `X-Service-Token` : core-service reconnaît son appelant à son jeton, jamais à un nom déclaré, et lui fixe ses droits (routes, portées) | Créés par `make deploy` dans `.env` ; le worker et le module 5S n'atteignent que leurs routes (`SERVICE_PATH_FORBIDDEN` sinon) ; l'interface n'est jamais un « service interne » |
 | `INTERNAL_TOKEN` | Appels vers auth-service, le worker et le module 5S | En-tête `X-Internal-Token` | Comparaison à temps constant ; n'ouvre plus core-service une fois les jetons par service en place ; jamais exposé au navigateur |
-| Cookie `b2s_session` | Navigateur ↔ frontend | Session de l'utilisateur, stockée dans Redis (base 1) | `HttpOnly`, `Secure` en HTTPS, `SameSite=Lax` ; durées réglables (Settings › Sessions utilisateur) ; révocable |
+| Cookie `b2s_session` | Navigateur ↔ frontend | Session de l'utilisateur, stockée dans Redis (base 1) | `HttpOnly`, `Secure` en HTTPS, `SameSite=Lax` ; durées réglables (Réglages › Sessions utilisateur) ; révocable |
 | Cookie `b2s_principal` | Navigateur ↔ frontend | Identité et rôles de l'utilisateur, signés par `PRINCIPAL_SIGNING_KEY` | Signature vérifiée à chaque requête ; durée de 60 s : un changement de droits ou une révocation s'applique en une minute |
 | Identité de l'utilisateur | frontend, auth-service → core (relayée par le module 5S) | Assertion signée `X-B2S-Actor` (identité, rôles, nom, audience « core », 60 s), par `PRINCIPAL_SIGNING_KEY` | core-service ne croit qu'elle : les en-têtes `X-Identity-Id` / `X-Roles` reçus sont remplacés par ses valeurs ; le worker et le module 5S n'ont pas la clé et ne peuvent se faire passer pour personne ; le navigateur ne peut rien poser (le BFF les retire) |
 | Clé `b2s_master_key` | core-service | Chiffre les mots de passe stockés (AES-256-GCM, la référence du secret comme donnée associée) | Secret podman (fichier 0400 dans core-service seul, ni dans `.env` ni dans l'environnement) ; jamais en base ; à sauvegarder à part |
@@ -107,7 +107,7 @@ Un gardien ne valide pas sa propre demande : un autre gardien ou un administrate
 - Les refus sont tracés une seule fois, rattachés à l'objet visé.
 - Les lignes sont chaînées (`hash_prev` → `hash_current`) : une ligne modifiée ou supprimée casse la chaîne.
   On ne réécrit jamais l'historique ; une correction est un nouvel événement.
-- La rétention se règle dans Settings › Journalisation (purge quotidienne tracée).
+- La rétention se règle dans Réglages › Journalisation (purge quotidienne tracée).
 
 ## À faire en production
 
@@ -119,7 +119,7 @@ Un gardien ne valide pas sa propre demande : un autre gardien ou un administrate
 - Sauvegarde des bases (`make backup`) **et**, à part, de la clé `b2s_master_key`.
 - Comptes de service dédiés, mots de passe longs, droits limités à ceux de [droits-ad.md](droits-ad.md), non délégables.
 
-## Extensions (Settings › Extensions)
+## Extensions (Réglages › Extensions)
 
 - Syslog et Splunk reçoivent le journal d'audit et les nouvelles alertes de gouvernance, envoyés par core-service en
   arrière-plan (3 essais, journal des envois gardé 7 jours). Le jeton HEC de Splunk est rangé dans le coffre.

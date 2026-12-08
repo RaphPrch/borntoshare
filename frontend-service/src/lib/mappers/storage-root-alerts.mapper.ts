@@ -176,5 +176,6 @@ export const alertMessage = (alert: { message?: unknown } | null | undefined): s
   const raw = String(alert?.message ?? '').trim();
   const match = raw.match(/^(.+) reaches (\d+) governed folder\(s\) of (.+) by inheritance, from above them: to fix where the right is set$/);
   if (match) return t('{principal} reaches {count} governed folder(s) of {share} by inheritance: to fix where the right is set, above these folders.', { principal: match[1], count: match[2], share: match[3] });
-  return raw;
+  // The fixed messages are entries of the catalogue (unknown ones stay as they are)
+  return raw ? t(raw) : raw;
 };

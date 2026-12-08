@@ -166,7 +166,9 @@
   let headline = $derived(!loaded ? t('Reading the file shares…')
     : todo.length === 0 ? t('Everything is up to date.')
     : urgent ? t('{count} subject(s) to handle, {urgent} of them urgent.', { count: todo.length, urgent })
-    : t('A calm day: {count} decision(s) to take.', { count: todo.length }));
+    // « Calm » only while there is little to do: past two subjects, how many, none urgent
+    : todo.length <= 2 ? t('A calm day: {count} decision(s) to take.', { count: todo.length })
+    : t('{count} subject(s) to handle, none urgent.', { count: todo.length }));
 </script>
 
 <section class="v2 dash">

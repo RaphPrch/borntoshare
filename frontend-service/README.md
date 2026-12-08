@@ -32,25 +32,25 @@ Pas de menu latéral : la barre du haut (`AppHeader`) porte le bouton ☰, qui o
 cours, la cloche et le compte. Dessous, la barre de contexte (`ContextBar`) donne le fil d'Ariane et les onglets de
 l'entrée. Les pages prennent toute la largeur ; leurs
 panneaux collants partent de `--b2s-shell-top`.
-Les noms du menu sont des noms de produit, en anglais dans les deux langues.
+Les noms du menu suivent la langue de l'interface, comme le reste des écrans.
 
 | Section | Entrée | Pages |
 |---|---|---|
-| Workspace | Dashboard (`/dashboard`) | Journal du jour : chiffres clés (volume mesuré, fichiers, score 5S, demandes à décider), « À la une » (ce qui demande une action), fil du jour ; vue simplifiée pour les utilisateurs |
+| Espace de travail | Tableau de bord (`/dashboard`) | Journal du jour : chiffres clés (volume mesuré, fichiers, score 5S, demandes à décider), « À la une » (ce qui demande une action), fil du jour ; vue simplifiée pour les utilisateurs |
 | | Assistant (`/assistant`, ex-`/pilot` redirigé ; administrateurs et gardiens) | questions en français sur les dossiers (« exporte-moi tous les utilisateurs du dossier TEST »), réponses en liste, export CSV, copie, historique |
-| | My Tasks (`/tasks`) | ce qui attend la personne connectée : demandes à décider, revues, alertes, recommandations, ses demandes à suivre |
-| Governance | Storage Roots (`/storage-roots`) | liste (filtres, tri, actions groupées, aperçu latéral), fiche du dossier en onglets : vue d'ensemble, permissions, stockage · 5S, sensibilité, quota, activité |
-| | Access Management (`/access-requests`) | onglets Demandes et Revues (`/access-reviews` : campagnes de revue des accès) ; un dossier montre qui y accède et pourquoi dans son onglet Permissions |
-| | Governance Jobs (`/observability`) | vue d'ensemble, alertes, événements, jobs, santé |
-| | Policies (`/policies`, administrateurs) | automatismes de gouvernance : tags, alertes, scans sur une règle |
-| Storage Intelligence | Explorer (`/five-s/explore`) | recherche de fichiers dans tous les dossiers, puis la fiche d'un dossier en onglets : Contenu, Atelier 5S, Doublons, Droits à revoir, Rapport (module 5S, voir [docs/module-5s.md](../docs/module-5s.md)) |
-| | Inventory (`/five-s/scanner`) | onglets Scans, Dossiers (état de chaque mesure : complète, partielle, échantillonnée), Quarantaine (copies et archives de tous les dossiers, restauration), Réglages |
-| | Analytics (`/five-s`) | score 5S des dossiers et « Quoi faire d'abord » |
-| | Insights & Recommendations (`/insights`) | poste de pilotage de la data, en onglets : Vue d'ensemble (chiffres clés, couverture en anneaux : dossiers mesurés, avec gardien, gouvernés, serveurs disponibles ; tendances sur 30 jours, 90 jours ou 1 an pour les administrateurs, d'après une photo quotidienne des indicateurs (`data_indicator_history`, prise par le contrôle de santé, gardée 400 jours) ; ce qu'il faut traiter d'abord), Recommandations (`/insights/recommendations`), Topology (`/insights/topology`, administrateurs : zone → serveur → volume connu par les quotas FSRM → partage → dossier géré, et espaces DFS, avec l'état de la dernière collecte), Exposition (`/insights/exposure`, gouvernance : jusqu'où chaque dossier est ouvert), Rapports (`/reports`). Les anciennes adresses `/exposure` et `/admin/storage-topology` redirigent |
-| Administration | Storage Endpoints (`/admin/storage-endpoints`) | configuration des serveurs de fichiers et espaces DFS ; « Voir dans la topologie » ouvre leur état |
+| | Mes tâches (`/tasks`) | ce qui attend la personne connectée : demandes à décider, revues, alertes, recommandations, ses demandes à suivre |
+| Gouvernance | Dossiers (`/storage-roots`) | liste (filtres, tri, actions groupées, aperçu latéral), fiche du dossier en onglets : vue d'ensemble, permissions, stockage · 5S, sensibilité, quota, activité |
+| | Gestion des accès (`/access-requests`) | onglets Demandes et Revues (`/access-reviews` : campagnes de revue des accès) ; un dossier montre qui y accède et pourquoi dans son onglet Permissions |
+| | Supervision (`/observability`) | vue d'ensemble, alertes, événements, jobs, santé |
+| | Politiques (`/policies`, administrateurs) | automatismes de gouvernance : tags, alertes, scans sur une règle |
+| Analyse du stockage | Explorateur (`/five-s/explore`) | recherche de fichiers dans tous les dossiers, puis la fiche d'un dossier en onglets : Contenu, Atelier 5S, Doublons, Droits à revoir, Rapport (module 5S, voir [docs/module-5s.md](../docs/module-5s.md)) |
+| | Inventaire (`/five-s/scanner`) | onglets Scans, Dossiers (état de chaque mesure : complète, partielle, échantillonnée), Quarantaine (copies et archives de tous les dossiers, restauration), Réglages |
+| | Analyses (`/five-s`) | score 5S des dossiers et « Quoi faire d'abord » |
+| | Constats et recommandations (`/insights`) | poste de pilotage de la data, en onglets : Vue d'ensemble (chiffres clés, couverture en anneaux : dossiers mesurés, avec gardien, gouvernés, serveurs disponibles ; tendances sur 30 jours, 90 jours ou 1 an pour les administrateurs, d'après une photo quotidienne des indicateurs (`data_indicator_history`, prise par le contrôle de santé, gardée 400 jours) ; ce qu'il faut traiter d'abord), Recommandations (`/insights/recommendations`), Topology (`/insights/topology`, administrateurs : zone → serveur → volume connu par les quotas FSRM → partage → dossier géré, et espaces DFS, avec l'état de la dernière collecte), Exposition (`/insights/exposure`, gouvernance : jusqu'où chaque dossier est ouvert), Rapports (`/reports`). Les anciennes adresses `/exposure` et `/admin/storage-topology` redirigent |
+| Administration | Serveurs de fichiers (`/admin/storage-endpoints`) | configuration des serveurs de fichiers et espaces DFS ; « Voir dans la topologie » ouvre leur état |
 | | Zones (`/admin/zones`) | zones (OU de provisionnement, serveurs rattachés) |
-| | Identity & Users (`/admin/identity`) | onglets Identités, Annuaires |
-| | Settings (`/admin/advanced-settings`) | onglets Réglages, en quatre groupes : Général (nommage, gouvernance), Sécurité (sessions, journalisation), Réseau et infrastructure (réseau et DNS, infrastructure, workers), Intégrations et licence (licence et modules, notifications, extensions) ; et Tags |
+| | Identités et utilisateurs (`/admin/identity`) | onglets Identités, Annuaires |
+| | Réglages (`/admin/advanced-settings`) | onglets Réglages, en quatre groupes : Général (nommage, gouvernance), Sécurité (sessions, journalisation), Réseau et infrastructure (réseau et DNS, infrastructure, workers), Intégrations et licence (licence et modules, notifications, extensions) ; et Tags |
 
 Les listes ont un menu au clic droit (dossiers, jobs, exposition, tags, politiques, identités). `/setup` sert au
 premier démarrage. Interface pour poste de travail uniquement.

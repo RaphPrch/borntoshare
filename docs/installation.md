@@ -106,7 +106,7 @@ s'il existe :
 | `agent.crt` + `agent.key` | worker | Agent en HTTPS sur 8443 ; sans eux, HTTP sur 8080 (réseau interne uniquement) |
 | `agent-ca.pem` | core-service | Autorité privée des certificats d'agent |
 | `oidc-ca.pem` | auth-service | Autorité privée des serveurs Keycloak (SSO) |
-| `syslog-ca.pem`, `splunk-ca.pem` | core-service | Autorité privée du collecteur syslog (TLS) ou du HEC Splunk (Settings › Extensions) |
+| `syslog-ca.pem`, `splunk-ca.pem` | core-service | Autorité privée du collecteur syslog (TLS) ou du HEC Splunk (Réglages › Extensions) |
 
 ## 2. L'installateur : trois façons d'installer
 
@@ -208,10 +208,10 @@ crée ses bases et son compte, puis déploie de lui-même.
 À la première connexion avec le compte administrateur, l'assistant `/setup` guide la déclaration de :
 l'annuaire (LDAPS, certificat, compte de service), le premier serveur de fichiers (compte, partages trouvés),
 les identités autorisées à se connecter et les administrateurs, puis les premiers dossiers gouvernés. À la fin du
-parcours, le worker de l'installation est déclaré dans Settings › Infrastructure › Workers : son agent y est surveillé
+parcours, le worker de l'installation est déclaré dans Réglages › Infrastructure › Workers : son agent y est surveillé
 (santé, version, portée). Les travaux et les contrôles de santé passent par la file, avec ou sans cette déclaration.
 
-Ensuite, dans Administration › Settings : Réseau et DNS (serveurs DNS de chaque domaine), Infrastructure (workers,
+Ensuite, dans Administration › Réglages : Réseau et DNS (serveurs DNS de chaque domaine), Infrastructure (workers,
 planifications), Politique de nommage des groupes AD, Gouvernance (durées et motif
 des demandes, groupes « ouverts à tous » de l'entreprise), Sessions (durées, échecs de connexion), Notifications
 (serveur SMTP, e-mails envoyés, bandeau de maintenance : voir [notifications.md](notifications.md)), Extensions
@@ -276,5 +276,5 @@ make ps              # tous les services « healthy » : /health vérifie la bas
 make logs-core-service
 ```
 
-Dans l'application : Settings › Infrastructure (bases, file, workers, composants), et Governance Jobs.
+Dans l'application : Réglages › Infrastructure (bases, file, workers, composants), et Supervision.
 Tests de bout en bout sur un AD de test : [ad-lab.md](ad-lab.md).

@@ -8,6 +8,7 @@
   import { reportUiError } from '#lib/errors/index.ts';
   import { toast } from '#lib/stores/toast.ts';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
+  import EmptyStateInline from '#lib/components/ui/EmptyStateInline.svelte';
   import Drawer from '#lib/components/ui/Drawer.svelte';
   import ContextMenu, { menuPositionFor, type ContextMenuItem } from '#lib/components/ui/ContextMenu.svelte';
   import { copyText } from '#lib/utils/clipboard.ts';
@@ -189,9 +190,16 @@
           </footer>
         </article>
       {:else}
-        <p class="v2-empty">{tab === 'open'
-          ? (isAdmin ? t('No review in progress: open one to have every access checked by the guardians.') : t('No review of your folders for now.'))
-          : t('No closed review yet.')}</p>
+        <div class="rl__empty">
+          <EmptyStateInline
+            message={tab === 'open'
+              ? (isAdmin ? t('No review in progress: open one to have every access checked by the guardians.') : t('No review of your folders for now.'))
+              : t('No closed review yet.')}
+            actionLabel={isAdmin && tab === 'open' ? t('Open a review') : null}
+            actionIcon="bi-plus-lg"
+            onAction={openForm}
+          />
+        </div>
       {/each}
     </div>
   {/if}
@@ -263,6 +271,7 @@
   .rl__bad { color: var(--b2s-color-danger-strong); }
   .rl__tabs { justify-self: start; }
   .rl__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .rl__empty { grid-column: 1 / -1; }
   .rl__card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--b2s-color-border-soft); border-radius: 16px; background: #fff; }
   .rl__card header { display: flex; gap: 12px; align-items: flex-start; }
   .rl__card header > div { flex: 1; min-width: 0; }

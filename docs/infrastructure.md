@@ -1,13 +1,13 @@
 # Infrastructure
 
-Administration › Settings › **Infrastructure** (administrateurs de la plateforme).
+Administration › Réglages › **Infrastructure** (administrateurs de la plateforme).
 Cinq onglets : base de données, workers, Keycloak, planification, composants surveillés.
 Keycloak est décrit dans [keycloak.md](keycloak.md). L'état de la plateforme se consulte dans
-**Governance Jobs › Santé** (voir [observability.md](observability.md)).
+**Supervision › Santé** (voir [observability.md](observability.md)).
 
 ![Infrastructure : la base de données en service et les droits du compte de l'application](img/app-infrastructure.png)
 
-## Santé (Governance Jobs)
+## Santé (Supervision)
 
 État de chaque composant : opérationnel, dégradé (réponse en plus de 1,5 s ou partielle), en panne, inconnu
 (aucun résultat depuis trois intervalles du health check). Chaque ligne montre les derniers contrôles,
@@ -114,7 +114,7 @@ et les noms qui diffèrent de ceux par défaut) et des secrets podman (les mots 
 wizard d'installation. Tous les composants lisent les mêmes : core-service, le module 5S, `make deploy` et
 `make backup`.
 
-Settings › Infrastructure › Base de données l'affiche, en lecture seule :
+Réglages › Infrastructure › Base de données l'affiche, en lecture seule :
 - le serveur, sa version, la latence, les deux bases et leur nombre de tables (et celles qui manquent) ;
 - le compte de l'application et ses droits réels (`SHOW GRANTS`, sans le hachage du mot de passe), avec une alerte
   s'il peut modifier le schéma ; le compte de migration ;

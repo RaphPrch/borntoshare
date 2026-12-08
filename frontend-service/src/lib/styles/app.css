@@ -1769,36 +1769,46 @@ button.primary.ghost:hover {
   gap: 1rem;
 }
 
-/* Cards */
+/* Cards: the same card as the other screens (.v2-sec): white surface, soft border, large radius */
 .adv-card {
-  border: 1px solid var(--b2s-border);
-  border-radius: var(--b2s-radius);
-  background: var(--b2s-bg-panel);
-  box-shadow: var(--b2s-shadow);
+  border: 1px solid var(--b2s-color-border-soft);
+  border-radius: var(--b2s-radius-lg);
+  background: var(--b2s-color-surface);
+  box-shadow: var(--b2s-shadow-sm);
   overflow: hidden;
 }
 
 .adv-card .adv-card-header {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--b2s-border);
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--b2s-color-border-soft);
+}
+
+.adv-card .adv-card-header > .bi {
+  margin-top: 2px;
+  color: var(--b2s-accent);
+  font-size: 17px;
 }
 
 .adv-card .adv-card-header h2 {
-  font-size: var(--b2s-fs-lg);
   margin: 0;
+  color: var(--b2s-color-heading);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .adv-card .adv-card-header .muted {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--b2s-color-text-muted);
   font-size: var(--b2s-fs-md);
+  line-height: 1.45;
 }
 
 .adv-card .adv-card-body {
-  padding: 14px;
+  padding: 16px 20px 20px;
 }
 
 .adv-tone-warning .adv-card-header {

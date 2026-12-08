@@ -36,34 +36,34 @@ export function buildNav(ctx: NavContext): NavSection[] {
   const governance = ctx.features.includes('governance');
   const fives = ctx.features.includes('fives');
   const sections: NavSection[] = [
-    { key: 'workspace', label: 'Workspace', items: [
-      { href: '/dashboard', label: 'Dashboard', icon: 'bi-grid-1x2', also: ['/live'] },
+    { key: 'workspace', label: t('Workspace'), items: [
+      { href: '/dashboard', label: t('Dashboard'), icon: 'bi-grid-1x2', also: ['/live'] },
       // Questions on the folders, answered as lists to export (administrators and guardians); /pilot redirects here
-      ...(ctx.staff ? [{ href: '/assistant', label: 'Assistant', icon: 'bi-chat-square-text', also: ['/pilot'] }] : []),
+      ...(ctx.staff ? [{ href: '/assistant', label: t('Assistant'), icon: 'bi-chat-square-text', also: ['/pilot'] }] : []),
       // What waits for this person: requests to decide, reviews, alerts, recommendations, their own requests
-      { href: '/tasks', label: 'My Tasks', icon: 'bi-check2-square' }
+      { href: '/tasks', label: t('My Tasks'), icon: 'bi-check2-square' }
     ] },
     {
       key: 'governance',
-      label: 'Governance',
+      label: t('Governance'),
       items: [
         // Adding folders: the « + » of the folder list (no button in the top bar)
-        { href: '/storage-roots', label: 'Storage Roots', icon: 'bi-folder2-open' },
+        { href: '/storage-roots', label: t('Storage Roots'), icon: 'bi-folder2-open' },
         // Requests and (administrators, guardians) the access reviews
-        ...(governance ? [{ href: '/access-requests', label: 'Access Management', icon: 'bi-shield-check', also: ['/access-reviews'], count: ctx.pending,
+        ...(governance ? [{ href: '/access-requests', label: t('Access Management'), icon: 'bi-shield-check', also: ['/access-reviews'], count: ctx.pending,
             tabs: [{ href: '/access-requests', label: t('Requests'), menu: false },
               ...(ctx.staff ? [{ href: '/access-reviews', label: t('Reviews') }] : [])] }] : []),
         // One page: everything for an administrator (health, alerts, events, jobs), what concerns them for a guardian
         ...(ctx.admin
-          ? [{ href: '/observability', label: 'Governance Jobs', icon: 'bi-list-task', count: ctx.critical, danger: true }]
-          : ctx.staff ? [{ href: '/observability/mine', label: 'Governance Jobs', icon: 'bi-list-task' }] : []),
+          ? [{ href: '/observability', label: t('Governance Jobs'), icon: 'bi-list-task', count: ctx.critical, danger: true }]
+          : ctx.staff ? [{ href: '/observability/mine', label: t('Governance Jobs'), icon: 'bi-list-task' }] : []),
         // Automations of the governance (tags, alerts, scans… on a rule): administrators
-        ...(ctx.admin ? [{ href: '/policies', label: 'Policies', icon: 'bi-magic' }] : [])
+        ...(ctx.admin ? [{ href: '/policies', label: t('Policies'), icon: 'bi-magic' }] : [])
       ]
     },
     {
       key: 'intelligence',
-      label: 'Storage Intelligence',
+      label: t('Storage Intelligence'),
       // The 5S module (licensed and switched on) brings Explorer, Inventory and Analytics; the recommendations and
       // the cockpit of the data comes from the governance and stays without it
       items: ctx.staff
@@ -71,13 +71,13 @@ export function buildNav(ctx: NavContext): NavSection[] {
             ...(fives
               ? [
                   // Every page of one folder (content, 5S workshop, duplicates, rights to review, report) belongs to Explorer
-                  { href: '/five-s/explore', label: 'Explorer', icon: 'bi-columns-gap', also: ['/five-s/duplicates', '/five-s/access', '/five-s/report'] },
-                  { href: '/five-s/scanner', label: 'Inventory', icon: 'bi-list-ul' },
-                  { href: '/five-s', label: 'Analytics', icon: 'bi-bar-chart' }
+                  { href: '/five-s/explore', label: t('Explorer'), icon: 'bi-columns-gap', also: ['/five-s/duplicates', '/five-s/access', '/five-s/report'] },
+                  { href: '/five-s/scanner', label: t('Inventory'), icon: 'bi-list-ul' },
+                  { href: '/five-s', label: t('Analytics'), icon: 'bi-bar-chart' }
                 ]
               : []),
             // The cockpit of the data: the state now, what to handle, the storage map, the exposure, the reports
-            { href: '/insights', label: 'Insights & Recommendations', icon: 'bi-lightbulb', also: ['/reports'],
+            { href: '/insights', label: t('Insights & Recommendations'), icon: 'bi-lightbulb', also: ['/reports'],
               tabs: [{ href: '/insights', label: t('Overview'), menu: false },
                 { href: '/insights/recommendations', label: t('Recommendations') },
                 ...(ctx.admin ? [{ href: '/insights/topology', label: t('Topology') }] : []),
@@ -88,18 +88,18 @@ export function buildNav(ctx: NavContext): NavSection[] {
     },
     {
       key: 'administration',
-      label: 'Administration',
+      label: t('Administration'),
       items: ctx.admin
         ? [
             // Their configuration; their state is the Topology tab of Insights & Recommendations
-            { href: '/admin/storage-endpoints', label: 'Storage Endpoints', icon: 'bi-hdd-stack',
+            { href: '/admin/storage-endpoints', label: t('Storage Endpoints'), icon: 'bi-hdd-stack',
               action: { href: '/admin/storage-endpoints/new', label: t('Add a server'), icon: 'bi-plus-lg' } },
             // Zones: an entry of their own (no longer a tab of the servers)
-            { href: '/admin/zones', label: 'Zones', icon: 'bi-geo-alt',
+            { href: '/admin/zones', label: t('Zones'), icon: 'bi-geo-alt',
               action: { href: '/admin/zones/new', label: t('Add a zone'), icon: 'bi-plus-lg' } },
-            { href: '/admin/identity', label: 'Identity & Users', icon: 'bi-people', also: ['/admin/identity-sources'],
+            { href: '/admin/identity', label: t('Identity & Users'), icon: 'bi-people', also: ['/admin/identity-sources'],
               tabs: [{ href: '/admin/identity', label: t('Identities'), menu: false }, { href: '/admin/identity-sources', label: t('Directories') }] },
-            { href: '/admin/advanced-settings', label: 'Settings', icon: 'bi-sliders', also: ['/admin/tags'],
+            { href: '/admin/advanced-settings', label: t('Settings'), icon: 'bi-sliders', also: ['/admin/tags'],
               tabs: [{ href: '/admin/advanced-settings', label: t('Settings'), menu: false }, { href: '/admin/tags', label: t('Tags') }] }
           ]
         : []

@@ -90,13 +90,13 @@ s'identifie auprès du core par son propre jeton ([securite.md](docs/securite.md
 
 ### L'interface
 
-Un menu ☰ en haut à gauche, en quatre sections (la page garde toute la largeur) : **Workspace** (Dashboard avec le Journal du jour,
+Un menu ☰ en haut à gauche, en quatre sections (la page garde toute la largeur) : **Espace de travail** (Tableau de bord avec le Journal du jour,
 Assistant pour poser des questions sur les dossiers et exporter les réponses, ou poser / retirer un tag : « Ajoute le tag
-Confidentiel au dossier Finance », les dossiers visés sont listés et rien ne change avant « Appliquer » ; My Tasks, ce qui
-attend chacun : demandes à décider, revues, alertes, recommandations, ses demandes à suivre), **Governance** (Storage Roots,
-Access Management avec ses onglets Demandes, Revues et Explorateur, Governance Jobs, Policies), **Storage Intelligence** (Explorer, Inventory et Analytics du
-module 5S ; Insights & Recommendations, le poste de pilotage de la data en onglets — vue d'ensemble, recommandations, topologie, exposition, rapports —, qui reste sans le module) et **Administration** (Storage
-Endpoints, Zones, Identity & Users, Settings). Détail des écrans :
+Confidentiel au dossier Finance », les dossiers visés sont listés et rien ne change avant « Appliquer » ; Mes tâches, ce qui
+attend chacun : demandes à décider, revues, alertes, recommandations, ses demandes à suivre), **Gouvernance** (Dossiers,
+Gestion des accès avec ses onglets Demandes, Revues et Explorateur, Supervision, Politiques), **Analyse du stockage** (Explorateur, Inventaire et Analyses du
+module 5S ; Constats et recommandations, le poste de pilotage de la data en onglets — vue d'ensemble, recommandations, topologie, exposition, rapports —, qui reste sans le module) et **Administration** (Storage
+Endpoints, Zones, Identités et utilisateurs, Réglages). Détail des écrans :
 [frontend-service/README.md](frontend-service/README.md#écrans).
 
 ## Architecture
@@ -169,7 +169,7 @@ externe : BornToShare n'en installe ni n'en télécharge jamais aucun binaire.
 | Module 5S : écrans, installation depuis son dépôt | [docs/module-5s.md](docs/module-5s.md) |
 | Infrastructure : santé, planifications, workers, serveur injoignable | [docs/infrastructure.md](docs/infrastructure.md) |
 | SSO Keycloak | [docs/keycloak.md](docs/keycloak.md) |
-| Governance Jobs : alertes, événements, jobs, santé | [docs/observability.md](docs/observability.md) |
+| Supervision : alertes, événements, jobs, santé | [docs/observability.md](docs/observability.md) |
 | Pilote sur un AD Windows | [docs/pilote-windows.md](docs/pilote-windows.md) |
 | AD de test et tests de bout en bout | [docs/ad-lab.md](docs/ad-lab.md) |
 | Qualification de la V1 : lots, tests, limites connues | [docs/qualification-v1.md](docs/qualification-v1.md) |

@@ -111,8 +111,13 @@
               <span class="io__trend-h"><small>{t(trend.label)}</small>
                 {#if verdict}<span class={`v2-tag is-${verdict === 'better' ? 'ok' : verdict === 'worse' ? 'warn' : 'mut'}`}>{showDelta(trend)}</span>{/if}</span>
               <b>{show(trend, trend.last)}</b>
-              <Sparkline points={trend.points} width={150} height={30} goodWhen={trend.goodWhen}
-                title={t('{label}: {from} → {to}', { label: t(trend.label), from: show(trend, trend.points[0] ?? null), to: show(trend, trend.last) })} />
+              {#if trend.points.length >= 2}
+                <Sparkline points={trend.points} width={150} height={30} goodWhen={trend.goodWhen}
+                  title={t('{label}: {from} → {to}', { label: t(trend.label), from: show(trend, trend.points[0] ?? null), to: show(trend, trend.last) })} />
+              {:else}
+                <!-- One snapshot only: no line yet, the card keeps its height -->
+                <small class="io__trend-none">{t('Trend from the next snapshot')}</small>
+              {/if}
             </a>
           {/each}
         </div>
@@ -140,6 +145,7 @@
   .io__ring b { display: block; font-size: 14px; }
   .io__ring small { color: var(--b2s-color-text-muted); font-size: 12px; }
   .io__trends { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .io__trend-none { display: flex; align-items: flex-end; height: 30px; color: var(--b2s-color-text-muted); font-size: var(--b2s-fs-xs); }
   .io__trend { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--b2s-color-border-soft); border-radius: var(--b2s-radius-md);
     color: inherit; text-decoration: none; }
   .io__trend:hover, .io__trend:focus-visible { border-color: var(--b2s-accent-border); }

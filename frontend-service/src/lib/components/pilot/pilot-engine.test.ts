@@ -153,3 +153,18 @@ console.log('assistant: ok');
   assert.equal(reviews.rows[0][1].text, '6');
   assert.ok(pilotExamples(false).includes('Demandes en retard'));
 }
+
+// The examples are written with this installation's names; one whose name is missing is not offered
+{
+  const { pilotNames } = await import('./pilot-engine');
+  const names = pilotNames([
+    { storage_root_name: 'Recette CORP', storage_endpoint_name: 'DFS01' },
+    { storage_root_name: 'Archives', storage_endpoint_name: 'DFS01' }
+  ]);
+  assert.deepEqual(names, { folder: 'Archives', other: 'Recette CORP', server: 'DFS01' });
+  const written = pilotExamples(false, names);
+  assert.ok(written.includes('Dossiers du serveur DFS01') && written.includes('Exporte-moi tous les utilisateurs du dossier Archives'));
+  assert.ok(!written.some((text) => text.includes('{') || text.includes('FILER01')));
+  const generic = pilotExamples(false, {});
+  assert.ok(generic.includes('Dossiers sans gardien') && !generic.some((text) => text.includes('serveur') || text.includes('{')));
+}

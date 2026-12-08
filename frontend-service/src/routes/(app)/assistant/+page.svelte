@@ -9,7 +9,7 @@
   import { reportUiError } from '#lib/errors/report.ts';
   import { copyText } from '#lib/utils/clipboard.ts';
   import { dur, MOTION } from '#lib/utils/motion.ts';
-  import { applyPilotAction, askPilot, pilotExamples, type PilotAnswer, type PilotCell } from '#lib/components/pilot/pilot-engine.ts';
+  import { applyPilotAction, askPilot, loadPilotNames, pilotExamples, type PilotAnswer, type PilotCell, type PilotNames } from '#lib/components/pilot/pilot-engine.ts';
   import { fivesEnabled } from '#lib/utils/features.ts';
 
   /**
@@ -28,7 +28,10 @@
   const PREVIEW = 12;
   // Shown at most once unfolded: a list of thousands of accesses stays readable, the export holds every line
   const SHOWN_MAX = 500;
-  let examples = $derived(pilotExamples($fivesEnabled));
+  // The examples are written with the names of this installation (its folders, its main server)
+  let names = $state<PilotNames>({});
+  let examples = $derived(pilotExamples($fivesEnabled, names));
+  onMount(() => { loadPilotNames(fetch).then((found) => (names = found)); });
   let expanded = $state<Record<number, boolean>>({});
 
   async function ask(question: string) {
@@ -83,7 +86,7 @@
     <h1 class="visually-hidden">Assistant</h1>
     <form class="pl-ask" onsubmit={(event) => { event.preventDefault(); void ask(draft); }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-      <input type="text" bind:value={draft} placeholder={t('Export all the users of the folder Finance…')} aria-label={t('Your question')} disabled={busy} />
+      <input type="text" bind:value={draft} placeholder={examples[0] ? `${examples[0]}…` : t('Ask a question on the folders…')} aria-label={t('Your question')} disabled={busy} />
       <button type="submit" class="b2s-btn b2s-btn-primary" disabled={busy || !draft.trim()}>{busy ? t('Searching…') : t('Ask')}</button>
     </form>
     <div class="pl-sugs">

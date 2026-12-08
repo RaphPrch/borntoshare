@@ -1,6 +1,6 @@
 # Notifications par e-mail
 
-Administration › Settings › **Notifications** (administrateurs). Les e-mails partent en arrière-plan, depuis core-service,
+Administration › Réglages › **Notifications** (administrateurs). Les e-mails partent en arrière-plan, depuis core-service,
 par le serveur SMTP réglé ici. Un même message n'est jamais envoyé deux fois (clé unique, table `notification_log`,
 avec l'état « envoyé » ou « échec » et la raison).
 
@@ -68,7 +68,7 @@ l'arrête. Jamais en production.
 ## Destinataires
 
 Les adresses sont celles des identités. Pour un compte de l'annuaire, elle est reprise de l'attribut `mail` de l'AD
-quand l'identité est importée (Identity & Users › Identités › Créer › Utilisateur de l'annuaire, ou un nouvel import du même compte).
+quand l'identité est importée (Identités et utilisateurs › Identités › Créer › Utilisateur de l'annuaire, ou un nouvel import du même compte).
 Un gardien sans adresse ne reçoit rien : la liste des destinataires est vide et rien n'est envoyé.
 
 ## Rapport mensuel

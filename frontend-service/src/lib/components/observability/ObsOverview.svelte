@@ -6,7 +6,7 @@
   import { CATEGORIES } from '#lib/utils/infrastructure.ts';
   import { jobStatusLabel, jobStatusVariant, jobTypeLabel } from '#lib/utils/jobs.ts';
   import type { ObsOverview } from '#lib/api/observability.ts';
-  import { alertMessage } from '#lib/mappers/storage-root-alerts.mapper.ts';
+  import { alertMessage, alertTitle } from '#lib/mappers/storage-root-alerts.mapper.ts';
   import type { StatusVariant } from '#lib/utils/status.ts';
 
   
@@ -161,7 +161,7 @@
             <a class="row-link" href={tabHref('alerts', { q: group.alert_type })}>
               <StatusBadge compact variant={SEVERITY_VARIANT[group.severity] ?? 'muted'} label={severityLabel(group.severity)} />
               <span class="row-main">
-                <strong>{t(group.title)}</strong>
+                <strong>{alertTitle({ title: group.title, alert_type: group.alert_type })}</strong>
                 <small>
                   {#if group.scope_count}{group.scopes.join(', ')}{group.scope_count > group.scopes.length ? ` +${group.scope_count - group.scopes.length}` : ''}{' · '}{/if}{alertMessage({ message: group.example })}
                 </small>

@@ -1,6 +1,6 @@
 # Revues des accès
 
-Governance › Access Management › **Revues** (`/access-reviews`). Une campagne fait vérifier, à un moment donné, chaque
+Gouvernance › Gestion des accès › **Revues** (`/access-reviews`). Une campagne fait vérifier, à un moment donné, chaque
 accès aux dossiers gouvernés par leurs gardiens ; la revue close est la preuve du contrôle (ISO 27001, NIS2).
 
 ## Déroulement
