@@ -79,10 +79,6 @@
   border-bottom: none;
 }
 
-.b2s-table__empty {
-  color: var(--b2s-muted, var(--b2s-color-text-muted));
-}
-
 .b2s-status {
   display: inline-flex;
   align-items: center;

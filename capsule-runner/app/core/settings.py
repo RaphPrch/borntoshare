@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from b2s_common.version import VERSION
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -46,4 +47,4 @@ CERTS_DIR = "/etc/b2s/certs"
 AGENT_TLS_CERT: str | None = f"{CERTS_DIR}/agent.crt" if os.path.isfile(f"{CERTS_DIR}/agent.crt") and os.path.isfile(f"{CERTS_DIR}/agent.key") else None
 AGENT_TLS_KEY: str | None = f"{CERTS_DIR}/agent.key" if AGENT_TLS_CERT else None
 AGENT_PORT: int = 8443 if AGENT_TLS_CERT else 8080
-APP_VERSION: str = (_env("APP_VERSION", "v1") or "v1").strip()
+APP_VERSION: str = (_env("APP_VERSION", VERSION) or VERSION).strip()

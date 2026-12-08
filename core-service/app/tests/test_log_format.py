@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 
-from app.core.log_format import ServiceFormatter
+from b2s_common.log_format import ServiceFormatter
 
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def _record(**extra) -> logging.LogRecord:
@@ -48,9 +46,3 @@ def test_an_exception_is_kept_in_json() -> None:
         record = logging.LogRecord("core.x", logging.ERROR, __file__, 1, "FAILED", (), sys.exc_info())
     entry = json.loads(ServiceFormatter("core-service", "CORE", as_json=True).format(record))
     assert "RuntimeError: boom" in entry["exception"]
-
-
-def test_the_three_services_have_the_same_formatter() -> None:
-    reference = (ROOT / "core-service/app/core/log_format.py").read_text()
-    for service in ("auth-service", "capsule-runner"):
-        assert (ROOT / service / "app/core/log_format.py").read_text() == reference, service

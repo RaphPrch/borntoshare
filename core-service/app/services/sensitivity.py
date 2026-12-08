@@ -500,16 +500,6 @@ def file_groups_by_root(db: Session, storage_root_ids: list[int]) -> dict[int, d
     return out
 
 
-def password_files_by_root(db: Session, storage_root_ids: list[int]) -> dict[int, int]:
-    """Files holding passwords per scanned folder: « est:mot-de-passe »."""
-    return files_by_root(db, storage_root_ids, PASSWORD_CATEGORIES)
-
-
-def key_files_by_root(db: Session, storage_root_ids: list[int]) -> dict[int, int]:
-    """Private keys and API keys or tokens per scanned folder: « est:cle-ou-jeton »."""
-    return files_by_root(db, storage_root_ids, KEY_CATEGORIES)
-
-
 # A folder too big for one pass is read pass after pass, by itself, until its content is read through
 MAX_PASSES = 1000
 

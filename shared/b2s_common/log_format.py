@@ -2,7 +2,7 @@
 
 Both carry the context passed with extra= (storage_root_id, job_id, error_code…) and the id of the request being
 served; the value of a key that names a secret (password, token, secret, cookie…) is masked.
-The same file is in core-service, auth-service and capsule-runner (checked by a test of core-service).
+Shared by core-service, auth-service and capsule-runner (b2s_common).
 """
 from __future__ import annotations
 

@@ -6,6 +6,8 @@ from functools import lru_cache
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from b2s_common.version import VERSION
+
 
 class Settings(BaseSettings):
     """
@@ -19,7 +21,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     SERVICE_NAME: str = "core-service"
     API_PREFIX: str = "/api"
-    APP_VERSION: str = "0.1.0"
+    APP_VERSION: str = VERSION
 
     # One token shared by every service (X-Internal-Token)
     INTERNAL_TOKEN: str = Field(min_length=1)

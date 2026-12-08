@@ -11,6 +11,7 @@ import time
 from typing import Any
 
 import httpx
+from b2s_common.version import VERSION
 
 TIMEOUT = 10
 _IMPACT = {"critical": ("1", "1"), "high": ("2", "2"), "warning": ("3", "3"), "info": ("3", "3")}
@@ -84,7 +85,7 @@ def otel_resource(config: dict[str, Any], service: str = "core-service") -> dict
         "service.namespace": config.get("service_namespace") or "borntoshare",
         "deployment.environment": config.get("environment") or "production",
         "host.name": socket.gethostname(),
-        "service.version": os.getenv("APP_VERSION", ""),
+        "service.version": os.getenv("APP_VERSION") or VERSION,
     }
     return {"attributes": [{"key": key, "value": {"stringValue": str(value)}} for key, value in attributes.items() if value]}
 

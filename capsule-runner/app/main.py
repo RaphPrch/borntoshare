@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.core import settings
 from app.core.api_envelope import ok_data
-from app.core.log_format import ServiceFormatter, use_on
+from b2s_common.log_format import ServiceFormatter, use_on
 
 
 
