@@ -4,7 +4,7 @@ import contextvars
 import logging
 
 from app.core.config import get_settings
-from app.core.log_format import ServiceFormatter
+from b2s_common.log_format import ServiceFormatter
 
 
 _DEFAULT_SERVICE = "core-service"

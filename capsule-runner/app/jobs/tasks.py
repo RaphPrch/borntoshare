@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from app.core.log_format import ServiceFormatter, use_on
+from b2s_common.log_format import ServiceFormatter, use_on
 from app.shared.b2s_job_contracts.actors import (
     run_acl_job,
     run_identity_job,

@@ -5,7 +5,7 @@ import logging
 from typing import Final
 
 from app.core.config import get_settings
-from app.core.log_format import ServiceFormatter, use_on
+from b2s_common.log_format import ServiceFormatter, use_on
 
 # -----------------------------------------------------------
 # Log level normalization
