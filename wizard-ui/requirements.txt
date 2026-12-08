@@ -1,8 +1,8 @@
 # wizard-ui — runtime dependencies (Python 3.14)
 # Pinned: the same library has the same version in every service. Update them together.
-fastapi==0.165.0
+fastapi==0.165.1
 uvicorn[standard]==0.55.0
 pydantic==2.14.4
 psycopg2-binary==2.9.13
-bcrypt==5.0.0
-cryptography==50.0.2
+bcrypt==5.1.0
+cryptography==51.0.1
