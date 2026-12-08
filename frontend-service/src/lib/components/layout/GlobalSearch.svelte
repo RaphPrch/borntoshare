@@ -203,9 +203,7 @@
       select(results[activeIndex]);
     }
   }
-  const MENU_NAMES = new Set(['Dashboard', 'Assistant', 'My Tasks', 'Storage Roots', 'Access Management', 'Governance Jobs', 'Policies', 'Explorer',
-    'Inventory', 'Analytics', 'Insights & Recommendations', 'Storage Endpoints', 'Zones', 'Identity & Users', 'Settings']);
-  // Pages are translated when read (except the names of the menu)
+  // Pages are translated when read, the names of the menu too (as in the menu)
   let pages = $derived([
     { title: 'Dashboard', href: '/dashboard', icon: 'bi-speedometer2', show: true },
     { title: 'My Tasks', href: '/tasks', icon: 'bi-check2-square', show: true },
@@ -221,7 +219,7 @@
   ]
     .filter((page) => page.show)
     // The names of the menu are product names, the same in both languages; the other pages are translated
-    .map((page): Result => ({ group: t('Pages'), label: MENU_NAMES.has(page.title) ? page.title : t(page.title), detail: '', href: page.href, icon: page.icon ?? 'bi-file-earmark' })));
+    .map((page): Result => ({ group: t('Pages'), label: t(page.title), detail: '', href: page.href, icon: page.icon ?? 'bi-file-earmark' })));
   // ---- actions: the palette acts, not only navigates ----
   let baseActions = $derived([
     // An installation for the 5S only takes no access request

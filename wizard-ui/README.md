@@ -43,7 +43,7 @@ Le wizard s'ouvre sur la façon d'installer, puis n'affiche que les étapes util
 | Bases et comptes SQL | `DB_NAME`, `LOGGING_DB_NAME`, comptes de l'application (`DB_USER`) et des migrations (`DB_MIGRATE_USER`) ; une base qui a déjà des tables est gardée sur confirmation |
 | Interface | En conteneurs : adresse publique et port publié. Sinon : nom d'hôte, port HTTPS, certificat et clé |
 | Réseau entre les serveurs | (annexe) ce serveur vu de l'annexe, ports de l'authentification, du core et du 5S, « Vérifier depuis l'annexe » |
-| Modules | Gouvernance des accès (incluse), 5S (clé de licence vérifiée hors ligne, `FIVES_DB_NAME`, `FIVES_DB_USER`, inventaire sur ce serveur ou sur le serveur de la base), messagerie, syslog. 5S seul : la gouvernance reste éteinte (aucune demande d'accès, rien créé dans l'annuaire) ; elle se rallume dans Settings › Fonctionnalités |
+| Modules | Gouvernance des accès (incluse), 5S (clé de licence vérifiée hors ligne, `FIVES_DB_NAME`, `FIVES_DB_USER`, inventaire sur ce serveur ou sur le serveur de la base), messagerie, syslog. 5S seul : la gouvernance reste éteinte (aucune demande d'accès, rien créé dans l'annuaire) ; elle se rallume dans Réglages › Fonctionnalités |
 | Messagerie, Syslog | (si choisis) serveur et envoi de test ; « Passer » les laisse aux Réglages avancés |
 | Administrateur | Identifiant, e-mail (facultatif) et mot de passe **provisoire** du premier compte local : il est à changer à la première connexion |
 | Ce qui va être installé | Récapitulatif serveur par serveur |

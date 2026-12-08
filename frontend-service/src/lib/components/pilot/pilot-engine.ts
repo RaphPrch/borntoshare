@@ -40,12 +40,13 @@ const slug = (value: string) => fold(value).replace(/[^a-z0-9]+/g, '_').replace(
 const size = (row: Root) => num(row.content_size_bytes ?? row.estimated_size_bytes);
 const rootLink = (row: Root) => ({ label: name(row), href: `/storage-roots?selected=${row.storage_root_id}` });
 
+// {folder}, {other} and {server} are names of this installation (pilotNames): an example whose name is missing is left out
 const EXAMPLES: Array<{ text: string; fives?: true }> = [
-  { text: 'Exporte-moi tous les utilisateurs du dossier Finance' },
+  { text: 'Exporte-moi tous les utilisateurs du dossier {folder}' },
   { text: 'Exporte-moi les utilisateurs avec le nombre de dossiers dont ils sont responsables' },
   { text: 'Exporte-moi les gardiens dont les données sont sensibles' },
   { text: 'Exporte-moi les utilisateurs qui accèdent à des données sensibles' },
-  { text: 'Quels groupes donnent accès au dossier RH ?' },
+  { text: 'Quels groupes donnent accès au dossier {other} ?' },
   { text: 'Quels dossiers contiennent des mots de passe ?' },
   { text: 'Fichiers sensibles ouverts à tous' },
   { text: 'Quotas au-delà de 85 %' },
@@ -53,22 +54,53 @@ const EXAMPLES: Array<{ text: string; fives?: true }> = [
   { text: 'Dossiers sans gardien' },
   { text: 'Dossiers sans suppléant' },
   { text: 'Les 10 plus gros dossiers' },
-  { text: 'Dossiers du serveur FILER01' },
+  { text: 'Dossiers du serveur {server}' },
   { text: 'Demandes en retard' },
   { text: 'Accès qui expirent cette semaine' },
   { text: 'Revues d’accès à traiter' },
   { text: 'Doublons à libérer', fives: true },
   { text: 'Données froides depuis plus d’un an', fives: true },
   { text: 'Dossiers avec des droits à revoir', fives: true },
-  { text: 'Fichiers du propriétaire CORP\\jane', fives: true },
   { text: 'Fichiers pdf de plus de 100 Mo', fives: true },
-  { text: 'Ajoute le tag Confidentiel au dossier Finance' },
-  { text: 'Retire le tag Archive des dossiers du serveur FILER01' }
+  { text: 'Ajoute le tag Confidentiel au dossier {folder}' },
+  { text: 'Retire le tag Archive des dossiers du serveur {server}' }
 ];
 
-/** The examples offered: those of the 5S module only when it is active. */
-export function pilotExamples(fives: boolean): string[] {
-  return EXAMPLES.filter((example) => fives || !example.fives).map((example) => example.text);
+/** Names of this installation the examples are written with: a folder, another one, a server. */
+export type PilotNames = { folder?: string; other?: string; server?: string };
+
+/** The names to write the examples with, from the folders BornToShare governs (none yet: generic examples only). */
+export function pilotNames(roots: Root[]): PilotNames {
+  const folders = [...new Set(roots.map((row) => String(row.storage_root_name ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  const servers = new Map<string, number>();
+  for (const row of roots) {
+    const server = String(row.storage_endpoint_name ?? '').trim();
+    if (/^[\w.-]+$/.test(server)) servers.set(server, (servers.get(server) ?? 0) + 1);
+  }
+  const server = [...servers.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { folder: folders[0], other: folders[1] ?? folders[0], server };
+}
+
+/** The examples offered: those of the 5S module only when it is active, written with this installation's names. */
+export function pilotExamples(fives: boolean, names: PilotNames = {}): string[] {
+  const out: string[] = [];
+  for (const example of EXAMPLES) {
+    if (example.fives && !fives) continue;
+    let missing = false;
+    const text = example.text.replace(/\{(folder|other|server)\}/g, (_, key: keyof PilotNames) => {
+      const value = names[key];
+      if (!value) missing = true;
+      return value ?? '';
+    });
+    if (!missing) out.push(text);
+  }
+  return out;
+}
+
+/** The folders of this installation, to write the examples with (an empty list on an error: generic examples). */
+export async function loadPilotNames(fetchFn: FetchLike): Promise<PilotNames> {
+  return pilotNames(await apiGetList<Root>(fetchFn, '/storage-roots/context').catch(() => [] as Root[]));
 }
 
 // The questions only the 5S module answers: its file inventory, its fingerprints (duplicates), the age of the data,

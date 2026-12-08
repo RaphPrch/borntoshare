@@ -2,7 +2,7 @@
 
 Module sous licence (activé par le wizard, étape « Licence et modules ») : il mesure les dossiers gouvernés sur
 leurs serveurs de fichiers et note leur tenue selon les **5S** (Trier, Ranger, Nettoyer, Standardiser, Maintenir).
-Ses écrans forment la section **Storage Intelligence** du menu (administrateurs et gardiens).
+Ses écrans forment la section **Analyse du stockage** du menu (administrateurs et gardiens).
 
 Le code du module (`fives-service`, `fives-scanner`, ses paquets SQL `wizard-ui/backend/app/sql/fives*`) est
 livré sous licence dans un **dépôt privé à part** (`b2s-fives-module`) et n'est pas versionné ici : ces chemins sont
@@ -55,30 +55,30 @@ Le module est utilisable quand trois conditions sont réunies : une licence vali
 « activé » (Réglages › Licence et modules) et son conteneur qui répond avec ses bases (`/health`, vérifié au plus
 toutes les 30 s). Sinon, partout dans l'application :
 
-- la section **Storage Intelligence** disparaît du menu, et les pages 5S disparaissent de la recherche ⌘K ;
+- la section **Analyse du stockage** disparaît du menu, et les pages 5S disparaissent de la recherche ⌘K ;
 - les pages `/five-s/*` et les rapports `fives-*` affichent « Le module 5S n'est pas actif », sans appeler le
   module. L'administrateur y voit la raison (pas de licence valide, désactivé, ne répond pas) et un lien vers les
   réglages ;
 - dans les autres écrans, les entrées 5S sont masquées : onglets « Stockage · 5S » et « Sensibilité » d'un dossier,
-  « Explorer le contenu », recherche de secrets (unitaire et groupée), liens vers l'Explorer ;
+  « Explorer le contenu », recherche de secrets (unitaire et groupée), liens vers l'Explorateur ;
 - côté serveur, le module refuse ses propres routes (`FEATURE_DISABLED`). Le core refuse la recherche de secrets et
   l'exclusion d'un fichier sensible (403). Les politiques n'envoient plus de recherche de secrets. La mesure d'un
   dossier passe par le worker du core.
 
 ## Écrans
 
-| Menu Storage Intelligence | Contenu |
+| Menu Analyse du stockage | Contenu |
 |---|---|
-| Explorer (`/five-s/explore`) | à gauche, l'**arborescence** du parc (zones › serveurs › dossiers mesurés, puis les sous-dossiers du dossier ouvert), toujours présente ; à droite, le **tableau** de la portée choisie : volume et courbe des dernières mesures, place prise par les doublons, fichiers sensibles, dernière mesure, score ; filtres (score sous 60, fichiers sensibles, doublons, en croissance, pas mesuré depuis 30 jours), tri, sélection (mesurer, analyser la sensibilité, exporter). Recherche de fichiers dans tous les dossiers mesurés : un résultat ouvre son dossier avec le fichier choisi |
+| Explorateur (`/five-s/explore`) | à gauche, l'**arborescence** du parc (zones › serveurs › dossiers mesurés, puis les sous-dossiers du dossier ouvert), toujours présente ; à droite, le **tableau** de la portée choisie : volume et courbe des dernières mesures, place prise par les doublons, fichiers sensibles, dernière mesure, score ; filtres (score sous 60, fichiers sensibles, doublons, en croissance, pas mesuré depuis 30 jours), tri, sélection (mesurer, analyser la sensibilité, exporter). Recherche de fichiers dans tous les dossiers mesurés : un résultat ouvre son dossier avec le fichier choisi |
 | Contenu et Atelier 5S (`/five-s/explore/<dossier>`) | fiche d'un dossier en onglets (Contenu, Atelier 5S, Doublons, Droits à revoir, Rapport) ; ses sous-dossiers dans l'arborescence de gauche, le contenu au centre (dates, ancienneté, droits, doublons) ; à droite la fiche du sous-dossier (historique, ACL, chaîne d'héritage, actions) ou, au clic sur un fichier, la **fiche du fichier** (pourquoi il est signalé, ses copies, qui peut l'ouvrir) ; atelier des 5 piliers avec la tendance des scores. Juste après une première mesure, la page suit le scanner et affiche l'arborescence dès qu'elle arrive |
 | Droits à revoir (`/five-s/access/<dossier>`) | tous les sous-dossiers à regarder : SID orphelin, écriture pour toute l'entreprise, contrôle total, droits posés à la main, héritage rompu ; « qui y a accès et pourquoi » pour celui qu'on choisit |
 | Doublons (`/five-s/duplicates/<dossier>`) | groupes de fichiers identiques (empreinte), filtre par sous-dossier, décision par groupe |
-| Inventory (`/five-s/scanner`) | bandeau du scanner, puis trois onglets : **Scans** (file et parcours en cours), **Dossiers** (inventaire par dossier, mesure des jamais mesurés, clic droit : fiche, explorer, mesurer, annuler), **Quarantaine** (copies et dossiers archivés de tous les dossiers, filtres, restauration, durée de purge), **Réglages** (administrateurs : fréquence, parcours complet, scans simultanés par serveur, empreintes par morceau, propriétaires des fichiers, purge) |
-| Analytics (`/five-s`) | score de chaque dossier sur 100, par pilier, sur tout le parc ou une branche de l'arborescence ; « Quoi faire d'abord » : les actions qui relèvent le plus de dossiers |
+| Inventaire (`/five-s/scanner`) | bandeau du scanner, puis trois onglets : **Scans** (file et parcours en cours), **Dossiers** (inventaire par dossier, mesure des jamais mesurés, clic droit : fiche, explorer, mesurer, annuler), **Quarantaine** (copies et dossiers archivés de tous les dossiers, filtres, restauration, durée de purge), **Réglages** (administrateurs : fréquence, parcours complet, scans simultanés par serveur, empreintes par morceau, propriétaires des fichiers, purge) |
+| Analyses (`/five-s`) | score de chaque dossier sur 100, par pilier, sur tout le parc ou une branche de l'arborescence ; « Quoi faire d'abord » : les actions qui relèvent le plus de dossiers |
 | Rapport (`/five-s/report/<dossier>`), avec « Depuis la mesure précédente » : dossiers apparus et disparus, ceux qui ont grossi ou diminué, droits et héritage modifiés | volumes, âges, types, et les trois mesures précédentes, rétablissables |
 
-Dans l'Explorer, chaque fichier montre sa taille, sa création, sa dernière modification, son dernier accès
-(indicatif), son extension, son propriétaire NTFS si l'administrateur l'a demandé (Inventory › Réglages : une
+Dans l'Explorateur, chaque fichier montre sa taille, sa création, sa dernière modification, son dernier accès
+(indicatif), son extension, son propriétaire NTFS si l'administrateur l'a demandé (Inventaire › Réglages : une
 lecture de plus par fichier, désactivée par défaut) et la marque « Sensible » quand l'analyse de sensibilité du
 Core l'a relevé. La fiche d'un sous-dossier dit **qui y a accès et pourquoi** : chaque entrée de ses droits est
 résolue par le Core avec son annuaire (groupe et ses membres, groupes imbriqués compris ; compte ; comptes système ;
@@ -87,7 +87,7 @@ les droits excessifs (écriture pour toute l'entreprise, contrôle total hors ad
 SID orphelin, refus) et ce que le dossier change par rapport à son parent. Le module ne garde aucune identité : il
 envoie les droits lus au Core (`POST /internal/modules/fives/folder-access`).
 
-La fiche d'un dossier (Governance › Storage Roots) résume aussi le module dans son onglet **Stockage · 5S**, et
+La fiche d'un dossier (Gouvernance › Dossiers) résume aussi le module dans son onglet **Stockage · 5S**, et
 L'Assistant répond aux questions de volume (dossiers jamais mesurés, données froides, doublons, quotas).
 
 ## Actions
@@ -101,7 +101,7 @@ au **journal d'audit chaîné du Core** ; si le journal ne peut pas l'enregistre
 |---|---|---|
 | Écarter des doublons | les copies vont en **quarantaine** (`_B2S_Quarantaine\<date>\…` sur le même partage) | juste avant le déplacement, sur le serveur : SHA-256 **complet** de la copie et de la copie gardée, comparés ; taille et date de modification égales à celles de la mesure ; vérifiée de nouveau une fois déplacée (remise en place si elle a changé) ; confirmation au-delà de 50 Go ; rien n'est écrasé |
 | Restaurer | la copie ou le dossier revient à sa place | refusé si quelque chose occupe la place ; signale une copie modifiée en quarantaine |
-| Purger la quarantaine | suppression définitive des copies | **désactivée par défaut** ; un administrateur choisit un délai (Inventory › Réglages) ; empreinte vérifiée avant suppression |
+| Purger la quarantaine | suppression définitive des copies | **désactivée par défaut** ; un administrateur choisit un délai (Inventaire › Réglages) ; empreinte vérifiée avant suppression |
 | Archiver un dossier | il part dans `_B2S_Archives\<date>\<chemin>` | jamais purgé ; restaurable |
 | Rétablir l'héritage d'un sous-dossier | réactive l'héritage NTFS et retire les entrées en double | administrateurs ; chemin limité à l'intérieur du dossier gouverné |
 
@@ -111,7 +111,7 @@ générique) et par le script PowerShell, sur les chemins complets résolus, ava
 ## Fiabilité des mesures
 
 - **Complète, partielle ou échantillonnée** : chaque mesure le dit, avec ses raisons et les dossiers concernés
-  (Explorer, Inventory, fiche du dossier). Partielle : liste de fichiers coupée (300 000 par morceau), plus de
+  (Explorateur, Inventaire, fiche du dossier). Partielle : liste de fichiers coupée (300 000 par morceau), plus de
   50 000 dossiers ou ACL dans un morceau, dossiers illisibles, droits illisibles, morceau illisible (sa mesure
   précédente est gardée). Échantillonnée : doublons cherchés sur une partie des fichiers de même taille
   (`hash_files_max`) ou empreintes encore en cours. Les doublons **entre** dossiers sont toujours une estimation
@@ -129,7 +129,7 @@ générique) et par le script PowerShell, sur les chemins complets résolus, ava
   relancés (2, 5, 15, 30, 60 s).
 - `make deploy` refuse de redémarrer le module pendant un parcours (`FORCE=1` pour passer outre).
 - Schéma : fives-service et fives-scanner vérifient toutes les tables et colonnes des paquets SQL du module. Tant
-  qu'il en manque, le service répond 503 `SCHEMA_NOT_READY` (l'écran Settings › Fonctionnalités dit lesquelles) et
+  qu'il en manque, le service répond 503 `SCHEMA_NOT_READY` (l'écran Réglages › Fonctionnalités dit lesquelles) et
   le scanner ne prend ni scan ni déplacement.
 
 Le compte du serveur de fichiers doit pouvoir ouvrir une session WinRM en Kerberos et lire tout le dossier : voir

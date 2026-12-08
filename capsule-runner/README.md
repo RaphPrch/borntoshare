@@ -52,7 +52,7 @@ Les scripts PowerShell restent courts (la ligne de commande de WinRM est limité
 ## Variables
 
 `INTERNAL_TOKEN`, `B2S_SERVICE_TOKEN` (`B2S_TOKEN_CAPSULE`, créé par `make deploy` : core-service n'ouvre au worker que
-ses routes), `B2S_WORKER_NAME` (son nom dans Governance Jobs), `CAPSULE_BROKER_URL`, `RUNNER_MAX_SCOPE` (`read` ou `write`). Certificats de l'agent :
+ses routes), `B2S_WORKER_NAME` (son nom dans Supervision), `CAPSULE_BROKER_URL`, `RUNNER_MAX_SCOPE` (`read` ou `write`). Certificats de l'agent :
 [certs/README.md](certs/README.md).
 
 ## Tests

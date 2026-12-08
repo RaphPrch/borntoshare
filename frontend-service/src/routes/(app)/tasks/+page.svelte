@@ -17,6 +17,7 @@
   import { percent } from '#lib/utils/ring.ts';
   import { t } from '#lib/i18n/index.ts';
   import { accessRequestId, accessRequestRequesterName, accessRequestTargetLabel } from '#lib/mappers/access-requests.mapper.ts';
+  import { alertMessage, alertTitle } from '#lib/mappers/storage-root-alerts.mapper.ts';
   import { governanceEnabled } from '#lib/utils/features.ts';
   import { formatDate } from '#lib/utils/format.ts';
 
@@ -124,7 +125,7 @@
           <ul class="v2-feed">
             {#each alerts.slice(0, SHOWN) as alert (alert.id ?? alert.alert_key)}
               <li><a class="v2-fi" href={alert.storage_root_id ? `/storage-roots?selected=${alert.storage_root_id}` : nav.canSeeObservability ? '/observability?tab=alerts' : '/storage-roots?q=est:alerte'}>
-                <div class="v2-fi__t"><b>{alert.title ?? alert.alert_type}</b>{#if alert.message}<small>{alert.message}</small>{/if}</div>
+                <div class="v2-fi__t"><b>{alertTitle(alert)}</b>{#if alert.message}<small>{alertMessage(alert)}</small>{/if}</div>
                 <span class="v2-fi__r"><span class={`v2-tag is-${SEVERITY_TONE[String(alert.severity)] ?? 'mut'}`}>{severityLabel(alert.severity)}</span>
                   {#if alert.last_seen_at}<small><RelativeTime value={alert.last_seen_at} /></small>{/if}</span>
               </a></li>
