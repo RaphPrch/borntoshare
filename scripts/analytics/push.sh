@@ -95,12 +95,9 @@ TimeoutStartSec=120
 WantedBy=default.target
 UNIT
 remote 'systemctl --user daemon-reload && systemctl --user restart fives-analytics.service'
-for _ in $(seq 1 30); do
-  if curl -sf --cacert "$CERTS/ca.pem" "https://$HOST:$PORT/health" >/dev/null; then
-    echo "  fives-analytics : https://$HOST:$PORT en service (certificat vérifié)"
-    exit 0
-  fi
-  sleep 2
-done
+if wait_http "https://$HOST:$PORT/health" 30 2 --cacert "$CERTS/ca.pem"; then
+  echo "  fives-analytics : https://$HOST:$PORT en service (certificat vérifié)"
+  exit 0
+fi
 echo "fives-analytics ne répond pas sur https://$HOST:$PORT : « journalctl --user -u fives-analytics » sur $HOST (compte $USER_NAME), pare-feu (port $PORT)" >&2
 exit 1

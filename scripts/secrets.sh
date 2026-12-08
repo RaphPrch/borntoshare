@@ -53,16 +53,16 @@ done
 
 # 3. Generated when missing
 if ! has_secret b2s_master_key; then
-  head -c 32 /dev/urandom | base64 | tr -d '\n' | put b2s_master_key
+  random_key | put b2s_master_key
   echo "secret b2s_master_key: generated (back it up: see the top of scripts/secrets.sh)"
 fi
 if ! has_secret b2s_redis; then
-  head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 | put b2s_redis
+  random_token 40 | put b2s_redis
   echo "secret b2s_redis: generated"
 fi
 # The token between the 5S module and fives-analytics (the inventory in DuckDB): with the module only
 if has_secret b2s_db_fives && ! has_secret b2s_analytics_token; then
-  head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 | put b2s_analytics_token
+  random_token 48 | put b2s_analytics_token
   echo "secret b2s_analytics_token: generated"
 fi
 # The authority of fives-analytics on the database server (scripts/analytics/push.sh); a neutral value when it runs here

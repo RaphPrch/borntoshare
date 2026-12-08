@@ -85,7 +85,7 @@ b2s-ctl setup
 `b2s-ctl load-images` charge les images (`podman load`) et écrit `B2S_PREBUILT_IMAGES=1` dans `.env`. Ensuite,
 `make wizard` et `make deploy` utilisent ces images telles quelles : aucune image n'est construite ni tirée d'un
 registre. En hybride, l'interface et son Node.js partent vers le serveur web annexe dans le même paquet (par SSH ou
-paquet à copier) : l'annexe n'a besoin que de httpd et mod_ssl.
+paquet à copier) : l'annexe n'a besoin que de httpd, mod_ssl et libatomic (BaseOS, demandée par Node.js).
 
 podman-compose n'est pas dans les dépôts de base d'EL 9 (il est dans EPEL). S'il manque, `install.sh` l'installe
 depuis le kit dans `/opt/borntoshare/tools/podman-compose`, avec un lien `/usr/local/bin/podman-compose`.
@@ -148,9 +148,11 @@ Tout se construit dans des conteneurs AlmaLinux 9, rien n'est installé sur la m
 - les wheels de chaque `requirements.txt`, Kerberos compris, avec la preuve que chaque environnement s'installe
   sans index ;
 - Node.js 26, avec sa somme de contrôle vérifiée contre `SHASUMS256.txt` ;
-- l'interface (`npm ci`, `npm run build`) ;
+- l'interface, tirée de l'image `frontend-service` (construite une fois, et reprise telle quelle dans le bundle avec
+  images) ;
 - le RPM (`packaging/rpm/borntoshare.spec`) et son dépôt (`createrepo_c`) ;
-- en option, les images, construites depuis les mêmes `Containerfile` que `make deploy`.
+- en option, les images. Elles sont construites par `scripts/images.sh`, la seule façon de les construire, que
+  `make deploy` et le labo utilisent aussi.
 
 La version vient du tag `vX.Y.Z`, sinon `0.<date>` et la release `1.git<commit>` (`B2S_VERSION`, `B2S_RELEASE`
 pour la forcer). Le module 5S est inclus seulement quand ses dossiers sont dans la copie de travail. Il vient d'un
@@ -160,11 +162,13 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 
 ## Vérifié
 
-- La CI installe chaque bundle de pull request dans AlmaLinux 9 **sans réseau** (`--network none`) : `install.sh`,
-  `b2s-ctl init`, prérequis, environnements Python et Kerberos depuis le kit, interface et Node.js.
-- Le labo d'installation rejoue l'installation complète sur un hôte sans Internet : `testing/install-lab/lab.sh run
-  offline` (wizard, déploiement systemd, contrôles du natif, sauvegarde et `make reset-admin` sans client
-  PostgreSQL).
+- La CI installe chaque bundle de pull request dans AlmaLinux 9 **sans réseau** (`--network none`), sur un hôte qui
+  n'a ni Node.js, ni npm, ni compilateur, ni client PostgreSQL. Elle vérifie `install.sh`, `b2s-ctl init`, les
+  prérequis, les environnements Python et Kerberos depuis le kit, l'interface et Node.js
+  (`packaging/offline/smoke.sh`).
+- Le labo d'installation commence par les mêmes étapes (`smoke.sh`), puis rejoue l'installation complète :
+  `testing/install-lab/lab.sh run offline`. Il couvre le wizard, le déploiement systemd, les contrôles du mode sans
+  conteneur, la sauvegarde et `make reset-admin` sans client PostgreSQL.
 - Reste à valider sur une vraie VM : SELinux en mode enforcing et firewalld, comme pour le mode sans conteneur.
 
 ## Limites

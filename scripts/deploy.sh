@@ -121,7 +121,8 @@ else
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
   [ "$WEB" = annex ] && export B2S_API_BIND=0.0.0.0
-  prebuilt_images || $COMPOSE build $SERVICES
+  # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
+  prebuilt_images || scripts/images.sh build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
   # fives-analytics before the module (it reads and writes its inventory there)
@@ -164,8 +165,7 @@ wait_healthy() {
   if [ "$MODE" = native ]; then
     local port
     for port in "$(env_value B2S_AUTH_PORT 8101)" "$(env_value B2S_CORE_PORT 8102)"; do
-      for _ in $(seq 1 40); do curl -sf -o /dev/null "http://127.0.0.1:$port/health" && break; sleep 3; done
-      curl -sf -o /dev/null "http://127.0.0.1:$port/health" || { echo "Le service du port $port ne répond pas : journalctl -u 'b2s-*'" >&2; return 1; }
+      wait_http "http://127.0.0.1:$port/health" || { echo "Le service du port $port ne répond pas : journalctl -u 'b2s-*'" >&2; return 1; }
     done
     systemctl --no-pager --plain list-units 'b2s-*' | grep -E '^b2s-' || true
     return 0

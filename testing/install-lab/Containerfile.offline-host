@@ -4,7 +4,7 @@
 # then runs on an internal network, with no route outside.
 FROM docker.io/library/almalinux:9
 RUN dnf -y install systemd python3.12 redis httpd mod_ssl krb5-workstation samba-client policycoreutils-python-utils \
-      make openssl curl sudo procps-ng iproute hostname diffutils xz gawk findutils util-linux tar gzip python3 jq \
+      make openssl sudo procps-ng iproute hostname diffutils xz gawk findutils util-linux tar gzip python3 jq libatomic \
     && dnf clean all && rm -f /etc/httpd/conf.d/welcome.conf
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

@@ -21,12 +21,9 @@ if [ -f offline/web/build/index.js ]; then
   cp -r offline/web/build "$OUT/app/build"
   cp offline/web/package.json "$OUT/app/package.json"
 elif command -v podman >/dev/null 2>&1 && [ "$(deploy_mode)" != native ]; then
-  # Images of the offline kit: used as loaded, never built here
-  prebuilt_images || podman-compose -f podman-compose.yml build frontend-service >/dev/null
-  cid=$(podman create localhost/b2s-frontend-service:latest)
-  trap 'podman rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-  podman cp "$cid:/app/build" "$OUT/app/build"
-  podman cp "$cid:/app/package.json" "$OUT/app/package.json"
+  # The interface of its image (images of the offline kit: used as loaded, never built here)
+  prebuilt_images || scripts/images.sh build frontend-service >/dev/null
+  scripts/images.sh web "$OUT/app"
 else
   command -v npm >/dev/null 2>&1 || { echo "npm introuvable : installer Node.js 26 (dnf module install nodejs:26)" >&2; exit 1; }
   (cd frontend-service && npm ci --no-fund --no-audit >/dev/null && npm run build >/dev/null)

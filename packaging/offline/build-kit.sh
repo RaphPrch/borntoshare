@@ -15,9 +15,10 @@
 #      are in the working copy (private repository: never in a public build)
 #   2. offline/wheels: the Python packages of every service, of the wizard and of podman-compose, built as wheels for
 #      Python B2S_PYTHON (gssapi and krb5 compiled here: the server needs no compiler)
-#   3. offline/web and offline/node: the interface built with npm, and the Node.js runtime that serves it
+#   3. offline/web: the interface out of its image (scripts/images.sh: the one build of the interface, shared with
+#      --images); offline/node: the Node.js runtime that serves it
 #   4. the RPM (packaging/rpm/borntoshare.spec), signed with --sign
-#   5. --images: the images of every service (the same Containerfiles as make deploy) and Redis, in one podman save
+#   5. --images: the images of every service and Redis (scripts/images.sh, as make deploy builds them), one archive
 #   6. the bundle: dist/borntoshare-<version>-el<N>-x86_64-offline[-images].tar.gz = repo/ (RPM + repodata),
 #      images/ (with --images), install.sh, SHA256SUMS (+ SHA256SUMS.asc and the public key with --sign)
 set -euo pipefail
@@ -72,9 +73,14 @@ echo "$VERSION-$RELEASE" > "$KIT/VERSION"
 echo "$PYTHON" > "$KIT/PYTHON"
 
 # ---- 2 and 3. wheels, interface, Node.js: in the distribution the kit is for -------------------------------------
-echo "== paquets Python (wheels pour Python $PYTHON), interface et Node.js"
+# The interface: its image, built once (also the image of the bundle with --images), its build/ copied out
+echo "== interface (image frontend-service)"
+B2S_SOURCE="$WORK/$NAME" scripts/images.sh build frontend-service
+B2S_SOURCE="$WORK/$NAME" scripts/images.sh web "$KIT/web"
+
+echo "== paquets Python (wheels pour Python $PYTHON) et Node.js"
 podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e NODE_VERSION="${NODE_VERSION:-}" "$BUILD_IMAGE" bash -ec '
-  dnf -y -q install "python$PYTHON" "python$PYTHON-pip" "python$PYTHON-devel" gcc krb5-devel xz tar findutils >/dev/null
+  dnf -y -q install "python$PYTHON" "python$PYTHON-pip" "python$PYTHON-devel" gcc krb5-devel xz tar findutils libatomic >/dev/null
   cd /kit
   # Every requirements file of the release, the Kerberos ones included, and the tools of the containers mode
   reqs=$(ls */requirements.txt capsule-runner/requirements-kerberos.txt packaging/offline/tools-requirements.txt 2>/dev/null | grep -v "^frontend-service/")
@@ -99,13 +105,6 @@ podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e NODE_VERSION="${N
   install -D -m 0755 "$src/bin/node" offline/node/bin/node
   install -m 0644 "$src/LICENSE" offline/node/LICENSE
   offline/node/bin/node --version > offline/NODE
-
-  # The interface: built as in its image (npm ci, npm run build), only build/ and package.json kept
-  export PATH="$src/bin:$PATH"
-  cp -r frontend-service /tmp/frontend
-  (cd /tmp/frontend && npm ci --no-fund --no-audit >/dev/null && npm run build >/dev/null)
-  cp -r /tmp/frontend/build offline/web/build
-  cp /tmp/frontend/package.json offline/web/package.json
 '
 {
   echo "version=$VERSION-$RELEASE"
@@ -140,23 +139,12 @@ podman run --rm -v "$WORK/$BUNDLE/repo:/repo:z" "$BUILD_IMAGE" bash -ec 'dnf -y 
 # ---- 5. the images (containers and hybrid) -----------------------------------------------------------------------
 if [ -n "$IMAGES" ]; then
   echo "== images"
-  services="auth-service core-service capsule-runner frontend-service wizard-ui"
-  for private in fives-service; do [ -d "$WORK/$NAME/$private" ] && services="$services $private"; done
-  list=()
-  for svc in $services; do
-    podman build -q -t "localhost/b2s-$svc:latest" "$WORK/$NAME/$svc" >/dev/null
-    list+=("localhost/b2s-$svc:latest")
-  done
-  if [ -d "$WORK/$NAME/fives-scanner" ]; then
-    podman build -q -t localhost/b2s-fives-scanner:latest -f "$WORK/$NAME/fives-scanner/Containerfile" "$WORK/$NAME" >/dev/null
-    list+=(localhost/b2s-fives-scanner:latest)
-  fi
-  redis=$(grep -oE 'docker\.io/library/redis:[0-9.]+' podman-compose.yml | head -1)
-  podman pull -q "$redis" >/dev/null
-  list+=("$redis")
   mkdir -p "$WORK/$BUNDLE/images"
-  podman save -q -m --format docker-archive -o "$WORK/$BUNDLE/images/borntoshare-images-$VERSION-$RELEASE.tar" "${list[@]}"
-  printf '%s\n' "${list[@]}" > "$WORK/$BUNDLE/images/IMAGES"
+  # frontend-service is already built (step 3): the others, the same way as make deploy
+  mapfile -t others < <(B2S_SOURCE="$WORK/$NAME" scripts/images.sh list | sed -n 's|^localhost/b2s-\(.*\):latest$|\1|p' | grep -vx frontend-service)
+  B2S_SOURCE="$WORK/$NAME" scripts/images.sh build "${others[@]}"
+  B2S_SOURCE="$WORK/$NAME" scripts/images.sh save "$WORK/$BUNDLE/images/borntoshare-images-$VERSION-$RELEASE.tar" \
+    > "$WORK/$BUNDLE/images/IMAGES"
 fi
 
 # ---- 6. the bundle -----------------------------------------------------------------------------------------------

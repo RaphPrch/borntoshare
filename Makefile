@@ -39,10 +39,11 @@ uninstall: .env
 	./scripts/uninstall.sh
 
 build: .env
-	$(COMPOSE) build
+	scripts/images.sh build
 
 up: .env
-	$(COMPOSE) up -d --build
+	scripts/images.sh build
+	$(COMPOSE) up -d
 
 down:
 	$(COMPOSE) down
@@ -74,7 +75,8 @@ wizard: .env
 	@scripts/host-check.sh
 	@scripts/wizard-token.sh new
 	@if [ "$(WIZARD)" != binary ] && command -v podman >/dev/null 2>&1; then \
-		podman-compose --profile wizard -f podman-compose.yml up -d $$(grep -qE '^B2S_PREBUILT_IMAGES=1' .env || echo --build) wizard-ui && \
+		{ grep -qE '^B2S_PREBUILT_IMAGES=1' .env || scripts/images.sh build wizard-ui; } && \
+		podman-compose --profile wizard -f podman-compose.yml up -d wizard-ui && \
 		setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null; \
 	else \
 		scripts/wizard-native.sh && \

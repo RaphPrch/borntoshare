@@ -4,6 +4,7 @@
 # look at the host). Reads only: installs nothing, changes nothing, never prints a password.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
 install -d -m 700 secrets
 
 version_of() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
@@ -11,10 +12,8 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 PODMAN=$(has podman && version_of podman --version)
 COMPOSE=$(has podman-compose && version_of podman-compose --version)
-PYTHON_BIN=""
-for candidate in python3.14 python3.13 python3.12 python3; do
-  if has "$candidate" && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then PYTHON_BIN=$candidate; break; fi
-done
+# The Python of the environments of the services (with the kit: the version of its wheels), as the deployment picks it
+PYTHON_BIN=$(python_for_venv 2>/dev/null || true)
 PYTHON=$( [ -n "$PYTHON_BIN" ] && version_of "$PYTHON_BIN" --version )
 PYTHON_ANY=$(has python3 && version_of python3 --version)
 NODE=$(has node && version_of node --version)
@@ -38,14 +37,14 @@ NTP=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
 # The offline kit (offline/, installed by the RPM of BornToShare): Python packages, interface and Node.js inside,
 # images loaded by its install.sh. With it nothing is downloaded, and the repositories below are not tried at all
 KIT=""; KIT_VERSION=""; KIT_PYTHON=""; KIT_PYTHON_FOUND=""; KIT_WEB=""; KIT_NODE=""; KIT_IMAGES=""
-if [ -d offline/wheels ]; then
+if offline_kit; then
   KIT=yes
   KIT_VERSION=$(cat offline/VERSION 2>/dev/null || true)
   KIT_PYTHON=$(tr -d '[:space:]' < offline/PYTHON 2>/dev/null || true)
-  if [ -n "$KIT_PYTHON" ] && has "python$KIT_PYTHON"; then KIT_PYTHON_FOUND=$(version_of "python$KIT_PYTHON" --version); fi
+  [ -n "$PYTHON_BIN" ] && KIT_PYTHON_FOUND=$(version_of "$PYTHON_BIN" --version)
   [ -f offline/web/build/index.js ] && KIT_WEB=yes
   [ -x offline/node/bin/node ] && KIT_NODE=$(version_of offline/node/bin/node --version)
-  grep -qE '^B2S_PREBUILT_IMAGES=1' .env 2>/dev/null && KIT_IMAGES=yes
+  [ -f .env ] && prebuilt_images && KIT_IMAGES=yes
 fi
 # Without the kit, the deployment builds the images (base images, pip, npm): reached directly or through the proxy
 reach() { [ -z "$KIT" ] && has curl && curl -s -o /dev/null --max-time 6 -w '%{http_code}' "$1" 2>/dev/null | grep -qE '^[1-4][0-9][0-9]$' && echo yes; }
