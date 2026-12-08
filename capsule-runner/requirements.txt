@@ -1,16 +1,16 @@
 # capsule-runner — runtime dependencies (Python 3.14)
 # Pinned: the same library has the same version in every service. Update them together.
-fastapi==0.165.0
+fastapi==0.165.1
 pydantic==2.14.4
 httpx==0.29.0
 ldap3==2.9.1
 # DFS referrals (namespaces and their targets)
 smbprotocol==1.17.0
-cryptography==50.0.2
+cryptography==51.0.1
 dramatiq==2.2.1
 uvicorn==0.55.0
 redis==8.2.0
 # WinRM (PowerShell remoting) to the Windows file servers: FSRM quotas. Kerberos only: gssapi in requirements-kerberos.txt
 pypsrp==0.9.1
-pyspnego==0.12.4
+pyspnego==0.13.0
 requests==2.34.2

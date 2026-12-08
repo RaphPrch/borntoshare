@@ -1,13 +1,13 @@
 # core-service — runtime dependencies (Python 3.14)
 # Pinned: the same library has the same version in every service. Update them together.
-fastapi==0.165.0
+fastapi==0.165.1
 uvicorn[standard]==0.55.0
 pydantic==2.14.4
-pydantic-settings==2.16.3
-sqlalchemy==2.1.9
+pydantic-settings==2.16.4
+sqlalchemy==2.1.10
 psycopg2-binary==2.9.13
-cryptography==50.0.2
-bcrypt==5.0.0
+cryptography==51.0.1
+bcrypt==5.1.0
 dramatiq==2.2.1
 redis==8.2.0
 httpx==0.29.0
