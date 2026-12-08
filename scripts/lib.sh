@@ -58,9 +58,13 @@ b2s_dbtool() {
       --password-file "$NATIVE_SECRETS/$secret" --sql-dir "$PWD/wizard-ui/backend/app/sql" "$@"
     return
   fi
-  if ! podman image exists "$WIZARD_IMAGE"; then
-    if prebuilt_images; then echo "Image $WIZARD_IMAGE absente : b2s-ctl load-images <images du kit hors ligne>" >&2; return 1; fi
-    podman build -q -t "$WIZARD_IMAGE" wizard-ui >/dev/null
+  if prebuilt_images; then
+    podman image exists "$WIZARD_IMAGE" || { echo "Image $WIZARD_IMAGE absente : b2s-ctl load-images <images du kit hors ligne>" >&2; return 1; }
+  elif [ "$WIZARD_IMAGE" = localhost/b2s-wizard-ui:latest ] && [ -z "${B2S_WIZARD_IMAGE_BUILT:-}" ]; then
+    # Built again from this copy, once per run: the image of an earlier version (an upgrade, before its make deploy, or
+    # make backup first as the documentation asks) has not this version's tool. Unchanged layers make it instant.
+    scripts/images.sh build wizard-ui >/dev/null || { echo "Image $WIZARD_IMAGE : construction impossible" >&2; return 1; }
+    B2S_WIZARD_IMAGE_BUILT=1
   fi
   # B2S_DB_NETWORK: network of the container, when the server is a container (tests); the host's otherwise
   podman run --rm -i ${B2S_DB_NETWORK:+--network "$B2S_DB_NETWORK"} --secret "$secret" -e PYTHONDONTWRITEBYTECODE=1 \
