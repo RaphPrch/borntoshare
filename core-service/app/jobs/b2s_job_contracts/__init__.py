@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .contracts import (
+from b2s_common.job_contracts import (
     JOB_CONTRACTS,
     actor_for_job_type,
     contract_for_job_type,

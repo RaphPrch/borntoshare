@@ -14,7 +14,7 @@ import re
 from typing import Any, Dict
 
 from app.actions.folder import _rel_path
-from app.shared.windows_names import share_name_error
+from b2s_common.windows_names import share_name_error
 from app.shared.winrm import WinRMError, run_powershell
 
 logger = logging.getLogger(__name__)

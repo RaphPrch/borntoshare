@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from app.core.action_registry import ALLOWED_ACTIONS
 from app.core.scope_guard import ACTION_MIN_SCOPE
-from app.shared.b2s_job_contracts.contracts import JOB_CONTRACTS
+from b2s_common.job_contracts import JOB_CONTRACTS
 
 
 def test_every_action_has_its_scope_and_every_scope_its_action() -> None:

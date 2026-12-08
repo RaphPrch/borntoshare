@@ -25,8 +25,10 @@ build_one() {
   [ -f "$SRC/$svc/Containerfile" ] || { echo "Pas de Containerfile pour $svc dans $SRC" >&2; return 1; }
   echo "  image $(image_of "$svc")"
   case "$svc" in
-    # Built from the root: it reuses files of capsule-runner (podman-compose.yml: context « . »)
-    fives-scanner) podman build -q -t "$(image_of "$svc")" -f "$SRC/$svc/Containerfile" "$SRC" >/dev/null ;;
+    # Built from the root (podman-compose.yml: context « . », filtered by the .containerignore of the root): they take
+    # b2s_common (shared/), or files of capsule-runner for fives-scanner
+    auth-service|core-service|capsule-runner|fives-scanner)
+      podman build -q -t "$(image_of "$svc")" -f "$SRC/$svc/Containerfile" "$SRC" >/dev/null ;;
     *) podman build -q -t "$(image_of "$svc")" "$SRC/$svc" >/dev/null ;;
   esac
 }

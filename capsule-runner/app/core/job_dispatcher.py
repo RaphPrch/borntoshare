@@ -10,7 +10,7 @@ import httpx
 from app.core.action_registry import CapsuleActionError, execute_action
 from app.core.scope_guard import ensure_action_scope_allowed
 from app.services.core_client import core_get, core_post
-from app.shared.b2s_job_contracts.contracts import default_action_for_job_type
+from b2s_common.job_contracts import default_action_for_job_type
 
 
 logger = logging.getLogger("capsule-runner.dispatcher")

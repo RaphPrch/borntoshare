@@ -1,0 +1,21 @@
+# Build context of the images built from the root of the repository (scripts/images.sh: auth-service, core-service,
+# capsule-runner, fives-scanner): nothing but the code they copy. Never .env, secrets/, backups/, keys nor the rest.
+*
+!shared/b2s_common
+!auth-service/app
+!auth-service/requirements.txt
+!core-service/app
+!core-service/requirements.txt
+!capsule-runner/app
+!capsule-runner/requirements.txt
+!capsule-runner/requirements-kerberos.txt
+!capsule-runner/start.sh
+!fives-scanner
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/tests
+**/.env
+**/*.env
+**/*.key
+**/*.pem

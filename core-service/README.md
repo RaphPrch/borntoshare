@@ -41,7 +41,7 @@ et trace ; il ne parle jamais à l'AD ni aux serveurs : il publie des travaux qu
 
 ## Variables
 
-Lues par pydantic-settings (`app/core/config.py`) : `INTERNAL_TOKEN`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (ou `DB_PASSWORD_FILE`, comme pour chaque mot de passe : lu par `app/secret_files.py`) et
+Lues par pydantic-settings (`app/core/config.py`) : `INTERNAL_TOKEN`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (ou `DB_PASSWORD_FILE`, comme pour chaque mot de passe : lu par `b2s_common/secret_files.py`, partagé avec auth-service et le worker) et
 `CAPSULE_BROKER_URL` sont obligatoires (le service refuse de démarrer sans eux) ; `DB_PORT`, `LOGGING_DB_NAME`
 (la base d'audit reprend le serveur et le compte de `DB_*`), `B2S_SECRET_MASTER_KEY`, `B2S_RUNTIME_DIR`,
 `PRINCIPAL_SIGNING_KEY` (vérifie l'identité signée par le BFF et auth-service), `B2S_TOKEN_FRONTEND`,

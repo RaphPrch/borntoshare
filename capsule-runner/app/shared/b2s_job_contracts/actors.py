@@ -7,7 +7,7 @@ from dramatiq.middleware import CurrentMessage
 
 from app.core.job_dispatcher import run_job as dispatch_job
 from app.jobs.broker import broker as _broker  # noqa: F401
-from app.shared.b2s_job_contracts.contracts import (
+from b2s_common.job_contracts import (
     QUEUE_ACL,
     QUEUE_IDENTITY,
     QUEUE_PROBES,

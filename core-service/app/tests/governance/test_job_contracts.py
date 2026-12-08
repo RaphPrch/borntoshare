@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.jobs.b2s_job_contracts.actors import publish_job
-from app.jobs.b2s_job_contracts.contracts import (
+from b2s_common.job_contracts import (
     JOB_CONTRACTS,
     actor_for_job_type,
     default_action_for_job_type,

@@ -1,5 +1,5 @@
 """The core sends only jobs the worker knows: every template has its job type, every job type its contract,
-every template an action of the worker, and the two copies of the job contracts stay the same."""
+every template an action of the worker (the job contracts are one file, b2s_common.job_contracts)."""
 from __future__ import annotations
 
 import re
@@ -7,13 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from app.jobs.b2s_job_contracts.contracts import JOB_CONTRACTS
+from b2s_common.job_contracts import JOB_CONTRACTS
 from app.services import probe_service
 
 REPO = Path(__file__).resolve().parents[3]
 WORKER_REGISTRY = REPO / "capsule-runner" / "app" / "core" / "action_registry.py"
-WORKER_CONTRACTS = REPO / "capsule-runner" / "app" / "shared" / "b2s_job_contracts" / "contracts.py"
-CORE_CONTRACTS = Path(probe_service.__file__).resolve().parents[1] / "jobs" / "b2s_job_contracts" / "contracts.py"
 
 
 def _templates() -> set[str]:
@@ -33,20 +31,6 @@ def test_every_template_is_an_action_of_the_worker() -> None:
     actions = set(re.findall(r'^    "([a-z_]+)": ActionSpec\(', WORKER_REGISTRY.read_text(encoding="utf-8"), re.M))
     assert len(actions) >= 10, "the actions are no longer found in the worker registry"
     assert sorted((_templates() | set(probe_service._PROBE_JOB_TYPE_BY_TEMPLATE)) - actions) == []
-
-
-@pytest.mark.skipif(not WORKER_CONTRACTS.exists(), reason="the worker is not next to the core (image build)")
-def test_the_two_copies_of_the_job_contracts_are_the_same() -> None:
-    assert CORE_CONTRACTS.read_text(encoding="utf-8") == WORKER_CONTRACTS.read_text(encoding="utf-8")
-
-
-WORKER_NAMES = REPO / "capsule-runner" / "app" / "shared" / "windows_names.py"
-CORE_NAMES = Path(probe_service.__file__).resolve().parent / "windows_names.py"
-
-
-@pytest.mark.skipif(not WORKER_NAMES.exists(), reason="the worker is not next to the core (image build)")
-def test_the_two_copies_of_the_windows_name_rules_are_the_same() -> None:
-    assert CORE_NAMES.read_text(encoding="utf-8") == WORKER_NAMES.read_text(encoding="utf-8")
 
 
 TEMPLATES = REPO / "frontend-service" / "src" / "lib" / "activity" / "templates.ts"

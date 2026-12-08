@@ -84,7 +84,7 @@ def test_a_running_job_is_abandoned_only_beyond_the_time_limit_of_its_worker() -
 def test_the_time_limits_are_those_of_the_actors_of_the_worker() -> None:
     """Both sides of the contract: capsule-runner's actors give the limits the core reads."""
     actors = (Path(__file__).resolve().parents[3] / "capsule-runner/app/shared/b2s_job_contracts/actors.py").read_text()
-    from app.jobs.b2s_job_contracts import contracts
+    from b2s_common import job_contracts as contracts
 
     found = {}
     for queue, limit in re.findall(r"@dramatiq\.actor\(queue_name=(QUEUE_\w+)[^)]*?time_limit=([\d\s*]+)\)", actors):

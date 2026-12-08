@@ -5,7 +5,7 @@ from typing import Any, Dict, Optional
 from app.api import provisioning_internal
 from app.core.direct_call import call_route
 from app.jobs.b2s_job_contracts.actors import publish_job
-from app.jobs.b2s_job_contracts.contracts import contract_for_job_type
+from b2s_common.job_contracts import contract_for_job_type
 
 
 def _normalize_job_status(raw: str | None) -> str:

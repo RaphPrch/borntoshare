@@ -26,8 +26,8 @@ puis rend le résultat. Un agent HTTP(S) répond aux vérifications de santé de
 | Réseau, santé | `resolve_name`, `infra_health_check` |
 
 Chaque action est déclarée dans `app/core/action_registry.py` (schéma des paramètres), `app/core/scope_guard.py`
-(droit minimal `read` ou `write`) et le contrat des travaux (`app/shared/b2s_job_contracts`, copie identique à
-celle de core-service). Le test `test_action_wiring.py` vérifie que rien ne manque.
+(droit minimal `read` ou `write`) et le contrat des travaux (`shared/b2s_common/job_contracts.py`, le même fichier
+que core-service). Le test `test_action_wiring.py` vérifie que rien ne manque.
 
 ## WinRM
 
@@ -47,7 +47,7 @@ Les scripts PowerShell restent courts (la ligne de commande de WinRM est limité
 - Un serveur qui ne répond plus reçoit moins de travaux : core-service suspend les tâches automatiques après 3 échecs
   de connexion ([docs/infrastructure.md](../docs/infrastructure.md#serveur-injoignable)).
 - Comptes et droits minimaux : [docs/droits-ad.md](../docs/droits-ad.md).
-- Les noms Windows (dossier, partage, dossier DFS) suivent `app/shared/windows_names.py`, identique à celui de core-service.
+- Les noms Windows (dossier, partage, dossier DFS) suivent `shared/b2s_common/windows_names.py`, partagé avec core-service.
 
 ## Variables
 

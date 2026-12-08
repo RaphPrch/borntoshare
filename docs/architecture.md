@@ -162,10 +162,11 @@ sequenceDiagram
   C-->>UI: résultat
 ```
 
-Le contrat des travaux (type, file, action par défaut) existe en deux copies identiques :
-`core-service/app/jobs/b2s_job_contracts` et `capsule-runner/app/shared/b2s_job_contracts`.
-Les règles de nommage Windows sont aussi partagées (`windows_names.py`). Un test vérifie que les copies ne
-divergent pas, et un autre que chaque action est déclarée partout où elle doit l'être.
+Le contrat des travaux (type, file, action par défaut) n'existe qu'une fois : `shared/b2s_common/job_contracts.py`,
+partagé par core-service (qui publie, `app/jobs/b2s_job_contracts/actors.py`) et le worker (qui consomme,
+`app/shared/b2s_job_contracts/actors.py`). Les règles de nommage Windows (`windows_names.py`) et le chargeur des
+secrets (`secret_files.py`) sont dans le même paquet `b2s_common`, copié à côté de `app/` dans chaque image et chaque
+installation sans conteneur. Un test vérifie que chaque action est déclarée partout où elle doit l'être.
 
 ## Planificateur
 
