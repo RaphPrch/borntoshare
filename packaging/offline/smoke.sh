@@ -7,6 +7,10 @@
 #   smoke.sh check                           the kit from the installation: prerequisites, the Python environments of
 #                                            every service and of the wizard without index, Kerberos, the interface
 #   smoke.sh all BUNDLE.tar.gz DB_HOST       both
+#   smoke.sh images BUNDLE.tar.gz            the bundle « with images » (containers and hybrid modes): its archive
+#                                            loaded into an empty Podman storage, every image listed present and
+#                                            started WITHOUT network (code and Python packages, interface, Redis);
+#                                            as any account of rootless Podman, on the machine that built it too
 set -euo pipefail
 
 step() { echo "== $*"; }
@@ -57,9 +61,46 @@ do_check() {
   rm -rf /tmp/b2s-venv-*
 }
 
+do_images() {
+  local bundle=${1:?BUNDLE.tar.gz} dir store archive image
+  local -a check
+  dir=$(mktemp -d)
+  store=$(mktemp -d)
+  # The storage holds files of the user namespace of Podman: removed from inside it. The paths are written into the
+  # trap now: it runs at the exit of the script, when the locals of this function are gone
+  # shellcheck disable=SC2064
+  trap "podman unshare rm -rf $(printf '%q %q' "$store" "$dir") 2>/dev/null || true" EXIT
+  tar -xzf "$bundle" -C "$dir"
+  cd "$dir"/borntoshare-*-offline-images
+  step "bundle intact"
+  sha256sum --quiet -c SHA256SUMS
+  archive=$(ls images/borntoshare-images-*.tar 2>/dev/null | head -1 || true)
+  { [ -n "$archive" ] && [ -s images/IMAGES ]; } || { echo "ce bundle n'a pas d'images (images/IMAGES)" >&2; exit 1; }
+  # A storage of its own, empty: only what the archive brings, never the images built on this machine
+  pm() { podman --root "$store/root" --runroot "$store/run" --storage-driver vfs "$@"; }
+  step "chargement : $(basename "$archive")"
+  pm load -q -i "$archive" >/dev/null
+  while IFS= read -r image; do
+    [ -n "$image" ] || continue
+    pm image exists "$image" || { echo "$image absente de l'archive" >&2; exit 1; }
+    case "$image" in
+      */b2s-frontend-service:*) check=(node -e 'require("fs").accessSync("build/index.js"); console.log("interface", process.version)') ;;
+      */b2s-capsule-runner:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common, gssapi, krb5"; echo "code, paquets et Kerberos"') ;;
+      */b2s-wizard-ui:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import backend.app"; echo "code et paquets"') ;;
+      */b2s-auth-service:*|*/b2s-core-service:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common"; echo "code et paquets"') ;;
+      */b2s-*) check=(sh -ec 'python -m pip check >/dev/null; echo "paquets"') ;;
+      */redis:*) check=(redis-server --version) ;;
+      *) echo "$image : image inattendue dans le bundle" >&2; exit 1 ;;
+    esac
+    step "$image, sans réseau"
+    pm run --rm --network none --entrypoint '' "$image" "${check[@]}"
+  done < images/IMAGES
+}
+
 case "${1:-}" in
   install) shift; do_install "$@" ;;
   check) do_check ;;
   all) shift; do_install "$@"; do_check ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  images) shift; do_images "$@" ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -166,6 +166,10 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
   n'a ni Node.js, ni npm, ni compilateur, ni client PostgreSQL. Elle vérifie `install.sh`, `b2s-ctl init`, les
   prérequis, les environnements Python et Kerberos depuis le kit, l'interface et Node.js
   (`packaging/offline/smoke.sh`).
+- Le bundle « avec images » (release, ou lancement manuel du workflow) : son archive est chargée dans un stockage
+  Podman vide, puis chaque image démarre **sans réseau** (code et paquets Python, Kerberos du worker, interface,
+  Redis) : `smoke.sh images`.
+- Les tests des services passent en Python 3.14 (images) et en Python 3.12 (installation native et hors ligne).
 - Le labo d'installation commence par les mêmes étapes (`smoke.sh`), puis rejoue l'installation complète :
   `testing/install-lab/lab.sh run offline`. Il couvre le wizard, le déploiement systemd, les contrôles du mode sans
   conteneur, la sauvegarde et `make reset-admin` sans client PostgreSQL.
@@ -177,4 +181,4 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
   bundle (`B2S_EL=10`).
 - **Python 3.12 sur le serveur.** Les services tournent avec le Python 3.12 de la distribution, alors que les
   images utilisent Python 3.14. Les versions épinglées des `requirements.txt` doivent rester compatibles avec 3.12 :
-  la construction du kit échoue sinon.
+  la construction du kit échoue sinon, et le code aussi : la CI lance les tests dans les deux versions.

@@ -55,6 +55,30 @@ jobs:
           if [ "${{ matrix.service }}" = "auth-service" ]; then export INTERNAL_TOKEN=ci-internal-token; fi
           python -m pytest -q
 
+  # The native and offline installations run the services on the Python of EL 9 (python3.12, offline/PYTHON of the
+  # kit), the images on 3.14: the tests run on both
+  python-el:
+    name: tests ${{ matrix.service }} (Python 3.12)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [auth-service, capsule-runner, core-service, wizard-ui]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ${{ matrix.service }}/requirements.txt
+      - name: Install dependencies
+        run: pip install -r ${{ matrix.service }}/requirements.txt pytest pytest-asyncio httpx
+      - name: Run tests
+        working-directory: ${{ matrix.service }}
+        run: |
+          if [ "${{ matrix.service }}" = "auth-service" ]; then export INTERNAL_TOKEN=ci-internal-token; fi
+          python -m pytest -q
+
   frontend:
     name: frontend (build, tests, types)
     runs-on: ubuntu-latest

@@ -80,6 +80,9 @@ jobs:
           # The same steps as the install lab (packaging/offline/smoke.sh)
           podman run --rm --network none -v "$PWD/dist:/dist:ro,z" -v "$PWD/packaging/offline/smoke.sh:/smoke.sh:ro,z" \
             b2s-offline-host /smoke.sh all "/dist/$(basename "$bundle")" db.invalid
+      - name: Load and start the images without network
+        if: steps.want.outputs.run == 'yes' && matrix.variant == 'images'
+        run: packaging/offline/smoke.sh images "$(ls dist/borntoshare-*-offline-images.tar.gz | head -1)"
       - uses: actions/upload-artifact@v7
         if: steps.want.outputs.run == 'yes'
         with:
