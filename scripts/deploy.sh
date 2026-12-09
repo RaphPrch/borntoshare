@@ -15,6 +15,15 @@ MODE=$(deploy_mode)
 case "$MODE" in containers|hybrid|native) ;; *) echo "B2S_DEPLOY_MODE inconnu : $MODE (containers, hybrid, native)" >&2; exit 1 ;; esac
 WEB=""
 [ "$MODE" != containers ] && WEB=$(web_location)
+# httpd publishes the interface: its public address follows .env (HTTP by default, HTTPS once B2S_WEB_CERT and
+# B2S_WEB_KEY are given), written before anything reads it (the interface: its ORIGIN, cookies, CSRF)
+if [ -n "$WEB" ]; then
+  ORIGIN=$(web_origin) || exit 1
+  if [ "$(env_value FRONTEND_PUBLIC_ORIGIN)" != "$ORIGIN" ]; then
+    set_env FRONTEND_PUBLIC_ORIGIN "$ORIGIN" .env
+    echo "Adresse publique de l'interface : $ORIGIN"
+  fi
+fi
 
 PHASES=(secrets database rollback services)
 [ -n "$WEB" ] && PHASES+=("web")

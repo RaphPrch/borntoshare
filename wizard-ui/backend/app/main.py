@@ -96,8 +96,9 @@ def defaults() -> dict[str, Any]:
             "mode": _env("B2S_DEPLOY_MODE", ""),
             "web": {"origin": _env("FRONTEND_PUBLIC_ORIGIN", ""), "published_port": int(_env("FRONTEND_PUBLISHED_PORT", "3000")),
                     "location": _env("B2S_WEB_LOCATION", "local"), "server_name": _env("B2S_WEB_SERVER_NAME", ""),
-                    "https_port": int(_env("B2S_WEB_HTTPS_PORT", "443")), "cert": _env("B2S_WEB_CERT", "/etc/pki/tls/certs/borntoshare.crt"),
-                    "key": _env("B2S_WEB_KEY", "/etc/pki/tls/private/borntoshare.key")},
+                    "https_port": int(_env("B2S_WEB_HTTPS_PORT", "443" if os.getenv("B2S_WEB_CERT", "").strip() else "80")),
+                    # HTTP by default: no certificate unless .env gives one (HTTPS set later)
+                    "cert": (os.getenv("B2S_WEB_CERT") or "").strip(), "key": (os.getenv("B2S_WEB_KEY") or "").strip()},
             "network": {"web_host": _env("B2S_WEB_HOST", ""), "web_ip": _env("B2S_WEB_IP", ""), "api_host": _env("B2S_API_HOST", ""),
                         "auth_port": int(_env("B2S_AUTH_PORT", "8101")), "core_port": int(_env("B2S_CORE_PORT", "8102")),
                         "fives_port": int(_env("B2S_FIVES_PORT", "8105")), "push": _env("B2S_WEB_PUSH", "ssh"),
@@ -141,8 +142,9 @@ class Annex(BaseModel):
     key: str = Field(pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$")
     # The screen « Réseau entre serveurs »: what the annex must hold and resolve (all or none)
     name: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
-    cert: Optional[str] = Field(default=None, pattern=r"^/[A-Za-z0-9._/-]{1,250}$")
-    cert_key: Optional[str] = Field(default=None, pattern=r"^/[A-Za-z0-9._/-]{1,250}$")
+    # Empty: no certificate (HTTP, HTTPS set later)
+    cert: Optional[str] = Field(default=None, pattern=r"^(/[A-Za-z0-9._/-]{1,250})?$")
+    cert_key: Optional[str] = Field(default=None, pattern=r"^(/[A-Za-z0-9._/-]{1,250})?$")
     ip: Optional[str] = Field(default=None, pattern=r"^[0-9a-fA-F.:]{3,45}$")
     api: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
 
@@ -156,9 +158,13 @@ def check_annex(annex: Annex) -> dict[str, Any]:
 
     if annex.user == "root":
         raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte avec sudo sans mot de passe).")
-    second = [annex.name, annex.cert, annex.cert_key, annex.ip, annex.api]
+    second = [annex.name, annex.ip, annex.api]
     if any(second) and not all(second):
-        raise HTTPException(status_code=422, detail="Nom publié, certificat, clé, IP et nom de ce serveur : tous ou aucun.")
+        raise HTTPException(status_code=422, detail="Nom publié, IP et nom de ce serveur : tous ou aucun.")
+    if bool(annex.cert) != bool(annex.cert_key):
+        raise HTTPException(status_code=422, detail="Certificat et clé : les deux pour HTTPS, ou aucun pour HTTP.")
+    if annex.cert and not annex.name:
+        raise HTTPException(status_code=422, detail="Certificat sans nom publié : donner aussi le nom, l'IP et le nom de ce serveur.")
     directory = install.secrets_dir()
     result = directory / ".annex-check.json"
     before = result.stat().st_mtime if result.exists() else 0.0

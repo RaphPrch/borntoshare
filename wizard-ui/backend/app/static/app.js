@@ -137,6 +137,8 @@ function valid(id) {
     }
     case "web":
       if (state.mode === "containers") return mark("c_origin", /^https?:\/\/[^/:\s]+(:\d{1,5})?\/?$/.test(val("c_origin"))) && port("c_port");
+      // HTTP without certificate (HTTPS set later), HTTPS with both: never one without the other
+      if (!tls()) return mark("h_name", HOST.test(val("h_name"))) && port("h_port") && mark("h_cert", !val("h_key")) && mark("h_key", !val("h_cert"));
       return mark("h_name", HOST.test(val("h_name"))) && port("h_port") && mark("h_cert", PATH.test(val("h_cert"))) && mark("h_key", PATH.test(val("h_key")));
     case "network": {
       const ports = ["n_auth", "n_core", "n_fives"].map((f) => Number($(f).value));
@@ -213,9 +215,10 @@ function prereqs() {
   if (state.mode !== "containers" && !annex()) {
     if (kit && kit.node) add("Node.js", "l’interface, en service systemd : celui du kit", kit.node, "ok");
     else add("Node.js 26 ou plus", "l’interface, en service systemd", h.node || "absent : dnf module install nodejs:26", major(h.node) >= 26 ? "ok" : "bad");
-    add("httpd et mod_ssl", "publication HTTPS", h.httpd ? (h.mod_ssl ? h.httpd : `${h.httpd}, sans mod_ssl`) : "absent : dnf install httpd mod_ssl", h.httpd && h.mod_ssl ? "ok" : "bad");
+    add("httpd", "publication de l’interface", h.httpd || "absent : dnf install httpd", h.httpd ? "ok" : "bad");
+    add("mod_ssl", "seulement pour HTTPS (HTTP par défaut)", h.mod_ssl ? "présent" : "absent : dnf install mod_ssl avant de passer en HTTPS", h.mod_ssl ? "ok" : "warn");
     add("SELinux : httpd vers l’interface", "booléen httpd_can_network_connect", h.selinux === "Disabled" ? "SELinux inactif" : h.httpd_can_network_connect || "?", h.selinux === "Disabled" || h.httpd_can_network_connect === "on" ? "ok" : "warn");
-    add("Port 443", "le vhost de BornToShare", h.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
+    add("Port 443", "le vhost de BornToShare en HTTPS", h.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
     if (state.mode === "hybrid") add("Droits root", "service, vhost et SELinux", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "une commande à lancer en root pendant le déploiement", sudo ? "ok" : "warn");
   }
   if (annex()) {
@@ -253,7 +256,8 @@ function annexPrereqs(add) {
   const kitNode = state.host.offline && state.host.offline.node;
   if (kitNode) add("Node.js (annexe)", "celui du kit, envoyé avec l’interface", kitNode, "ok");
   else add("Node.js 26 ou plus (annexe)", "l’interface, en service systemd", a.node || "absent : dnf module install nodejs:26", major(a.node) >= 26 ? "ok" : "bad");
-  add("httpd et mod_ssl (annexe)", "publication HTTPS", a.httpd ? (a.mod_ssl ? a.httpd : `${a.httpd}, sans mod_ssl`) : "absent : dnf install httpd mod_ssl", a.httpd && a.mod_ssl ? "ok" : "bad");
+  add("httpd (annexe)", "publication de l’interface", a.httpd || "absent : dnf install httpd", a.httpd ? "ok" : "bad");
+  add("mod_ssl (annexe)", "seulement pour HTTPS (HTTP par défaut)", a.mod_ssl ? "présent" : "absent : dnf install mod_ssl avant de passer en HTTPS", a.mod_ssl ? "ok" : "warn");
   add("SELinux : httpd vers l’interface (annexe)", "booléen httpd_can_network_connect, activé par le déploiement", a.selinux === "Disabled" ? "SELinux inactif" : a.httpd_can_network_connect || "?", a.selinux === "Disabled" || a.httpd_can_network_connect === "on" ? "ok" : "warn");
   add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
 }
@@ -368,8 +372,8 @@ $("m_where").addEventListener("input", refreshAnalytics);
 function refreshNetwork() {
   const ports = [["auth", val("n_auth")], ["core", val("n_core")]].concat(fivesOn() || state.mods.fives ? [["5S", val("n_fives")]] : []);
   $$("[data-if-fives]").forEach((el) => (el.hidden = !state.mods.fives));
-  $("n_https").textContent = `${$("h_port").value || 443} →`;
-  $("n_annex").textContent = `httpd :${$("h_port").value || 443} → node 127.0.0.1:3000`;
+  $("n_https").textContent = `${webPort()} →`;
+  $("n_annex").textContent = `httpd :${webPort()} → node 127.0.0.1:3000`;
   $("n_ports").textContent = ports.map(([, p]) => p).join(" · ") + " →";
   $("n_here").textContent = `${state.mode === "native" ? "systemd" : "podman"} : ${ports.map(([n, p]) => `${n} :${p}`).join(", ")}`;
   $$("[data-push]").forEach((b) => b.classList.toggle("is-on", b.dataset.push === state.push));
@@ -394,9 +398,10 @@ function networkRows() {
     return out;
   }
   const n = a.network;
-  add("Certificat (annexe)", val("h_cert"), n.cert === "present" ? "présent" : "introuvable", n.cert === "present" ? "ok" : "bad");
-  add("Clé privée (annexe)", val("h_key"), n.key === "present" ? "présente" : "introuvable", n.key === "present" ? "ok" : "bad");
-  if (n.cert === "present" && n.key === "present") {
+  if (!tls()) add("Publication (annexe)", "sans certificat", "HTTP ; HTTPS à configurer ensuite", "ok");
+  if (tls()) add("Certificat (annexe)", val("h_cert"), n.cert === "present" ? "présent" : "introuvable", n.cert === "present" ? "ok" : "bad");
+  if (tls()) add("Clé privée (annexe)", val("h_key"), n.key === "present" ? "présente" : "introuvable", n.key === "present" ? "ok" : "bad");
+  if (tls() && n.cert === "present" && n.key === "present") {
     add("Certificat et clé", "la clé est celle du certificat", n.pair ? "vont ensemble" : "ne vont pas ensemble", n.pair ? "ok" : "bad");
     add("Nom publié", `le certificat couvre ${val("h_name")}`, n.name ? "couvert" : "non couvert (avertissement dans les navigateurs)", n.name ? "ok" : "warn");
     add("Validité du certificat", "pas expiré", n.valid ? `jusqu’au ${n.expires}` : `expiré (${n.expires || "?"})`, n.valid ? "ok" : "bad");
@@ -521,11 +526,20 @@ function plan() {
     syslog: state.mods.syslog ? syslogForm() : null,
   };
 }
+/* HTTPS only with a certificate and its key; HTTP by default (port 80), HTTPS set later (docs/installation.md) */
+function tls() { return !!(val("h_cert") || val("h_key")); }
+function webPort() { return Number($("h_port").value) || (tls() ? 443 : 80); }
 function originOf() {
   if (state.mode === "containers") return val("c_origin");
-  const p = Number($("h_port").value) || 443;
-  return `https://${val("h_name")}${p === 443 ? "" : `:${p}`}`;
+  const p = webPort(), standard = tls() ? 443 : 80;
+  return `${tls() ? "https" : "http"}://${val("h_name")}${p === standard ? "" : `:${p}`}`;
 }
+// The port follows the choice while it is a standard one: 80 in HTTP, 443 once a certificate is given
+["h_cert", "h_key"].forEach((id) => $(id).addEventListener("input", () => {
+  const p = Number($("h_port").value);
+  if (tls() && (!p || p === 80)) $("h_port").value = 443;
+  if (!tls() && (!p || p === 443)) $("h_port").value = 80;
+}));
 function refreshReady() {
   const p = plan();
   const services = "auth, core, worker, Redis" + (p.fives ? ", 5S" : "");
@@ -540,7 +554,7 @@ function refreshReady() {
     card("Ce serveur", state.host.host || "", hereRows)
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
-      : card("Accès", "", [["Adresse", escape(originOf())], ["Certificat", state.mode === "containers" ? "celui de votre proxy" : escape(val("h_cert"))]]))
+      : card("Accès", "", [["Adresse", escape(originOf())], ["Certificat", state.mode === "containers" ? "celui de votre proxy" : tls() ? escape(val("h_cert")) : "aucun : HTTP, HTTPS à configurer ensuite"]]))
     + card("PostgreSQL", `${p.server?.host || ""}:${p.server?.port || ""}`, [["Bases", [p.app.db_name, p.app.logging_db_name].concat(p.fives ? [p.fives.db_name] : []).map(escape).join(", ")],
       ["Comptes", [p.app.user, p.app.migrate_user].concat(p.fives ? [p.fives.user] : []).map(escape).join(", ") + " · mots de passe générés"]])
     + card("Réglages", "", [["Modules", [p.modules.governance && "Gouvernance", p.modules.fives && "5S"].filter(Boolean).join(" + ")],
@@ -672,7 +686,7 @@ function followDeploy() {
     const web = dep.web || {};
     const net = dep.network || {};
     $("c_origin").value = web.origin || ""; $("c_port").value = web.published_port || 3000;
-    $("h_name").value = web.server_name || ""; $("h_port").value = web.https_port || 443; $("h_cert").value = web.cert || ""; $("h_key").value = web.key || "";
+    $("h_name").value = web.server_name || ""; $("h_port").value = web.https_port || (web.cert ? 443 : 80); $("h_cert").value = web.cert || ""; $("h_key").value = web.key || "";
     $("n_host").value = net.web_host || ""; $("n_ip").value = net.web_ip || ""; $("n_api").value = net.api_host || "";
     $("n_auth").value = net.auth_port || 8101; $("n_core").value = net.core_port || 8102; $("n_fives").value = net.fives_port || 8105;
     $("n_user").value = net.ssh_user || "b2s-deploy"; $("n_key").value = net.ssh_key || "~/.ssh/id_ed25519";

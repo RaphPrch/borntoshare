@@ -131,11 +131,20 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
         return out
     location = "annex" if web.get("location") == "annex" else "local"
     server_name = _host(web.get("server_name"), "Nom d'hôte de l'interface")
-    https_port = _port(web.get("https_port"), "Port HTTPS", 443)
+    # HTTP by default: without certificate the interface is published in HTTP (port 80), HTTPS is set later
+    # (B2S_WEB_CERT, B2S_WEB_KEY, then make deploy: docs/installation.md); with both, HTTPS (port 443)
+    cert, key = str(web.get("cert") or "").strip(), str(web.get("key") or "").strip()
+    if bool(cert) != bool(key):
+        raise PlanError("Certificat et clé privée : les deux pour HTTPS, ou aucun pour HTTP (HTTPS configurable ensuite).")
+    tls = bool(cert)
+    https_port = _port(web.get("https_port"), "Port de l'interface", 443 if tls else 80)
+    if tls and https_port == 80:
+        raise PlanError("Port 80 avec un certificat : HTTPS se publie sur 443 (ou un autre port).")
+    scheme, default_port = ("https", 443) if tls else ("http", 80)
     out["web"] = {
         "location": location, "server_name": server_name, "https_port": https_port,
-        "cert": _path(web.get("cert"), "Certificat"), "key": _path(web.get("key"), "Clé privée"),
-        "origin": f"https://{server_name}" + ("" if https_port == 443 else f":{https_port}"),
+        "cert": _path(cert, "Certificat") if tls else "", "key": _path(key, "Clé privée") if tls else "",
+        "origin": f"{scheme}://{server_name}" + ("" if https_port == default_port else f":{https_port}"),
     }
     ports = {name: _port((raw.get("network") or {}).get(f"{name}_port"), f"Port {name}", default) for name, default in DEFAULT_PORTS.items()}
     if len(set(ports.values())) != len(ports):
