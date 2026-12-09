@@ -66,8 +66,10 @@ do_images() {
   local -a check
   dir=$(mktemp -d)
   store=$(mktemp -d)
-  # The storage holds files of the user namespace of Podman: removed from inside it
-  trap 'podman unshare rm -rf "$store" "$dir" 2>/dev/null || true' EXIT
+  # The storage holds files of the user namespace of Podman: removed from inside it. The paths are written into the
+  # trap now: it runs at the exit of the script, when the locals of this function are gone
+  # shellcheck disable=SC2064
+  trap "podman unshare rm -rf $(printf '%q %q' "$store" "$dir") 2>/dev/null || true" EXIT
   tar -xzf "$bundle" -C "$dir"
   cd "$dir"/borntoshare-*-offline-images
   step "bundle intact"
