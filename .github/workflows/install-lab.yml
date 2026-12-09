@@ -6,9 +6,6 @@ name: Install lab
 #   allinone: ONE server without Internet (PostgreSQL 17 and the offline bundle on the same host)
 #   offline:  the offline bundle on a host without Internet, PostgreSQL on its own host
 on:
-  # TEMPORAIRE : essai sur la branche avant fusion (retiré avant la fusion)
-  push:
-    branches: [feat/lab-allinone-first-setup]
   workflow_dispatch:
     inputs:
       scenario:
@@ -38,7 +35,7 @@ jobs:
       # gives them their cgroups without a user session on the runner)
       B2S_LAB_CACHE: /var/tmp/b2s-install-lab
       B2S_LAB_FIRST_SETUP: ${{ (github.event_name == 'workflow_dispatch' && !inputs.first_setup) && '0' || '1' }}
-      SCENARIO: ${{ inputs.scenario || 'offline' }}
+      SCENARIO: ${{ inputs.scenario || 'allinone' }}
     steps:
       - uses: actions/checkout@v7
         with:
