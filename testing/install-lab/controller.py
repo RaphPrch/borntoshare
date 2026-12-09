@@ -195,7 +195,11 @@ def first_setup():
             done.append("tableau de bord, plus de renvoi vers /setup")
         except Exception as exc:
             page.screenshot(path=str(shots / "setup-echec.png"), full_page=True)
-            raise RuntimeError(f"après [{' ; '.join(done)}], sur /{page.url.split('/', 3)[-1]} : {exc}") from exc
+            # What the page showed instead: its headings and the start of its text
+            shown = " | ".join(page.locator("h1, h2").all_inner_texts())[:200]
+            text = " ".join(page.locator("body").inner_text().split())[:300]
+            raise RuntimeError(f"après [{' ; '.join(done)}], sur /{page.url.split('/', 3)[-1]} : {str(exc).splitlines()[0]} "
+                               f"· titres : {shown} · page : {text}") from exc
         finally:
             browser.close()
     return " ; ".join(done)

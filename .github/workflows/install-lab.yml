@@ -71,7 +71,11 @@ jobs:
           echo "RUN_DIR=$run" >> "$GITHUB_ENV"
           [ -f "$run/report.md" ] && cat "$run/report.md" >> "$GITHUB_STEP_SUMMARY"
           # Every step of the lab, from the hosts and from the controller, must be ok
-          jq -r '.[] | select(.ok | not) | "KO  \(.step) · \(.detail[0:300])"' "$run/steps.json"
+          jq -r '.[] | select(.ok | not) | "KO  \(.step)\n\(.detail)\n"' "$run/steps.json"
+          # The journal of the deployment, for a failed one (also in the artifact)
+          if [ -s "$run/config/deploy.log" ] && jq -e 'any(.[]; (.ok | not) and (.step | test("loiement")))' "$run/steps.json" >/dev/null; then
+            echo "== journal du déploiement (fin)"; tail -60 "$run/config/deploy.log"
+          fi
           jq -e 'length > 0 and all(.ok)' "$run/steps.json" >/dev/null
       - uses: actions/upload-artifact@v7
         if: always() && env.RUN_DIR != ''
