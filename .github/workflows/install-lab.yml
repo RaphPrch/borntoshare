@@ -58,7 +58,10 @@ jobs:
           # git as root on the checkout of the runner account
           sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Run the lab
-        run: sudo -E env "PATH=$PATH" testing/install-lab/lab.sh run "$SCENARIO"
+        # sudo keeps no variable of this job: given to the lab one by one
+        run: |
+          sudo env "PATH=$PATH" "B2S_LAB_CACHE=$B2S_LAB_CACHE" "B2S_LAB_FIRST_SETUP=$B2S_LAB_FIRST_SETUP" \
+            testing/install-lab/lab.sh run "$SCENARIO"
       - name: Result
         if: always()
         run: |

@@ -704,7 +704,8 @@ down() {
   podman network rm -f "$NET" >/dev/null 2>&1 || true
   if [ -n "$RUN" ] && [ -d "$RUN" ]; then
     # The nested storage and the copy of the code are large; the passwords and the key of the run go with them
-    podman unshare rm -rf "$RUN/storage" "$RUN/repo"
+    # (from inside the user namespace of rootless Podman; as root, directly)
+    if [ "$(id -u)" = 0 ]; then rm -rf "$RUN/storage" "$RUN/repo"; else podman unshare rm -rf "$RUN/storage" "$RUN/repo"; fi
     rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
   fi
 }
