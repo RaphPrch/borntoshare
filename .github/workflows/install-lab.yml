@@ -37,7 +37,7 @@ jobs:
       # As root: the hosts of the lab run systemd and, for containers and hybrid, their own Podman (rootful Podman
       # gives them their cgroups without a user session on the runner)
       B2S_LAB_CACHE: /var/tmp/b2s-install-lab
-      B2S_LAB_FIRST_SETUP: ${{ inputs.first_setup == false && '0' || '1' }}
+      B2S_LAB_FIRST_SETUP: ${{ (github.event_name == 'workflow_dispatch' && !inputs.first_setup) && '0' || '1' }}
       SCENARIO: ${{ inputs.scenario || 'allinone' }}
     steps:
       - uses: actions/checkout@v7

@@ -60,6 +60,12 @@ images() {
     "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
     if [ "${LAB_FIVES:-}" = 1 ]; then "$REPO/scripts/images.sh" build fives-service fives-scanner >/dev/null; fi
   fi
+  # The images the product takes as they are (Redis, and PostgreSQL for lab-db): pulled when this machine has none
+  # (a fresh one, a CI runner)
+  local image
+  for image in docker.io/library/redis:8.10 docker.io/library/postgres:17; do
+    podman image exists "$image" || podman pull -q "$image" >/dev/null
+  done
   # The product images under test, saved once per set of image ids (the archive is reloaded in each simulated host)
   local ids
   [ "${LAB_FIVES:-}" = 1 ] && PRODUCT_IMAGES+=("${FIVES_IMAGES[@]}")
