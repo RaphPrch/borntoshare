@@ -46,6 +46,7 @@ def read_certificate(host: str, port: int, *, timeout: float = CERT_TIMEOUT_S, n
     from cryptography.x509.oid import ExtensionOID, NameOID
 
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     try:
@@ -53,7 +54,7 @@ def read_certificate(host: str, port: int, *, timeout: float = CERT_TIMEOUT_S, n
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 der = tls.getpeercert(binary_form=True)
     except (OSError, ssl.SSLError) as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]}
+        return {"ok": False, "error": _reason(exc)}
     if not der:
         return {"ok": False, "error": "no certificate served"}
     cert = x509.load_der_x509_certificate(der)
@@ -81,6 +82,19 @@ def read_certificate(host: str, port: int, *, timeout: float = CERT_TIMEOUT_S, n
         "days_left": days_left,
         "state": "expired" if days_left < 0 else "expiring" if days_left <= CERT_WARN_DAYS else "valid",
     }
+
+
+def _reason(exc: BaseException) -> str:
+    """Why the certificate could not be read, in a few words (never the exception text: it goes to the browser)."""
+    if isinstance(exc, socket.gaierror):
+        return "name not resolved from core-service"
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return "no answer"
+    if isinstance(exc, ConnectionRefusedError):
+        return "connection refused"
+    if isinstance(exc, ssl.SSLError):
+        return "TLS handshake failed"
+    return "unreachable"
 
 
 def _matches(host: str, name: str) -> bool:

@@ -22,8 +22,14 @@
   };
 
   let https = $derived(info?.address.scheme === 'https');
-  let cert = $derived(info?.certificate && info.certificate.ok ? info.certificate : null);
-  let certError = $derived(info?.certificate && !info.certificate.ok ? info.certificate.error : null);
+  let cert = $derived.by(() => {
+    const read = info?.certificate;
+    return read && read.ok ? read : null;
+  });
+  let certError = $derived.by(() => {
+    const read = info?.certificate;
+    return read && read.ok === false ? read.error : null;
+  });
   let publishedBy = $derived.by(() => {
     if (!info) return '';
     if (info.web.published_by === 'proxy') return t('Your reverse proxy, in front of the port of the interface');
@@ -88,7 +94,7 @@
           <InlineAlert tone="warning">{t('The certificate does not cover {host}: the browsers warn the users.', { host: info.address.host ?? '' })}</InlineAlert>
         {/if}
       {:else if https && certError}
-        <InlineAlert tone="info">{t('The certificate could not be read from core-service ({error}). The users still get it from their browser.', { error: certError })}</InlineAlert>
+        <InlineAlert tone="info">{t('The certificate could not be read from core-service ({error}). The users still get it from their browser.', { error: t(certError) })}</InlineAlert>
       {:else if !https && info.address.scheme}
         <InlineAlert tone="warning">{t('In HTTP, the passwords cross the network in clear. Go to HTTPS when the certificate is ready.')}</InlineAlert>
         <div class="howto">

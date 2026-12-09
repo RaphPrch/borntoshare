@@ -5953,5 +5953,10 @@
   "The installation wizard again (another database server, the 5S module)": "Relancer le wizard d'installation (autre serveur de base, module 5S)",
   "A new temporary password for the first administrator": "Un nouveau mot de passe provisoire pour le premier administrateur",
   "Installation": "Installation",
-  "Version, way it runs, public address and certificate: read only, changed on the server.": "Version, façon d'installer, adresse publique et certificat : en lecture seule, modifiés sur le serveur."
+  "Version, way it runs, public address and certificate: read only, changed on the server.": "Version, façon d'installer, adresse publique et certificat : en lecture seule, modifiés sur le serveur.",
+  "name not resolved from core-service": "nom non résolu depuis core-service",
+  "no answer": "pas de réponse",
+  "connection refused": "connexion refusée",
+  "TLS handshake failed": "échec de la négociation TLS",
+  "no certificate served": "aucun certificat servi"
 }

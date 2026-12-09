@@ -94,7 +94,7 @@ def test_the_certificate_served_is_read_with_its_expiry(tmp_path):
 
 def test_an_unreachable_address_is_reported_not_raised():
     cert = info.read_certificate("127.0.0.1", 1, timeout=0.5)
-    assert cert["ok"] is False and cert["error"]
+    assert cert == {"ok": False, "error": "connection refused"}
 
 
 def test_installation_in_http_reads_no_certificate(monkeypatch):
