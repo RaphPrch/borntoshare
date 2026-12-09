@@ -9,7 +9,7 @@
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
 | Serveurs de fichiers | SMB 3 (445) et WinRM (5985, Kerberos) ; un compte administrateur local par serveur, sans droit dans l'AD (voir [droits-ad.md](droits-ad.md)) |
-| Accès des utilisateurs | En conteneurs : un proxy inverse HTTPS devant le port 3000 ; `FRONTEND_PUBLIC_ORIGIN` = son URL. En hybride ou sans conteneur : httpd publié par l'installateur, avec votre certificat |
+| Accès des utilisateurs | En conteneurs : un proxy inverse HTTPS devant le port 3000 ; `FRONTEND_PUBLIC_ORIGIN` = son URL. En hybride ou sans conteneur : httpd publié par l'installateur, en HTTP par défaut, en HTTPS avec votre certificat (dès l'installation, ou ensuite) |
 
 ## Serveur PostgreSQL
 
@@ -121,7 +121,18 @@ paquets SQL ; il peut être livré seul à côté du dépôt.
 
 Le wizard ne s'ouvre qu'avec le lien que `make wizard` affiche (un jeton propre à ce lancement, dans
 `secrets/.wizard-token`, retiré à l'arrêt du wizard) : sans lui, rien ne répond. Un nouveau `make wizard` donne un
-nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier administrateur.
+nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier administrateur. Sans installation au bout
+de 24 h, le wizard s'arrête de lui-même et son lien ne sert plus (`B2S_WIZARD_MAX_AGE` en secondes dans `.env`) :
+relancer `make wizard`.
+
+Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Ce port n'est **pas** ouvert par BornToShare : l'ouvrir à la
+main le temps de l'installation, depuis le poste qui l'utilise, puis le refermer :
+
+```bash
+sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=<poste>/32 port port=8080 protocol=tcp accept'
+# après l'installation
+sudo firewall-cmd --remove-rich-rule='rule family=ipv4 source address=<poste>/32 port port=8080 protocol=tcp accept'
+```
 
 `make wizard` lit d'abord ce que le serveur offre (`scripts/host-check.sh` → `secrets/.host-check.json` : podman,
 Python, Node.js, httpd, mod_ssl, Redis, `pg_dump` facultatif, SELinux, firewalld, sudo, disque, ports, heure
@@ -157,8 +168,9 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    (schéma) ; mots de passe générés. Une base choisie qui contient déjà des tables est gardée telle quelle : il faut
    le confirmer (case « Je garde ces données »).
 4. **Interface** : en conteneurs, l'adresse publique (`FRONTEND_PUBLIC_ORIGIN`) et le port publié ; sinon le nom
-   d'hôte, le port HTTPS, le certificat et la clé (sur le serveur qui publie), avec l'aperçu du vhost écrit dans
-   `/etc/httpd/conf.d/borntoshare.conf`.
+   d'hôte et le port ; le certificat et la clé (sur le serveur qui publie) sont **facultatifs** : sans eux,
+   l'interface est publiée en **HTTP** (port 80), avec eux en HTTPS (443). Le HTTPS s'ajoute ensuite (voir « Passer
+   l'interface en HTTPS » plus bas). Aperçu du vhost écrit dans `/etc/httpd/conf.d/borntoshare.conf`.
 5. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
    `B2S_CORE_PORT` 8102, `B2S_FIVES_PORT` 8105), publiés ici et ouverts **à l'adresse de l'annexe seulement**
    (firewalld). L'interface y est installée **par SSH** (clé `B2S_WEB_SSH_KEY`, compte `B2S_WEB_SSH_USER` avec sudo
@@ -166,8 +178,9 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    (`dist/borntoshare-web.tar.gz`, puis `sudo borntoshare-web/install-web.sh` sur l'annexe ; il contient le jeton des
    services : à transférer par un canal sûr, puis à supprimer). Le trafic entre les deux serveurs est en HTTP sur le
    réseau interne ; TLS entre eux : plus tard. Par SSH, « Vérifier depuis l'annexe » contrôle avant de continuer :
-   le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le certificat non expiré,
-   l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur résolu par l'annexe.
+   avec un certificat, le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le
+   certificat non expiré ; dans tous les cas, l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur
+   résolu par l'annexe.
 6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, sa base et son compte, et où garder
    son inventaire DuckDB : ce serveur ou le serveur de la base),
    **Messagerie (SMTP)** et **Journal syslog**. Ces deux derniers ajoutent chacun une étape, avec un envoi de test
@@ -199,6 +212,22 @@ sudo dit la commande à lancer ; `make deploy` reprend ensuite tout, sans rien e
 
 Sans conteneur, l'agent du worker écoute sur `127.0.0.1:8180` (`B2S_AGENT_PORT`) : c'est l'adresse à déclarer dans
 Infrastructure › Workers.
+
+### Passer l'interface en HTTPS
+
+Installée en HTTP (sans certificat), l'interface passe en HTTPS sans réinstaller. Sur le serveur qui publie
+l'interface (ce serveur, ou l'annexe) : le certificat et sa clé, et `mod_ssl` (`dnf install mod_ssl`). Puis, dans
+`.env` du serveur BornToShare :
+
+```bash
+B2S_WEB_CERT=/etc/pki/tls/certs/borntoshare.crt
+B2S_WEB_KEY=/etc/pki/tls/private/borntoshare.key
+B2S_WEB_HTTPS_PORT=443
+```
+
+et `make deploy` (ou `b2s-ctl deploy` avec le RPM) : le vhost passe en HTTPS (HTTP redirigé), l'adresse publique
+(`FRONTEND_PUBLIC_ORIGIN`) devient `https://…`, les cookies sont marqués `Secure`. Les liens des e-mails déjà envoyés
+gardent l'ancienne adresse. Retour en HTTP : vider les deux lignes, `B2S_WEB_HTTPS_PORT=80`, `make deploy`.
 
 Le module 5S peut aussi être ajouté plus tard : relancer `make wizard` et coller la clé à l'étape « Modules » ; il
 crée ses bases et son compte, puis déploie de lui-même.

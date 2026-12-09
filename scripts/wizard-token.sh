@@ -7,6 +7,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
+# The IPv4 addresses of this server a workstation may reach: every interface but the loopback and the virtual ones
+# of the containers (Podman, CNI, Docker, libvirt, veth): told apart by their name, never by their range (a server of
+# the company may well be in 10.88 or 10.89)
+link_addresses() {
+  if command -v ip >/dev/null 2>&1; then
+    ip -o -4 addr show scope global 2>/dev/null | awk '{print $2, $4}' | while read -r dev cidr; do
+      case "$dev" in lo|podman*|cni*|docker*|virbr*|veth*|br-*) continue ;; esac
+      echo "${cidr%/*}"
+    done
+  else
+    for address in $(hostname -I 2>/dev/null); do case "$address" in *:*|127.*) ;; *) echo "$address" ;; esac; done
+  fi
+}
+
 case "${1:-}" in
   new)
     install -d -m 700 secrets
@@ -15,11 +29,10 @@ case "${1:-}" in
   links)
     token=$(cat secrets/.wizard-token)
     port=$(env_value WIZARD_PORT 8080)
-    echo "Ouvrir l'installateur (lien personnel, ne pas le diffuser) :"
-    for address in $(hostname -I 2>/dev/null) ; do
-      case "$address" in *:*|127.*|10.88.*|10.89.*) continue ;; esac   # IPv6, loopback, Podman networks
-      echo "  http://$address:$port/?token=$token"
-    done
+    hours=$(( $(env_value B2S_WIZARD_MAX_AGE 86400) / 3600 ))
+    echo "Ouvrir l'installateur (lien personnel, ne pas le diffuser ; le wizard s'arrête seul sans installation au bout de $hours h) :"
+    echo "  (le port $port doit être ouvert depuis votre poste : firewall-cmd --add-port=$port/tcp, à refermer ensuite)"
+    for address in $(link_addresses); do echo "  http://$address:$port/?token=$token"; done
     echo "  http://$(hostname -f 2>/dev/null || hostname):$port/?token=$token" ;;
   *) echo "Usage : $0 new|links" >&2; exit 1 ;;
 esac

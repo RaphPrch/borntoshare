@@ -39,7 +39,10 @@ command -v ssh >/dev/null || fail "Client SSH absent sur ce serveur (dnf install
 # The second part: only checked values reach the command line of the annex
 if [ -n "$NAME" ]; then
   [[ "$NAME" =~ ^[A-Za-z0-9.-]{1,253}$ && "$API" =~ ^[A-Za-z0-9.-]{1,253}$ ]] || fail "Nom publié ou nom de ce serveur invalide"
-  [[ "$CERT" =~ ^/[A-Za-z0-9._/-]{1,250}$ && "$CERT_KEY" =~ ^/[A-Za-z0-9._/-]{1,250}$ ]] || fail "Chemin du certificat ou de la clé invalide"
+  # Without certificate (HTTP, HTTPS set later): nothing to read there
+  if [ -n "$CERT$CERT_KEY" ]; then
+    [[ "$CERT" =~ ^/[A-Za-z0-9._/-]{1,250}$ && "$CERT_KEY" =~ ^/[A-Za-z0-9._/-]{1,250}$ ]] || fail "Chemin du certificat ou de la clé invalide"
+  fi
   [[ "$IP" =~ ^[0-9a-fA-F.:]{3,45}$ ]] || fail "Adresse IP invalide"
 fi
 
@@ -57,7 +60,10 @@ echo "R_SELINUX=$(getenforce 2>/dev/null || echo Disabled)"
 echo "R_HTTPD_NET=$(getsebool httpd_can_network_connect 2>/dev/null | awk '{print $3}')"
 echo "R_FIREWALLD=$(systemctl is-active firewalld 2>/dev/null | head -1)"
 echo "R_PORT_443=$(ss -Hltn 'sport = :443' 2>/dev/null | grep -q . && echo used || echo free)"
-if [ -n "${1:-}" ]; then
+if [ -n "${1:-}" ] && [ -z "${2:-}" ]; then
+  echo "R_CERT=none"; echo "R_KEY=none"
+fi
+if [ -n "${1:-}" ] && [ -n "${2:-}" ]; then
   # The key is often readable by root only: read through sudo -n (asked of the SSH account anyway)
   as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
   echo "R_CERT=$(as_root test -r "$2" 2>/dev/null && echo present || echo absent)"
@@ -68,6 +74,8 @@ if [ -n "${1:-}" ]; then
   as_root openssl x509 -in "$2" -noout -checkhost "$1" 2>/dev/null | grep -q "does match" && echo "R_CERT_NAME=yes"
   as_root openssl x509 -in "$2" -noout -checkend 0 >/dev/null 2>&1 && echo "R_CERT_VALID=yes"
   echo "R_CERT_END=$(as_root openssl x509 -in "$2" -noout -enddate 2>/dev/null | cut -d= -f2)"
+fi
+if [ -n "${1:-}" ]; then
   addresses=$(hostname -I 2>/dev/null)
   echo "R_ADDRESSES=$addresses"
   case " $addresses " in *" $4 "*) echo "R_IP=yes" ;; esac

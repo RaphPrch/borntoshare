@@ -172,6 +172,24 @@ b2s_pg() {
 deploy_mode() { env_value B2S_DEPLOY_MODE containers; }
 # Where the web interface runs, hybrid and native: local | annex
 web_location() { env_value B2S_WEB_LOCATION local; }
+# The public address of the interface published by httpd (hybrid, native), from .env: HTTP without certificate (the
+# default, port 80), HTTPS with B2S_WEB_CERT and B2S_WEB_KEY (port 443). Going to HTTPS later: both in .env, then
+# make deploy (scripts/deploy.sh writes FRONTEND_PUBLIC_ORIGIN from here). Fails with the reason on a half setting.
+web_origin() {
+  local name cert key port scheme standard
+  name=$(env_value B2S_WEB_SERVER_NAME); cert=$(env_value B2S_WEB_CERT); key=$(env_value B2S_WEB_KEY)
+  [ -n "$name" ] || { echo "B2S_WEB_SERVER_NAME absent de .env" >&2; return 1; }
+  if [ -n "$cert" ] && [ -n "$key" ]; then scheme=https; standard=443
+  elif [ -z "$cert" ] && [ -z "$key" ]; then scheme=http; standard=80
+  else echo "B2S_WEB_CERT et B2S_WEB_KEY : les deux pour HTTPS, ou aucun pour HTTP" >&2; return 1; fi
+  port=$(env_value B2S_WEB_HTTPS_PORT "$standard")
+  [[ "$port" =~ ^[0-9]+$ ]] || { echo "B2S_WEB_HTTPS_PORT invalide : $port" >&2; return 1; }
+  # A certificate added to an installation in HTTP: the port of HTTP becomes the one of HTTPS
+  if [ "$scheme" = https ] && [ "$port" = 80 ]; then
+    echo "B2S_WEB_HTTPS_PORT=80 avec un certificat : 443 pour HTTPS (ou un autre port)" >&2; return 1
+  fi
+  echo "$scheme://$name$([ "$port" = "$standard" ] || echo ":$port")"
+}
 
 # A command as root: directly, or with sudo when it needs no password. Otherwise says the command to run and stops
 # (exit 3): the deployment goes on with make deploy once it is done.

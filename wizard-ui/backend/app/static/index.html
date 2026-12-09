@@ -126,15 +126,15 @@
             <div class="callout">Un reverse proxy de l’entreprise (F5, HAProxy, httpd existant) peut se placer devant ce port : l’adresse publique est alors la sienne. Pour que BornToShare le publie lui-même avec httpd, choisissez le mode Hybride.</div>
           </div>
           <div data-for-mode="httpd">
-            <header><h2>Interface web (httpd)</h2><p class="lead">L’interface tourne en service Node.js, sur 127.0.0.1:3000 ; Apache httpd la publie en HTTPS sous votre nom, avec votre certificat.</p></header>
+            <header><h2>Interface web (httpd)</h2><p class="lead">L’interface tourne en service Node.js, sur 127.0.0.1:3000 ; Apache httpd la publie sous votre nom. Sans certificat, en HTTP : le HTTPS se configure ensuite (certificat et clé dans .env, puis make deploy). Avec votre certificat et sa clé, en HTTPS.</p></header>
             <div class="stack-sm"><span class="label">Sur quel serveur ?</span>
               <span class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Un serveur web annexe</button></span>
               <span class="hint" id="w_hint"></span></div>
             <div class="grid g-2">
               <label class="fl"><span>Nom d’hôte</span><input id="h_name" placeholder="borntoshare.corp.local" spellcheck="false" /></label>
-              <label class="fl"><span>Port HTTPS</span><input id="h_port" type="number" min="1" max="65535" value="443" /></label>
-              <label class="fl"><span>Certificat <span data-on-annex>(sur l’annexe) </span></span><input id="h_cert" spellcheck="false" /></label>
-              <label class="fl"><span>Clé privée <span data-on-annex>(sur l’annexe) </span></span><input id="h_key" spellcheck="false" /></label>
+              <label class="fl"><span>Port</span><input id="h_port" type="number" min="1" max="65535" value="80" /></label>
+              <label class="fl"><span>Certificat <span data-on-annex>(sur l’annexe) </span>(facultatif : HTTPS)</span><input id="h_cert" placeholder="vide : HTTP" spellcheck="false" /></label>
+              <label class="fl"><span>Clé privée <span data-on-annex>(sur l’annexe) </span>(facultatif : HTTPS)</span><input id="h_key" placeholder="vide : HTTP" spellcheck="false" /></label>
             </div>
           </div>
         </section>
@@ -143,7 +143,7 @@
         <section data-id="network" hidden>
           <header><h2>Réseau entre les serveurs</h2><p class="lead">L’interface, sur le serveur annexe, appelle l’authentification et le core sur ce serveur. Ces ports sont publiés ici et ouverts à l’adresse du serveur annexe seulement.</p></header>
           <div class="flow">
-            <div class="node"><b>Navigateurs</b><span>réseau des utilisateurs</span></div><span class="arrow" id="n_https">443 →</span>
+            <div class="node"><b>Navigateurs</b><span>réseau des utilisateurs</span></div><span class="arrow" id="n_https">80 →</span>
             <div class="node is-strong"><b>Serveur annexe</b><span class="mono" id="n_annex">httpd → node 127.0.0.1:3000</span></div><span class="arrow" id="n_ports"></span>
             <div class="node"><b>Ce serveur</b><span class="mono" id="n_here"></span></div>
           </div>

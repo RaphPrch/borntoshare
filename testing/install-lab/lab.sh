@@ -104,6 +104,10 @@ setup_scenario() {
   # DB_LOCAL: PostgreSQL on lab-app itself (allinone), reached there by localhost; else on its own host, lab-db
   DB_LOCAL=""; DB_HOST_NAME=lab-db
   [ "$SCEN" = allinone ] && { DB_LOCAL=1; DB_HOST_NAME=localhost; }
+  # The interface published by httpd on lab-app: HTTPS with the certificate of the lab; allinone keeps the default of
+  # the wizard, HTTP without certificate (HTTPS set later)
+  WEB_URL=https://lab-app
+  [ "$SCEN" = allinone ] && WEB_URL=http://lab-app
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
@@ -242,7 +246,7 @@ up() {
   if [ "$TOPO" = native ] && [ -x "$REPO/dist/b2s-wizard" ]; then install -D -m 0755 "$REPO/dist/b2s-wizard" "$RUN/repo/dist/b2s-wizard"; fi
   local origin="http://lab-app:3000"
   [ "$TOPO" = hybrid ] && origin="https://lab-web"
-  { [ "$TOPO" = native ] || [ "$TOPO" = offline ]; } && origin="https://lab-app"
+  { [ "$TOPO" = native ] || [ "$TOPO" = offline ]; } && origin="$WEB_URL"
   # .env of a new installation (as the documentation asks: .env.example filled in), the wizard adds the rest
   sed -e "s|^INTERNAL_TOKEN=.*|INTERNAL_TOKEN=$(secret 48)|" -e "s|^PRINCIPAL_SIGNING_KEY=.*|PRINCIPAL_SIGNING_KEY=$(secret 48)|" \
       -e "s|^DB_HOST=.*|DB_HOST=lab-db|" -e "s|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|" \
@@ -306,6 +310,8 @@ plan_json() {
   local deploy
   if [ "$TOPO" = native ] || [ "$TOPO" = offline ]; then
     deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 443, "cert": "/etc/pki/lab/web.crt", "key": "/etc/pki/lab/web.key"}}'
+    # HTTP, the default of the wizard: no certificate, port 80
+    [ "${WEB_URL%%:*}" = http ] && deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 80, "cert": "", "key": ""}}'
   elif [ "$TOPO" = containers ]; then
     deploy='{"mode": "containers", "web": {"origin": "http://lab-app:3000", "published_port": 3000}}'
   else
@@ -319,13 +325,13 @@ plan_json() {
   local db_user=postgres db_password
   db_password=$(cat "$RUN/db-root.pw")
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
-  jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
+  jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
      --arg token "$(app cat secrets/.wizard-token 2>/dev/null)" \
      --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: "http://lab-app:8080", wizard_token: $token,
-    app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then "https://lab-app" else "https://lab-web" end),
+    app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then $web_url else "https://lab-web" end),
     plan: ({server: {host: $db_host, port: 5432, user: $db_user, password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
@@ -507,7 +513,7 @@ checks_native() {
   check "natif : compte b2s et secrets 0400" app sh -ec 'id b2s; stat -c "%a %U %n" /etc/borntoshare/secrets/* | head -6; ! stat -c "%a" /etc/borntoshare/secrets/* | grep -qv "^400$"'
   check "natif : santé auth et core (127.0.0.1)" app sh -c 'curl -sf http://127.0.0.1:8101/health && echo && curl -sf http://127.0.0.1:8102/health'
   check "natif : journaux dans journald" app sh -c 'journalctl -u b2s-core --no-pager -n 3 -o cat | tail -3; [ "$(journalctl -u b2s-core --no-pager -o cat | wc -l)" -gt 0 ]'
-  check "natif : interface publiée par httpd (https://lab-app)" app sh -c 'systemctl is-active httpd b2s-web && curl -sk -o /dev/null -w "%{http_code}\n" https://lab-app/login | grep 200'
+  check "natif : interface publiée par httpd ($WEB_URL)" app sh -c "systemctl is-active httpd b2s-web && curl -sk -o /dev/null -w '%{http_code}\n' $WEB_URL/login | grep 200"
   check "natif : redémarrage automatique après un arrêt brutal" app sh -c 'pid=$(systemctl show -p MainPID --value b2s-core); kill -9 "$pid";
     for i in $(seq 1 40); do sleep 3; new=$(systemctl show -p MainPID --value b2s-core); if [ "$new" != 0 ] && [ "$new" != "$pid" ] && curl -sf -o /dev/null http://127.0.0.1:8102/health; then echo "relancé (pid $pid → $new) en $((i*3)) s"; exit 0; fi; done; systemctl status b2s-core --no-pager -n 0 | head -6; journalctl -u b2s-core --no-pager -n 12 -o cat; exit 1'
   check "natif : arrêt puis démarrage (borntoshare.target)" app sh -c 'systemctl stop borntoshare.target && systemctl start borntoshare.target &&
@@ -578,7 +584,7 @@ checks_uninstall() {
   case "$TOPO" in
     containers) check "réinstallation : interface de nouveau servie" app sh -c 'for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3000/login && echo "http://lab-app:3000/login 200" && exit 0; sleep 3; done; exit 1' ;;
     hybrid) check "réinstallation : interface de nouveau servie par l'annexe" web sh -c 'curl -sk -o /dev/null -w "https://lab-web/login %{http_code}\n" https://lab-web/login | grep " 200"' ;;
-    native|offline) check "réinstallation : interface de nouveau servie" app sh -c 'curl -sk -o /dev/null -w "https://lab-app/login %{http_code}\n" https://lab-app/login | grep " 200"' ;;
+    native|offline) check "réinstallation : interface de nouveau servie" app sh -c "curl -sk -o /dev/null -w '$WEB_URL/login %{http_code}\n' $WEB_URL/login | grep ' 200'" ;;
   esac
 }
 

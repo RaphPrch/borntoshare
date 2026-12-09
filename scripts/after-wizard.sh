@@ -19,6 +19,11 @@ DIR=secrets
 CONTAINER="${B2S_WIZARD_CONTAINER:-wizard-ui}"   # tests: another container
 DEPLOY="${B2S_DEPLOY_CMD:-scripts/deploy.sh}"   # tests: another command
 STOP_AFTER="${B2S_WIZARD_STOP_AFTER:-180}"      # seconds left to read the result before the wizard stops
+# A wizard left open without installing stops by itself: it holds the link that creates the databases and the first
+# administrator (B2S_WIZARD_MAX_AGE in seconds, 24 h by default; a new make wizard gives a new link)
+MAX_AGE="${B2S_WIZARD_MAX_AGE:-$(sed -n 's/^B2S_WIZARD_MAX_AGE=//p' .env 2>/dev/null | tail -1)}"
+MAX_AGE="${MAX_AGE:-86400}"
+[[ "$MAX_AGE" =~ ^[0-9]+$ ]] || MAX_AGE=86400
 
 # One watcher at a time (make wizard run twice)
 exec 9> "$DIR/.after-wizard.lock"
@@ -41,9 +46,15 @@ stop_wizard() {
 }
 
 rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-phases"
-# Wait for the installation (the wizard may stay open for a long time)
+# Wait for the installation (the wizard may stay open for a long time, MAX_AGE at most)
+STARTED=$SECONDS
 until [ -f "$DIR/.installed" ]; do
   running || { rm -f "$DIR/.wizard-token"; exit 0; }
+  if [ $((SECONDS - STARTED)) -ge "$MAX_AGE" ]; then
+    echo "$(date -Is) wizard arrêté : aucune installation en $((MAX_AGE / 3600)) h ($MAX_AGE s) ; make wizard pour un nouveau lien"
+    stop_wizard
+    exit 0
+  fi
   # « Relire » in the prerequisites: the wizard cannot read the server from its container, this script can
   if [ -f "$DIR/.host-check.request" ]; then
     rm -f "$DIR/.host-check.request"

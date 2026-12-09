@@ -275,8 +275,22 @@ def test_native_on_this_server_has_no_network_lines():
     assert "B2S_WEB_HOST" not in env and env["B2S_WEB_LOCATION"] == "local"
 
 
+def test_without_certificate_the_interface_is_published_in_http_by_default():
+    # HTTP by default (port 80), HTTPS set later: no certificate, no key, an http:// origin
+    raw = {**HYBRID_ANNEX, "mode": "native", "web": {"location": "local", "server_name": "b2s.corp.local", "cert": "", "key": ""}}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert env["FRONTEND_PUBLIC_ORIGIN"] == "http://b2s.corp.local"
+    assert (env["B2S_WEB_HTTPS_PORT"], env["B2S_WEB_CERT"], env["B2S_WEB_KEY"]) == ("80", "", "")
+    raw["web"]["https_port"] = 8080
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert env["FRONTEND_PUBLIC_ORIGIN"] == "http://b2s.corp.local:8080"
+
+
 @pytest.mark.parametrize("change, message", [
     ({"mode": "cloud"}, "Type d'installation"),
+    ({"web": {**HYBRID_ANNEX["web"], "key": ""}}, "les deux pour HTTPS"),
+    ({"web": {**HYBRID_ANNEX["web"], "cert": ""}}, "les deux pour HTTPS"),
+    ({"web": {**HYBRID_ANNEX["web"], "https_port": 80}}, "Port 80 avec un certificat"),
     ({"web": {**HYBRID_ANNEX["web"], "cert": "relative/path.crt"}}, "Certificat"),
     ({"web": {**HYBRID_ANNEX["web"], "server_name": "bad name;rm"}}, "Nom d'hôte"),
     ({"network": {**HYBRID_ANNEX["network"], "web_ip": "web01"}}, "Adresse IP"),
