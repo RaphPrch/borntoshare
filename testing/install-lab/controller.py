@@ -197,6 +197,17 @@ def first_setup():
                 raise RuntimeError("renvoyé vers /setup après « BornToShare est prêt »")
             page.screenshot(path=str(shots / "setup-3-tableau-de-bord.png"), full_page=True)
             done.append("tableau de bord, plus de renvoi vers /setup")
+            # Settings › Installation: the way it was installed, as the administrator reads it afterwards
+            page.goto(f"{app}/admin/advanced-settings/installation", wait_until="load")
+            page.locator("h3", has_text="Cette installation").wait_for(timeout=30000)
+            scheme = "HTTPS" if app.startswith("https://") else "HTTP"
+            badge = page.locator(".badge").first.inner_text().strip()
+            if badge != scheme:
+                raise RuntimeError(f"Réglages › Installation montre {badge}, l'interface est en {scheme}")
+            if not page.get_by_text("Terminé", exact=False).count():
+                raise RuntimeError("Réglages › Installation : premier démarrage non terminé")
+            page.screenshot(path=str(shots / "setup-4-installation.png"), full_page=True)
+            done.append(f"Réglages › Installation : {scheme}, premier démarrage terminé")
         except Exception as exc:
             page.screenshot(path=str(shots / "setup-echec.png"), full_page=True)
             # What the page showed instead: its headings and the start of its text

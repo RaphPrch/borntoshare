@@ -69,6 +69,26 @@ def get_overview(request: Request, db: Session = Depends(get_db)):
     return ui_data(data)
 
 
+@router.get("/installation")
+def get_installation(request: Request, db: Session = Depends(get_db)):
+    """Advanced settings › Installation, read only: version, way it runs, public address (HTTP or HTTPS), the
+    certificate the users get, the last deployment, and the steps of the first start left for later."""
+    from app.api.advanced_settings import _read_payload
+    from app.data.repositories import settings_repo
+    from app.services import installation_info
+
+    _admin(request)
+    setup = _read_payload(db).get("setup") or {}
+    snapshot = settings_repo.setup_snapshot(db)
+    state = {
+        "completed": bool(setup.get("completed")) or snapshot["roots"] > 0,
+        "completed_at": setup.get("completed_at"),
+        "directory_skipped": bool(setup.get("directory_skipped")) and not snapshot["directory"],
+        "server_skipped": bool(setup.get("server_skipped")) and not snapshot["server"],
+    }
+    return ui_data(installation_info.installation(state))
+
+
 @router.get("/diagnostics")
 def get_diagnostics(request: Request, db: Session = Depends(get_db)):
     """The checks of the installation, run now (read only, never a secret)."""

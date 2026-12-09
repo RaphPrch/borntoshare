@@ -16,6 +16,7 @@
     { key: 'user-sessions', label: t('User sessions'), icon: 'bi-person-lines-fill', group: t('Security') },
     { key: 'logging', label: t('Logging'), icon: 'bi-journal-text' },
     { key: 'network', label: t('Network and DNS'), icon: 'bi-diagram-2', group: t('Network and infrastructure') },
+    { key: 'installation', label: t('Installation'), icon: 'bi-box-seam' },
     { key: 'infrastructure', label: t('Infrastructure'), icon: 'bi-hdd-network' },
     { key: 'infrastructure', query: 'tab=workers', label: t('Workers'), icon: 'bi-cpu' },
     { key: 'features', label: t('License and modules'), icon: 'bi-key', group: t('Integrations and license') },
@@ -36,6 +37,10 @@
     infrastructure: {
       title: t('Infrastructure'),
       subtitle: t('State of the platform, database, workers, health check and data sync.')
+    },
+    installation: {
+      title: t('Installation'),
+      subtitle: t('Version, way it runs, public address and certificate: read only, changed on the server.')
     },
     extensions: {
       title: t('Extensions'),

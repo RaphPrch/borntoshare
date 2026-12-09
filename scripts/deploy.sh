@@ -15,6 +15,8 @@ MODE=$(deploy_mode)
 case "$MODE" in containers|hybrid|native) ;; *) echo "B2S_DEPLOY_MODE inconnu : $MODE (containers, hybrid, native)" >&2; exit 1 ;; esac
 WEB=""
 [ "$MODE" != containers ] && WEB=$(web_location)
+# The date of this deployment, shown on Advanced Settings › Installation (given to core-service with .env)
+set_env B2S_DEPLOYED_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)" .env
 # httpd publishes the interface: its public address follows .env (HTTP by default, HTTPS once B2S_WEB_CERT and
 # B2S_WEB_KEY are given), written before anything reads it (the interface: its ORIGIN, cookies, CSRF)
 if [ -n "$WEB" ]; then
