@@ -51,10 +51,10 @@ for suite in "${suites[@]}"; do
       pytest_in wizard-ui localhost/b2s-wizard-ui:latest -v "$ROOT:/r:ro,z" -- /r/wizard-ui ;;
     fives-service|fives-scanner)
       [ -n "$FIVES" ] || { result "$suite" 1 "FIVES_REPO non défini (dépôt du module 5S)"; continue; }
-      # As installed: the module next to capsule-runner and wizard-ui, its SQL packs in the packs of the wizard
+      # As installed: the module next to capsule-runner, shared and wizard-ui, its SQL packs in the packs of the wizard
       pytest_in "$suite" "localhost/b2s-$suite:latest" \
         -v "$FIVES/fives-service:/r/fives-service:ro,z" -v "$FIVES/fives-scanner:/r/fives-scanner:ro,z" \
-        -v "$ROOT/capsule-runner:/r/capsule-runner:ro,z" -v "$ROOT/wizard-ui:/r/wizard-ui:ro,z" \
+        -v "$ROOT/capsule-runner:/r/capsule-runner:ro,z" -v "$ROOT/shared:/r/shared:ro,z" -v "$ROOT/wizard-ui:/r/wizard-ui:ro,z" \
         -v "$FIVES/wizard-sql/fives:/r/wizard-ui/backend/app/sql/fives:ro,z" -- "/r/$suite" ;;
     frontend-service)
       # A copy (node_modules is installed in the container, never in the working copy), npm cache kept between runs
