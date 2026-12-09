@@ -163,10 +163,14 @@ def first_setup():
             heading = page.locator(".sp h2")
             cont = page.get_by_role("button", name="Continuer", exact=True)
 
-            heading.filter(has_text="BornToShare").first.wait_for(timeout=30000)
-            page.screenshot(path=str(shots / "setup-1-modules.png"), full_page=True)
-            cont.click()
-            done.append("modules : gouvernance")
+            heading.first.wait_for(timeout=30000)
+            page.screenshot(path=str(shots / "setup-1-debut.png"), full_page=True)
+            # The modules chosen in the wizard already: /setup resumes at the zone; else they are confirmed here
+            if heading.filter(has_text="BornToShare").count():
+                cont.click()
+                done.append("modules : gouvernance")
+            else:
+                done.append("modules déjà choisis au wizard")
 
             heading.filter(has_text="zone").wait_for(timeout=30000)
             page.fill("#sp-zone-name", SETUP_ZONE)
