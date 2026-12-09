@@ -12,6 +12,7 @@ testing/install-lab/lab.sh run faults       # installation hybride puis pannes u
 testing/install-lab/lab.sh run native       # lab-db + lab-app en natif (systemd), essai partiel, accès Internet (pip, npm)
 testing/install-lab/lab.sh run restore      # installation, make backup, perte du serveur et des bases, make restore
 testing/install-lab/lab.sh run offline      # lab-db + lab-app SANS Internet : bundle hors ligne (install.sh, RPM, b2s-ctl), natif
+testing/install-lab/lab.sh run allinone     # un seul serveur SANS Internet : PostgreSQL 17 et le bundle hors ligne sur lab-app
 B2S_LAB_DRIVE=api testing/install-lab/lab.sh run containers   # le wizard par son API au lieu de ses écrans
 testing/install-lab/lab.sh report           # synthèse par mode
 testing/install-lab/lab.sh down hybrid      # nettoyage après une interruption
@@ -28,6 +29,7 @@ masqués) et le journal du déploiement restent dans `~/.cache/b2s-install-lab/r
 | `lab-app` | serveur BornToShare : Podman imbriqué, `podman-compose`, `make` | `Containerfile.app-host` |
 | `lab-app` (natif) | systemd, Python 3.12, Redis du système, Node.js 26 + npm, httpd, gcc et krb5 pour le worker | `Containerfile.native-host` |
 | `lab-app` (hors ligne) | systemd et les seuls paquets de la distribution (Python 3.12, Redis, httpd, krb5, samba-client) ; ni Node.js, ni npm, ni compilateur, ni client PostgreSQL ; réseau interne sans Internet | `Containerfile.offline-host` |
+| `lab-app` (un seul serveur) | l'hôte hors ligne, plus PostgreSQL 17 installé d'avance (paquets PGDG `postgresql17-server` et `-contrib`) | `Containerfile.allinone-host` |
 | `lab-web` | serveur web annexe (hybride) : systemd, httpd + mod_ssl, Node.js 26, sshd, compte `labdeploy` (sudo) | `Containerfile.web-host` |
 | contrôleur | joue le wizard par ses écrans (ou son API) et le premier parcours dans un navigateur (Playwright) | `localhost/b2s-pw` |
 
@@ -37,7 +39,7 @@ déployé est celui de la copie de travail, fichiers suivis et indexés (`git st
 
 Contrôles : prérequis, base vérifiée, installation, phases du déploiement, `.env` complété, secrets podman,
 images en service, healthchecks, connectivité (core → base, Redis, auth, worker ; annexe → API), bases
-initialisées, page de connexion et première connexion, en hybride le vhost, le certificat et les unités systemd de
+initialisées, page de connexion et première connexion, premier démarrage (`/setup`, ci-dessous), en hybride le vhost, le certificat et les unités systemd de
 l'annexe ; puis une deuxième installation (`make deploy`), un redémarrage, une panne de la base et son retour.
 
 Pannes (`faults`) : DNS faux et port fermé au Wizard, base arrêtée pendant un déploiement, Redis et worker
@@ -51,6 +53,21 @@ installé et contrôlé par `packaging/offline/smoke.sh`, les mêmes étapes que
 et le déploiement suivent comme en natif. Contrôles en plus : aucun accès
 Internet, environnements Python et Kerberos venus du kit, interface servie par le Node.js du kit, paquets SQL sans
 client PostgreSQL, `make backup` qui laisse les bases au serveur PostgreSQL, `make reset-admin` sans conteneur.
+
+Un seul serveur (`allinone`) : comme `offline`, mais sans `lab-db`. PostgreSQL 17 est déjà installé sur `lab-app`
+(comme le client le fait avant BornToShare, depuis ses dépôts), puis préparé par `scripts/db/prepare-postgres.sh`
+apporté par le RPM (`127.0.0.1`, compte `b2s_admin`) ; `b2s-ctl init --db-host localhost`, le wizard sur `localhost`
+avec ce compte, le déploiement et les contrôles du natif. Contrôles en plus : PostgreSQL actif sur le même serveur,
+`DB_HOST=localhost`, et `make backup` qui prend les bases avec le `pg_dump` du serveur.
+
+Premier démarrage : après la première connexion, le contrôleur joue `/setup` comme un administrateur, en français :
+modules (gouvernance), une zone (« Zone du labo »), annuaire et serveur de fichiers laissés pour plus tard (comptes
+locaux ; le labo n'a ni AD ni serveur de fichiers), « BornToShare est prêt », puis le tableau de bord, qui ne renvoie
+plus vers `/setup`. Le labo vérifie ensuite la zone en base. Captures dans `runs/<…>/screens/`. Pas pour `faults`,
+`upgrade` ni le module 5S ; `B2S_LAB_FIRST_SETUP=0` s'arrête à la première connexion.
+
+Dans GitHub Actions : workflow **Install lab** (`.github/workflows/install-lab.yml`), lancé à la main avec le
+scénario à jouer ; le rapport, la configuration masquée et les captures sont joints à l'exécution.
 
 Restauration (`restore`) : un mot de passe chiffré en base, `make backup` (manifeste, droits, sauvegarde altérée
 refusée), puis BornToShare purgé, `.env` retiré et bases vidées ; `make restore` sans puis avec `CONFIRM=yes` doit

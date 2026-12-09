@@ -18,6 +18,12 @@
 #   offline     lab-db + lab-app WITHOUT Internet: the offline bundle (packaging/offline/build-kit.sh, or
 #               B2S_LAB_BUNDLE=<bundle .tar.gz>) installed by its install.sh, b2s-ctl init, then the wizard and the
 #               checks of native; no Node.js, npm, compiler nor PostgreSQL client on the host
+#   allinone    ONE server WITHOUT Internet for everything: PostgreSQL 17 installed on lab-app beforehand (PGDG
+#               packages), prepared by scripts/db/prepare-postgres.sh of the RPM, then the bundle as « offline »,
+#               the wizard on localhost and the checks of native
+#
+# After the installation, the first start (/setup) is played as an administrator does it (zone, directory and file
+# server left for later) up to the dashboard; B2S_LAB_FIRST_SETUP=0 stops at the first sign-in.
 #
 # Everything of a run lives in $B2S_LAB_CACHE/runs/<date>-<scenario> (default ~/.cache/b2s-install-lab): the
 # report, the generated configuration (secrets masked), the logs. The passwords of a run are test values made for
@@ -54,6 +60,12 @@ images() {
     "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
     if [ "${LAB_FIVES:-}" = 1 ]; then "$REPO/scripts/images.sh" build fives-service fives-scanner >/dev/null; fi
   fi
+  # The images the product takes as they are (Redis, and PostgreSQL for lab-db): pulled when this machine has none
+  # (a fresh one, a CI runner)
+  local image
+  for image in docker.io/library/redis:8.10 docker.io/library/postgres:17; do
+    podman image exists "$image" || podman pull -q "$image" >/dev/null
+  done
   # The product images under test, saved once per set of image ids (the archive is reloaded in each simulated host)
   local ids
   [ "${LAB_FIVES:-}" = 1 ] && PRODUCT_IMAGES+=("${FIVES_IMAGES[@]}")
@@ -87,8 +99,11 @@ setup_scenario() {
   # TOPO: the hosts of the scenario; « faults » breaks a hybrid installation one way at a time
   case "$SCEN" in containers) NET_N=31; TOPO=containers ;; hybrid) NET_N=32; TOPO=hybrid ;; faults) NET_N=33; TOPO=hybrid ;;
     native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
-    fives) NET_N=37; TOPO=containers ;; offline) NET_N=38; TOPO=offline ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline)" >&2; exit 1 ;; esac
+    fives) NET_N=37; TOPO=containers ;; offline) NET_N=38; TOPO=offline ;; allinone) NET_N=39; TOPO=offline ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone)" >&2; exit 1 ;; esac
+  # DB_LOCAL: PostgreSQL on lab-app itself (allinone), reached there by localhost; else on its own host, lab-db
+  DB_LOCAL=""; DB_HOST_NAME=lab-db
+  [ "$SCEN" = allinone ] && { DB_LOCAL=1; DB_HOST_NAME=localhost; }
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
@@ -126,8 +141,12 @@ check() {
 # The directory of the installation on lab-app: the copy of the code, or the one of b2s-ctl init (offline)
 APP_DIR=/srv/borntoshare
 app() { podman exec -w "$APP_DIR" "$P-app" "$@"; }
-# SQL on lab-db as its administrator (a local connection inside its container): db_sql DATABASE STATEMENT…
-db_sql() { local database=$1; shift; podman exec "$P-db" psql -U postgres -At -v ON_ERROR_STOP=1 -d "$database" -c "$*"; }
+# The tools of the PostgreSQL server as its administrator (a local connection on its host): lab-db, or lab-app itself
+# when everything is on one server (the postgres system account, the PGDG layout)
+db_psql() { if [ -n "$DB_LOCAL" ]; then podman exec -i -u postgres "$P-app" /usr/pgsql-17/bin/psql "$@"; else podman exec -i "$P-db" psql -U postgres "$@"; fi; }
+db_pg_dump() { if [ -n "$DB_LOCAL" ]; then podman exec -u postgres "$P-app" /usr/pgsql-17/bin/pg_dump "$@"; else podman exec "$P-db" pg_dump -U postgres "$@"; fi; }
+# SQL on the PostgreSQL server as its administrator: db_sql DATABASE STATEMENT…
+db_sql() { local database=$1; shift; db_psql -At -v ON_ERROR_STOP=1 -d "$database" -c "$*" </dev/null; }
 db_tables() { db_sql "$1" "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'"; }
 # The local administrator still there (its data kept): fails when it is not
 db_admin_kept() { local n; n=$(db_sql borntoshare "SELECT COUNT(*) FROM identities WHERE username = 'admin'"); echo "administrateurs : $n"; [ "$n" = 1 ]; }
@@ -145,7 +164,7 @@ db_no_inventory() {
 db_wipe() {
   local d
   for d in borntoshare borntoshare_logs; do
-    podman exec -i "$P-db" psql -U postgres -q -v ON_ERROR_STOP=1 -d "$d" <<'SQL'
+    db_psql -q -v ON_ERROR_STOP=1 -d "$d" <<'SQL'
 DO $$ DECLARE r record; BEGIN
   FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
     EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', r.tablename);
@@ -159,14 +178,14 @@ SQL
 db_dba_dump() {
   local d
   for d in borntoshare borntoshare_logs; do
-    podman exec "$P-db" pg_dump -U postgres --clean --if-exists -d "$d" > "$RUN/dba-$d.sql"
+    db_pg_dump --clean --if-exists -d "$d" > "$RUN/dba-$d.sql"
     echo "$d : $(wc -l < "$RUN/dba-$d.sql") lignes"
   done
 }
 db_dba_restore() {
   local d
   for d in borntoshare borntoshare_logs; do
-    podman exec -i "$P-db" psql -U postgres -q -v ON_ERROR_STOP=1 -d "$d" < "$RUN/dba-$d.sql" >/dev/null
+    db_psql -q -v ON_ERROR_STOP=1 -d "$d" < "$RUN/dba-$d.sql" >/dev/null
     rm -f "$RUN/dba-$d.sql"
   done
   echo "tables : $(db_tables borntoshare) et $(db_tables borntoshare_logs)"
@@ -187,14 +206,17 @@ up() {
   # Test values made for this run only
   (umask 077; secret 24 > "$RUN/db-root.pw"; secret 20 > "$RUN/admin.pw")
 
-  podman run -d --name "$P-db" --hostname lab-db --network "$NET:ip=$IP_DB,alias=lab-db" \
-    -e POSTGRES_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
-    docker.io/library/postgres:17 >/dev/null
-  # The database answers before the wizard checks it (a first start initialises its files: up to a minute)
-  for _ in $(seq 1 45); do
-    podman exec "$P-db" pg_isready -q -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
-    sleep 2
-  done
+  # PostgreSQL on its own host; on lab-app itself for allinone (prepared there after the bundle, below)
+  if [ -z "$DB_LOCAL" ]; then
+    podman run -d --name "$P-db" --hostname lab-db --network "$NET:ip=$IP_DB,alias=lab-db" \
+      -e POSTGRES_PASSWORD_FILE=/run/lab/root.pw -v "$RUN/db-root.pw:/run/lab/root.pw:ro,z" \
+      docker.io/library/postgres:17 >/dev/null
+    # The database answers before the wizard checks it (a first start initialises its files: up to a minute)
+    for _ in $(seq 1 45); do
+      podman exec "$P-db" pg_isready -q -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
+      sleep 2
+    done
+  fi
 
   # The code under test (the report gives its commit, « -dirty » when it is not committed yet)
   # The working copy as it is (tracked and staged files, untracked ones left out): a lot is tried before its commit.
@@ -229,7 +251,8 @@ up() {
 
   if [ "$TOPO" = offline ]; then
     # Offline: the bundle only, on a host without Internet; installed as its documentation says (docs/hors-ligne.md)
-    podman run -d --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" localhost/b2s-lab-offline-host >/dev/null
+    podman run -d --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
+      "localhost/b2s-lab-$([ -n "$DB_LOCAL" ] && echo allinone || echo offline)-host" >/dev/null
     for _ in $(seq 1 30); do podman exec "$P-app" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
     podman exec "$P-app" sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
       -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
@@ -237,7 +260,14 @@ up() {
     podman cp "$REPO/packaging/offline/smoke.sh" "$P-app:/root/smoke.sh"
     # The same steps as the CI (packaging/offline/smoke.sh): no network nor Node.js, npm, compiler, PostgreSQL client;
     # install.sh, b2s-ctl init, then the kit
-    check "hors ligne : bundle installé sans réseau ni outils de construction (install.sh, RPM, b2s-ctl init)" podman exec "$P-app" /root/smoke.sh install /root/bundle.tar.gz lab-db
+    check "hors ligne : bundle installé sans réseau ni outils de construction (install.sh, RPM, b2s-ctl init)" \
+      podman exec -e SMOKE_LOCAL_DB="$DB_LOCAL" "$P-app" /root/smoke.sh install /root/bundle.tar.gz "$DB_HOST_NAME"
+    if [ -n "$DB_LOCAL" ]; then
+      # As docs/installation.md says: PostgreSQL installed beforehand, then prepared by the script the RPM brings;
+      # BornToShare reaches it on this server (127.0.0.1, localhost)
+      check "un seul serveur : PostgreSQL 17 préparé sur lab-app (prepare-postgres.sh du RPM)" \
+        podman exec "$P-app" /usr/share/borntoshare/scripts/db/prepare-postgres.sh 127.0.0.1
+    fi
     check "hors ligne : kit (prérequis, environnements sans index, Kerberos, interface)" podman exec "$P-app" /root/smoke.sh check
     APP_DIR=/opt/borntoshare/install
     app sh -c "if grep -q '^FRONTEND_PUBLIC_ORIGIN=' .env; then sed -i 's|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|' .env; else echo FRONTEND_PUBLIC_ORIGIN=$origin >> .env; fi"
@@ -285,19 +315,30 @@ plan_json() {
                 push: "ssh", ssh_user: "labdeploy", ssh_key: "/root/.ssh/lab_ed25519"}}')
   fi
   # B2S_LAB_DRIVE: « screens » (default) plays the wizard by its screens in a browser, « api » calls its API
-  jq -n --arg root "$(cat "$RUN/db-root.pw")" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
+  # The account given to the wizard: postgres of lab-db, or b2s_admin made by prepare-postgres.sh on a single server
+  local db_user=postgres db_password
+  db_password=$(cat "$RUN/db-root.pw")
+  if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
+  jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" \
      --arg token "$(app cat secrets/.wizard-token 2>/dev/null)" \
      --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
+     --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
-    scenario: $scen, drive: $drive, wizard_url: "http://lab-app:8080", wizard_token: $token,
+    scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: "http://lab-app:8080", wizard_token: $token,
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then "https://lab-app" else "https://lab-web" end),
-    plan: ({server: {host: "lab-db", port: 5432, user: "postgres", password: $root},
+    plan: ({server: {host: $db_host, port: 5432, user: $db_user, password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
            modules: {governance: true}, deploy: $deploy}
           + (if $license != "" then {modules: {governance: true, fives: true}, license: $license,
                                      fives: {db_name: "b2s_fives", user: "b2s_fives", analytics: {where: "here"}}} else {} end))}'
 }
+
+# The first start (/setup) played by the controller after the first sign-in: not for the scenarios that break or
+# replace the installation right after it, nor with the 5S module (its own steps)
+first_setup_played() { [ "${B2S_LAB_FIRST_SETUP:-1}" = 1 ] && [ "${LAB_FIVES:-}" != 1 ] && case "$SCEN" in faults|upgrade) false ;; *) true ;; esac; }
+# What /setup recorded: the zone typed by the controller (SETUP_ZONE of controller.py)
+db_setup_done() { local zones; zones=$(db_sql borntoshare "SELECT name FROM zones ORDER BY id"); echo "zones : ${zones//$'\n'/, }"; grep -qx "Zone du labo" <<<"$zones"; }
 
 checks_after_install() {
   local services="core-service auth-service capsule-runner redis"
@@ -483,8 +524,16 @@ checks_offline() {
     'ls /opt/borntoshare/app; /opt/borntoshare/app/capsule-runner/venv/bin/python -c "import gssapi; print(\"worker : Kerberos ok\")"'
   check "hors ligne : interface servie par le Node.js du kit" app sh -c 'grep -E "^ExecStart=/opt/borntoshare/node/bin/node " /etc/systemd/system/b2s-web.service && /opt/borntoshare/node/bin/node --version'
   check "hors ligne : paquets SQL appliqués sans client PostgreSQL" db_installed
-  check "hors ligne : make backup sans pg_dump (bases laissées au serveur PostgreSQL)" app sh -c \
-    'make backup > /tmp/b.out 2>&1 || { tail -5 /tmp/b.out; exit 1; }; d=$(ls -1d backups/2* | tail -1); grep -E "^databases(_external)?=" "$d/MANIFEST"; grep -q "^databases_external=borntoshare" "$d/MANIFEST"'
+  if [ -n "$DB_LOCAL" ]; then
+    check "un seul serveur : PostgreSQL actif, BornToShare branché sur localhost" app sh -c \
+      'systemctl is-active postgresql-17 && grep -E "^DB_HOST=localhost$" .env && ! getent hosts lab-db'
+    # The client of the PostgreSQL server of this host (PGDG) is there and of its version: the databases in the backup
+    check "un seul serveur : make backup avec le pg_dump du serveur (bases dans la sauvegarde)" app sh -c \
+      'make backup > /tmp/b.out 2>&1 || { tail -5 /tmp/b.out; exit 1; }; d=$(ls -1d backups/2* | tail -1); grep -E "^databases(_external)?=" "$d/MANIFEST"; grep -q "^databases=borntoshare" "$d/MANIFEST"'
+  else
+    check "hors ligne : make backup sans pg_dump (bases laissées au serveur PostgreSQL)" app sh -c \
+      'make backup > /tmp/b.out 2>&1 || { tail -5 /tmp/b.out; exit 1; }; d=$(ls -1d backups/2* | tail -1); grep -E "^databases(_external)?=" "$d/MANIFEST"; grep -q "^databases_external=borntoshare" "$d/MANIFEST"'
+  fi
   check "hors ligne : make reset-admin sans conteneur ni client PostgreSQL" app sh -c \
     'printf "Lab-Reset-Passw0rd!\nLab-Reset-Passw0rd!\n" | make reset-admin 2>&1 | tail -2 | tee /dev/stderr | grep -q "Done: admin"'
 }
@@ -655,7 +704,8 @@ down() {
   podman network rm -f "$NET" >/dev/null 2>&1 || true
   if [ -n "$RUN" ] && [ -d "$RUN" ]; then
     # The nested storage and the copy of the code are large; the passwords and the key of the run go with them
-    podman unshare rm -rf "$RUN/storage" "$RUN/repo"
+    # (from inside the user namespace of rootless Podman; as root, directly)
+    if [ "$(id -u)" = 0 ]; then rm -rf "$RUN/storage" "$RUN/repo"; else podman unshare rm -rf "$RUN/storage" "$RUN/repo"; fi
     rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
   fi
 }
@@ -670,6 +720,10 @@ run_scenario() {
   images
   setup_scenario "$1"
   [ "$TOPO" = offline ] && offline_bundle
+  if [ -n "$DB_LOCAL" ]; then
+    podman image exists localhost/b2s-lab-allinone-host ||
+      podman build -q -t localhost/b2s-lab-allinone-host -f "$LAB/Containerfile.allinone-host" "$LAB" >/dev/null
+  fi
   down "$SCEN" 2>/dev/null || true
   # A run stopped halfway (a command failing under set -e, Ctrl-C) still removes its hosts, passwords and SSH key
   trap 'echo "== $SCEN : interrompu, nettoyage"; down "$SCEN"' EXIT
@@ -684,6 +738,7 @@ run_scenario() {
   podman run --rm --network "$NET" -v "$LAB:/lab:ro,z" -v "$RUN:/run-dir:z" --entrypoint python3 "$CONTROLLER_IMAGE" \
     /lab/controller.py /run-dir/run.json /run-dir/steps.json || true
   say "$SCEN : contrôles depuis les hôtes"
+  first_setup_played && check "premier démarrage : zone enregistrée en base" db_setup_done
   if [ "$TOPO" = offline ]; then
     checks_offline
     checks_native
@@ -706,8 +761,8 @@ run_scenario() {
 
 case "${1:-}" in
   images) images ;;
-  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade, fives ou offline}" ;;
+  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade, fives, offline ou allinone}" ;;
   down) down "${2:?scénario}" ;;
   report) python3 "$LAB/report.py" "$CACHE" ;;
-  *) sed -n '2,20p' "$0"; exit 1 ;;
+  *) sed -n '2,/^set -Eeuo/p' "$0" | sed '$d'; exit 1 ;;
 esac

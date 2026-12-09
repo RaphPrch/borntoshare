@@ -3,7 +3,8 @@
 # (docs/hors-ligne.md). The same steps for the CI (.github/workflows/offline-bundle.yml) and the install lab
 # (testing/install-lab/lab.sh run offline): run as root on that host.
 #   smoke.sh install BUNDLE.tar.gz DB_HOST   no network nor Node.js, npm, compiler, PostgreSQL client; bundle unpacked,
-#                                            install.sh --mode native, b2s-ctl init
+#                                            install.sh --mode native, b2s-ctl init (SMOKE_LOCAL_DB=1: PostgreSQL
+#                                            already on this host, its client allowed)
 #   smoke.sh check                           the kit from the installation: prerequisites, the Python environments of
 #                                            every service and of the wizard without index, Kerberos, the interface
 #   smoke.sh all BUNDLE.tar.gz DB_HOST       both
@@ -19,9 +20,11 @@ do_install() {
   local bundle=${1:?BUNDLE.tar.gz} db_host=${2:?DB_HOST} dir
   step "aucun accès réseau"
   if curl -s -o /dev/null --max-time 5 https://pypi.org/simple/; then echo "cet hôte joint Internet : il ne doit pas" >&2; exit 1; fi
-  step "rien d'autre que les paquets de la distribution : ni Node.js, ni npm, ni compilateur, ni client PostgreSQL"
-  local tool
-  for tool in node npm gcc pg_dump psql; do
+  # SMOKE_LOCAL_DB=1: PostgreSQL installed on this same host beforehand (its client with it), as on a single server
+  local tool tools="node npm gcc pg_dump psql"
+  [ "${SMOKE_LOCAL_DB:-}" != 1 ] || tools="node npm gcc"
+  step "rien d'autre que les paquets de la distribution : ni Node.js, ni npm, ni compilateur$([ "${SMOKE_LOCAL_DB:-}" = 1 ] && echo " (PostgreSQL sur ce serveur)" || echo ", ni client PostgreSQL")"
+  for tool in $tools; do
     if command -v "$tool" >/dev/null; then echo "$tool présent : l'hôte d'essai doit en être dépourvu" >&2; exit 1; fi
   done
   step "bundle : $(basename "$bundle")"

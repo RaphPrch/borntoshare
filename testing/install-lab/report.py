@@ -16,6 +16,8 @@ TOPOLOGY = {
     "faults": "topologie hybride ; une panne à la fois après l'installation : message explicite attendu, puis reprise par make deploy",
     "offline": "lab-db (PostgreSQL 17) · lab-app SANS Internet (systemd ; bundle hors ligne : install.sh, RPM, b2s-ctl ; "
                "paquets Python, interface et Node.js du kit ; ni npm, ni compilateur, ni client PostgreSQL)",
+    "allinone": "lab-app seul, SANS Internet : PostgreSQL 17 (paquets PGDG, prepare-postgres.sh du RPM) et BornToShare "
+                "(bundle hors ligne, mode sans conteneur) sur le même serveur, joints par localhost",
 }
 
 

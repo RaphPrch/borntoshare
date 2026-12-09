@@ -1,0 +1,10 @@
+# Install lab: ONE server without Internet for everything (scenario « allinone »): PostgreSQL 17 and BornToShare from
+# its offline bundle on the same host. The offline host, plus PostgreSQL as a customer installs it before BornToShare
+# (docs/installation.md, « Serveur PostgreSQL »): the server and contrib packages of PGDG, from their repository (a
+# mirror on a real server). The image is built with Internet; the host then runs on an internal network, with no
+# route outside. Nothing else is added: still no Node.js, npm nor compiler.
+FROM localhost/b2s-lab-offline-host
+RUN dnf -y install https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm \
+    && dnf -y -q module disable postgresql \
+    && dnf -y install postgresql17-server postgresql17-contrib \
+    && dnf clean all

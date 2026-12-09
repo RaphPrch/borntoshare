@@ -152,5 +152,11 @@ echo "  https://$SERVER_NAME$HTTPS_SUFFIX répond"
 for name in B2S_AUTH_URL B2S_CORE_URL; do
   url=$(grep -E "^$name=" web.env | cut -d= -f2-)
   probe="${url%/api}/health"
-  if curl -s -o /dev/null -m 5 "$probe"; then echo "  $name joignable ($probe)"; else echo "  $name injoignable depuis ce serveur : $probe (pare-feu ?)" >&2; exit 1; fi
+  # The services were just (re)started by the deployment: the core may still be starting, so a minute before failing
+  reached=""
+  for _ in $(seq 1 30); do
+    if curl -s -o /dev/null -m 5 "$probe"; then reached=1; break; fi
+    sleep 2
+  done
+  if [ -n "$reached" ]; then echo "  $name joignable ($probe)"; else echo "  $name injoignable depuis ce serveur : $probe (pare-feu ?)" >&2; exit 1; fi
 done
