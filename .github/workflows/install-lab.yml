@@ -6,6 +6,9 @@ name: Install lab
 #   allinone: ONE server without Internet (PostgreSQL 17 and the offline bundle on the same host)
 #   offline:  the offline bundle on a host without Internet, PostgreSQL on its own host
 on:
+  # TEMPORAIRE : essai sur la branche avant fusion (retiré avant la fusion)
+  push:
+    branches: [feat/lab-allinone-first-setup]
   workflow_dispatch:
     inputs:
       scenario:
