@@ -1,0 +1,79 @@
+name: Install lab
+
+# The install lab (testing/install-lab/lab.sh) on a GitHub runner, launched by hand: one scenario played from the
+# installation to the first start (/setup), as on a workstation with Podman. The report, the generated configuration
+# (secrets masked) and the screenshots are attached to the run; the job fails when one step of the lab fails.
+#   allinone: ONE server without Internet (PostgreSQL 17 and the offline bundle on the same host)
+#   offline:  the offline bundle on a host without Internet, PostgreSQL on its own host
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scenario of the lab"
+        type: choice
+        default: allinone
+        options: [allinone, offline, native, containers, hybrid, restore, faults, upgrade]
+      first_setup:
+        description: "Play the first start (/setup) up to the dashboard"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-lab-${{ github.ref }}-${{ inputs.scenario || 'allinone' }}
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    name: lab ${{ inputs.scenario || 'allinone' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      # As root: the hosts of the lab run systemd and, for containers and hybrid, their own Podman (rootful Podman
+      # gives them their cgroups without a user session on the runner)
+      B2S_LAB_CACHE: /var/tmp/b2s-install-lab
+      B2S_LAB_FIRST_SETUP: ${{ inputs.first_setup == false && '0' || '1' }}
+      SCENARIO: ${{ inputs.scenario || 'allinone' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # upgrade installs main first (B2S_LAB_FROM), then this copy
+          fetch-depth: 0
+      - name: Room on the runner (images, offline bundle, hosts of the lab)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          # netavark and aardvark-dns: the networks of the lab, their fixed addresses and host names (lab-app, lab-db)
+          sudo apt-get install -y -qq podman netavark aardvark-dns jq >/dev/null
+          sudo podman --version
+          # git as root on the checkout of the runner account
+          sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Run the lab
+        run: sudo -E env "PATH=$PATH" testing/install-lab/lab.sh run "$SCENARIO"
+      - name: Result
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "$B2S_LAB_CACHE" 2>/dev/null || true
+          run=$(ls -1dt "$B2S_LAB_CACHE"/runs/*-"$SCENARIO" 2>/dev/null | head -1 || true)
+          [ -n "$run" ] || { echo "aucune exécution du labo" >&2; exit 1; }
+          echo "RUN_DIR=$run" >> "$GITHUB_ENV"
+          [ -f "$run/report.md" ] && cat "$run/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # Every step of the lab, from the hosts and from the controller, must be ok
+          jq -r '.[] | select(.ok | not) | "KO  \(.step) · \(.detail[0:300])"' "$run/steps.json"
+          jq -e 'length > 0 and all(.ok)' "$run/steps.json" >/dev/null
+      - uses: actions/upload-artifact@v7
+        if: always() && env.RUN_DIR != ''
+        with:
+          name: install-lab-${{ env.SCENARIO }}
+          path: |
+            ${{ env.RUN_DIR }}/report.md
+            ${{ env.RUN_DIR }}/steps.json
+            ${{ env.RUN_DIR }}/config/
+            ${{ env.RUN_DIR }}/screens/
+          retention-days: 14

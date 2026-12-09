@@ -127,6 +127,80 @@ def first_sign_in():
         return f"connecté, redirigé vers /{path}" + (f" · erreurs console : {errors[:2]}" if errors else "")
 
 
+SETUP_ZONE = "Zone du labo"
+
+
+def first_setup():
+    """The first start (/setup) played as an administrator does it: modules, a zone, the directory and the file server
+    left for later (local accounts; a lab has neither), then « ready » and the dashboard, which no longer sends to
+    /setup. In French (Accept-Language), the language of the documentation."""
+    from playwright.sync_api import sync_playwright
+
+    shots = Path(sys.argv[2]).parent / "screens"
+    shots.mkdir(exist_ok=True)
+    done: list[str] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_context(ignore_https_errors=True, locale="fr-FR").new_page()
+        try:
+            page.goto(f"{app}/login", wait_until="load")
+            page.fill("input[name=username]", plan["admin"]["username"])
+            page.fill("input[name=password]", plan["admin"]["password"])
+            page.click(".lg__submit")
+            # Signed in: sent to /password (a temporary password) or to /setup (a new installation)
+            page.wait_for_url(lambda url: any(f"/{path}" in url for path in ("password", "setup", "dashboard")), timeout=30000)
+            # A temporary password (native installation): changed first, as a person does; kept for what follows
+            if "/password" in page.url:
+                renewed = plan["admin"]["password"] + "-1"
+                page.fill("#pw-current", plan["admin"]["password"])
+                page.fill("#pw-next", renewed)
+                page.fill("#pw-confirm", renewed)
+                page.click("button.b2s-btn-primary")
+                page.wait_for_url(lambda url: "/password" not in url, timeout=30000)
+                plan["admin"]["password"] = renewed
+                done.append("mot de passe provisoire changé")
+            page.wait_for_url("**/setup", timeout=30000)
+            heading = page.locator(".sp h2")
+            cont = page.get_by_role("button", name="Continuer", exact=True)
+
+            heading.filter(has_text="BornToShare").first.wait_for(timeout=30000)
+            page.screenshot(path=str(shots / "setup-1-modules.png"), full_page=True)
+            cont.click()
+            done.append("modules : gouvernance")
+
+            heading.filter(has_text="zone").wait_for(timeout=30000)
+            page.fill("#sp-zone-name", SETUP_ZONE)
+            cont.click()
+            done.append(f"zone « {SETUP_ZONE} »")
+
+            heading.filter(has_text="annuaire").wait_for(timeout=30000)
+            page.get_by_role("button", name="Passer : comptes locaux").click()
+            done.append("annuaire passé (comptes locaux)")
+
+            heading.filter(has_text="serveur de fichiers").wait_for(timeout=30000)
+            page.get_by_role("button", name="Passer : plus tard").click()
+            done.append("serveur de fichiers passé")
+
+            # Without directory nor server, identities, roles and folders are skipped: the last step comes next
+            heading.filter(has_text="BornToShare est prêt").wait_for(timeout=30000)
+            page.screenshot(path=str(shots / "setup-2-pret.png"), full_page=True)
+            page.get_by_role("button", name="Aller au tableau de bord").click()
+            page.wait_for_url("**/dashboard", timeout=30000)
+            # The first start is over: the console opens directly, never sent back to /setup
+            page.goto(f"{app}/dashboard", wait_until="load")
+            page.wait_for_timeout(2000)
+            if "/setup" in page.url:
+                raise RuntimeError("renvoyé vers /setup après « BornToShare est prêt »")
+            page.screenshot(path=str(shots / "setup-3-tableau-de-bord.png"), full_page=True)
+            done.append("tableau de bord, plus de renvoi vers /setup")
+        except Exception as exc:
+            page.screenshot(path=str(shots / "setup-echec.png"), full_page=True)
+            raise RuntimeError(f"après [{' ; '.join(done)}], sur /{page.url.split('/', 3)[-1]} : {exc}") from exc
+        finally:
+            browser.close()
+    return " ; ".join(done)
+
+
 def fives_page():
     """The 5S module working after the installation: its page shows the folders (from fives-analytics), no error page."""
     from playwright.sync_api import sync_playwright
@@ -360,5 +434,7 @@ elif step("wizard: serveur PostgreSQL vérifié", database_check) is not None an
     step("déploiement automatique (after-wizard + deploy.sh)", deploy)
 step("interface: page de connexion", login_page)
 step("parcours: première connexion de l'administrateur", first_sign_in)
+if run.get("first_setup"):
+    step("parcours: premier démarrage (/setup) jusqu'au tableau de bord", first_setup)
 if plan.get("fives"):
     step("parcours: page 5S (fives-analytics)", fives_page)

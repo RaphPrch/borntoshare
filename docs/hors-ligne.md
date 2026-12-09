@@ -173,6 +173,9 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 - Le labo d'installation commence par les mêmes étapes (`smoke.sh`), puis rejoue l'installation complète :
   `testing/install-lab/lab.sh run offline`. Il couvre le wizard, le déploiement systemd, les contrôles du mode sans
   conteneur, la sauvegarde et `make reset-admin` sans client PostgreSQL.
+- Tout sur un seul serveur sans Internet (PostgreSQL 17 compris) : `testing/install-lab/lab.sh run allinone`, du
+  bundle au premier démarrage (`/setup`) et au tableau de bord. Aussi lançable à la main dans GitHub Actions
+  (workflow « Install lab »).
 - Reste à valider sur une vraie VM : SELinux en mode enforcing et firewalld, comme pour le mode sans conteneur.
 
 ## Limites
