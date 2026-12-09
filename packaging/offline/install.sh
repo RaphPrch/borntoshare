@@ -20,8 +20,8 @@ BUNDLE=$PWD
 MODE=""; GPG_KEY=""; SYSTEM=1; UPGRADE=""; CHECK=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --mode) MODE=${2:-}; shift 2 ;;
-    --gpg-key) GPG_KEY=${2:-}; shift 2 ;;
+    --mode|--gpg-key) [ $# -ge 2 ] || { echo "$1 attend une valeur (--help)" >&2; exit 1; }
+      if [ "$1" = --mode ]; then MODE=$2; else GPG_KEY=$2; fi; shift 2 ;;
     --no-system-packages) SYSTEM=""; shift ;;
     --upgrade) UPGRADE=1; shift ;;
     --check) CHECK=1; shift ;;
@@ -38,11 +38,13 @@ act() { if [ -n "$CHECK" ]; then echo "   (à faire) $*"; else "$@"; fi; }
 say "vérification du bundle"
 [ -f SHA256SUMS ] || { echo "SHA256SUMS absent : bundle incomplet" >&2; exit 1; }
 sha256sum --quiet -c SHA256SUMS || { echo "Bundle altéré : une empreinte de SHA256SUMS ne correspond plus" >&2; exit 1; }
-RPM=$(ls repo/borntoshare-*.rpm 2>/dev/null | head -1)
-[ -n "$RPM" ] || { echo "Aucun RPM dans repo/" >&2; exit 1; }
-VERSION=$(sed -n 's/^version=//p' MANIFEST 2>/dev/null)
-PYTHON=$(sed -n 's/^python=//p' MANIFEST 2>/dev/null)
-EL=$(sed -n 's/^el=//p' MANIFEST 2>/dev/null)
+# « || true »: under set -e a failed substitution would stop the script before the message that explains it
+RPM=$(ls repo/borntoshare-*.rpm 2>/dev/null | head -1 || true)
+[ -n "$RPM" ] || { echo "Aucun RPM dans repo/ : bundle incomplet" >&2; exit 1; }
+[ -f MANIFEST ] || { echo "MANIFEST absent : bundle incomplet" >&2; exit 1; }
+VERSION=$(sed -n 's/^version=//p' MANIFEST || true)
+PYTHON=$(sed -n 's/^python=//p' MANIFEST || true)
+EL=$(sed -n 's/^el=//p' MANIFEST || true)
 GPGCHECK=0
 if [ -n "$GPG_KEY" ]; then
   [ -f "$GPG_KEY" ] || { echo "Clé $GPG_KEY introuvable" >&2; exit 1; }
