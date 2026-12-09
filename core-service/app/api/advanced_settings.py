@@ -426,7 +426,10 @@ async def complete_setup(request: Request, db: Session = Depends(get_db)):
     from app.services.infrastructure_service import register_local_worker
 
     current = _read_payload(db)
-    _write_payload(db, {**current, "setup": {**(current.get("setup") or {}), "completed": True}})
+    from datetime import datetime, timezone
+
+    completed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    _write_payload(db, {**current, "setup": {**(current.get("setup") or {}), "completed": True, "completed_at": completed_at}})
     worker = await register_local_worker(db)
     actor = actor_from_request(request)
     log_activity(

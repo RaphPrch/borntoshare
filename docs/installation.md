@@ -229,6 +229,11 @@ et `make deploy` (ou `b2s-ctl deploy` avec le RPM) : le vhost passe en HTTPS (HT
 (`FRONTEND_PUBLIC_ORIGIN`) devient `https://…`, les cookies sont marqués `Secure`. Les liens des e-mails déjà envoyés
 gardent l'ancienne adresse. Retour en HTTP : vider les deux lignes, `B2S_WEB_HTTPS_PORT=80`, `make deploy`.
 
+Dans l'application, **Réglages › Installation** (administrateurs, lecture seule) montre la version, la façon
+d'installer, la date du dernier `make deploy`, qui publie l'interface, son adresse publique en HTTP ou HTTPS et, en
+HTTPS, le certificat que reçoivent les utilisateurs (lu sur l'adresse publique : émetteur, noms couverts, expiration,
+alerte à 30 jours), les étapes du premier démarrage laissées pour plus tard et les commandes à lancer sur le serveur.
+
 Le module 5S peut aussi être ajouté plus tard : relancer `make wizard` et coller la clé à l'étape « Modules » ; il
 crée ses bases et son compte, puis déploie de lui-même.
 

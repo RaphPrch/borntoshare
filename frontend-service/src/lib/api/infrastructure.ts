@@ -79,6 +79,31 @@ export type DatabaseInfo = {
   schema_rights?: boolean;
 };
 
+/** Advanced settings › Installation (read only): how this BornToShare is installed, from make deploy. */
+export type InstallationInfo = {
+  version: string;
+  mode: 'containers' | 'hybrid' | 'native';
+  deployed_at: string | null;
+  address: { origin: string | null; scheme: 'http' | 'https' | null; host: string | null; port: number | null };
+  web: { published_by: 'proxy' | 'local' | 'annex'; server_name: string | null; annex_host: string | null };
+  /** The certificate the users get, read from the public address (HTTPS only) */
+  certificate:
+    | null
+    | { ok: false; error: string }
+    | {
+        ok: true;
+        subject: string;
+        issuer: string;
+        self_signed: boolean;
+        names: string[];
+        covers_host: boolean;
+        not_after: string;
+        days_left: number;
+        state: 'valid' | 'expiring' | 'expired';
+      };
+  setup: { completed?: boolean; completed_at?: string | null; directory_skipped?: boolean; server_skipped?: boolean };
+};
+
 export type ScheduleTask = 'health_check' | 'data_sync' | 'access_expiry' | 'dfs_read' | 'policies';
 
 export type InfraSchedule = {

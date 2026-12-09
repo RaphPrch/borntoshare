@@ -116,6 +116,14 @@ services:
       REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
       # The 5S module, when installed: it receives each measure of a folder
       B2S_FIVES_URL: http://fives-service:8000
+      # Shown on Advanced Settings › Installation (read only): how this installation runs, its public address
+      # (HTTP or HTTPS), who publishes the interface, the last deployment
+      FRONTEND_PUBLIC_ORIGIN: ${FRONTEND_PUBLIC_ORIGIN:-}
+      B2S_DEPLOY_MODE: ${B2S_DEPLOY_MODE:-containers}
+      B2S_WEB_LOCATION: ${B2S_WEB_LOCATION:-}
+      B2S_WEB_SERVER_NAME: ${B2S_WEB_SERVER_NAME:-}
+      B2S_WEB_HOST: ${B2S_WEB_HOST:-}
+      B2S_DEPLOYED_AT: ${B2S_DEPLOYED_AT:-}
     secrets:
       - {source: b2s_master_key, uid: "10002", mode: "0400"}
       - {source: b2s_db_core, uid: "10002", mode: "0400"}
