@@ -41,7 +41,8 @@ superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamai
 1. Paquets : le serveur et `contrib` (l'extension `citext` doit être disponible ; elle est « trusted » : le
    propriétaire d'une base la crée lui-même).
 2. `postgresql.conf` : `listen_addresses` sur l'interface joignable par BornToShare,
-   `password_encryption = 'scram-sha-256'`, `timezone = 'UTC'` (les bases sont aussi réglées en UTC par le wizard).
+   `password_encryption = 'scram-sha-256'`, `timezone = 'UTC'` (les bases sont aussi réglées en UTC par le wizard),
+   `max_connections = 200` (chaque processus du core ouvre jusqu'à 30 connexions : 10 en pool, 20 en débordement).
 3. `pg_hba.conf` : `host all all <adresse du serveur BornToShare>/32 scram-sha-256`, rien de plus large ; puis
    recharger. Pare-feu : 5432 ouvert à cette adresse seulement.
 4. Le compte du wizard, sans mot de passe en argument (dans `psql`, `\password b2s_admin`) :
@@ -51,6 +52,12 @@ superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamai
    Python), dans l'image du wizard ou dans son environnement Python sans conteneur. Seul `make backup` se sert d'un
    `pg_dump` **s'il est déjà là** et au moins de la version du serveur (`pg_dump` refuse un serveur plus récent que
    lui) ; sinon les bases relèvent des sauvegardes du serveur PostgreSQL ([exploitation.md](exploitation.md)).
+
+**Réglages conseillés** (au choix du DBA ; les valeurs par défaut de PostgreSQL suffisent pour un essai) : pour un
+serveur de base dédié, `shared_buffers` à 25 % de la mémoire, `effective_cache_size` à 50-75 %, `work_mem` entre
+16 et 64 Mo, `maintenance_work_mem` entre 256 Mo et 1 Go ; sur disque SSD, `random_page_cost = 1.1`. Ces réglages
+vont dans `conf.d/borntoshare.conf` (le fichier du script) ou dans `postgresql.conf`, puis redémarrage du service
+pour `shared_buffers`.
 
 Ce que fait ensuite le wizard avec ce compte : il crée les comptes `b2s_migrate` (propriétaire des bases : schéma et
 données, utilisé par le wizard et `make deploy` seulement), `b2s_core` et `b2s_fives` (lecture et écriture sur leurs
