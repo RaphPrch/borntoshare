@@ -693,7 +693,6 @@ function followDeploy() {
     state.web = web.location === "annex" ? "annex" : "local";
     state.push = net.push === "bundle" ? "bundle" : "ssh";
     state.host = d.host || {};
-    $("ln_host").textContent = state.host.host ? `${state.host.host} · ${state.host.user}` : "";
     // An installation run again: its way is the one proposed first
     if (dep.mode) document.querySelector(`.mode[data-mode="${dep.mode}"]`)?.classList.add("is-current");
   } catch {
