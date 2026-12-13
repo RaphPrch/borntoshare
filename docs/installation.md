@@ -156,44 +156,50 @@ alors aucun accès Internet n'est testé). L'installateur s'ouvre sur le choix d
 
 Puis, étape par étape (seules celles qui servent à la façon choisie apparaissent) :
 
-1. **Prérequis** : d'abord **où tourne chaque composant** (authentification, core et Redis, worker, interface web,
-   bases PostgreSQL, module 5S) ; ce serveur par défaut, plusieurs composants peuvent partager un même serveur.
-   Puis ce que le serveur offre pour cette façon ; un point rouge bloque, un orange se règle pendant le
-   déploiement. En hybride et sans conteneur, on y choisit si l'interface est publiée ici ou sur un serveur annexe :
-   dans ce cas, le serveur annexe (nom, IP, compte SSH et clé) se saisit là, et « Vérifier l'annexe » s'y connecte
-   avec la clé (rien n'y est installé) : Node.js 26+, httpd et mod_ssl, sudo sans mot de passe, SELinux, port 443.
-   Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet à copier : vérifiée sur l'annexe par
-   `install-web.sh`). Un « serveur annexe » qui est en fait ce serveur (`localhost`, ou le même nom) est refusé :
-   choisir « Ce serveur ».
+1. **Modules** : la gouvernance, le 5S (sa clé de licence, vérifiée ici sans connexion), la messagerie et syslog.
+   La licence vient en premier : sans elle, le 5S n'apparaît nulle part ensuite.
+2. **Placement** : **où tourne chaque composant** (authentification, core et Redis, worker, interface web, bases
+   PostgreSQL, et le module 5S quand la licence l'ouvre) ; ce serveur par défaut, plusieurs composants peuvent
+   partager un même serveur. En hybride et sans conteneur, l'interface est publiée ici ou sur un **serveur annexe** :
+   son nom, son adresse IP, un compte SSH qui peut utiliser sudo et **son mot de passe, saisi une seule fois**.
+   « Vérifier l'annexe » s'y connecte avec ce mot de passe, y dépose la clé de BornToShare (faite sur ce serveur,
+   `secrets/ssh/b2s_deploy_ed25519`) et, si ce compte doit taper son mot de passe pour sudo, ajoute
+   `/etc/sudoers.d/b2s-deploy` (sudo sans mot de passe pour ce compte, contrôlé par `visudo`). Le mot de passe passe
+   par un fichier lisible du seul compte de l'installation, jamais par une ligne de commande, et il est effacé tout de
+   suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
+   offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
+   (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
+3. **Prérequis** : ce que ce serveur (et l'annexe) offre pour cette façon d'installer ; un point rouge bloque, un
+   orange se règle pendant le déploiement. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
+   à copier : vérifiée sur l'annexe par `install-web.sh`).
 
-   ![Prérequis : où tourne chaque composant, puis ce que le serveur offre](img/wizard-prerequis.png)
+   ![Prérequis : ce que le serveur offre](img/wizard-prerequis.png)
 
-2. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; Suivant demande
+4. **Serveur PostgreSQL** : adresse et compte d'installation (`b2s_admin` ou `postgres`), testés ; Suivant demande
    des droits suffisants et l'extension `citext` disponible (paquet `contrib`). En conteneurs et en hybride, une base
    sur ce serveur se donne par `host.containers.internal` (voir « Serveur PostgreSQL » plus haut).
-3. **Bases et comptes SQL** : `DB_NAME`, `LOGGING_DB_NAME`, `DB_USER` (lecture et écriture), `DB_MIGRATE_USER`
-   (schéma) ; mots de passe générés. Une base choisie qui contient déjà des tables est gardée telle quelle : il faut
+5. **Bases et comptes SQL** : `DB_NAME`, `LOGGING_DB_NAME`, `DB_USER` (lecture et écriture), `DB_MIGRATE_USER`
+   (schéma), et avec le 5S sa base, son compte et l'emplacement de son inventaire ; mots de passe générés. Une base choisie qui contient déjà des tables est gardée telle quelle : il faut
    le confirmer (case « Je garde ces données »).
-4. **Interface** : en conteneurs, l'adresse publique (`FRONTEND_PUBLIC_ORIGIN`) et le port publié ; sinon le nom
+6. **Interface** : en conteneurs, l'adresse publique (`FRONTEND_PUBLIC_ORIGIN`) et le port publié ; sinon le nom
    d'hôte et le port ; le certificat et la clé (sur le serveur qui publie) sont **facultatifs** : sans eux,
    l'interface est publiée en **HTTP** (port 80), avec eux en HTTPS (443). Le HTTPS s'ajoute ensuite (voir « Passer
    l'interface en HTTPS » plus bas). Aperçu du vhost écrit dans `/etc/httpd/conf.d/borntoshare.conf`.
-5. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
+7. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
    `B2S_CORE_PORT` 8102, `B2S_FIVES_PORT` 8105), publiés ici et ouverts **à l'adresse de l'annexe seulement**
-   (firewalld). L'interface y est installée **par SSH** (clé `B2S_WEB_SSH_KEY`, compte `B2S_WEB_SSH_USER` avec sudo
-   sans mot de passe sur l'annexe ; jamais de mot de passe) ou par un **paquet à copier**
+   (firewalld). L'interface y est installée **par SSH** (la clé installée à l'étape Placement, compte
+   `B2S_WEB_SSH_USER` ; `B2S_WEB_SSH_KEY` seulement pour garder la clé d'une installation précédente) ou par un
+   **paquet à copier**
    (`dist/borntoshare-web.tar.gz`, puis `sudo borntoshare-web/install-web.sh` sur l'annexe ; il contient le jeton des
    services : à transférer par un canal sûr, puis à supprimer). Le trafic entre les deux serveurs est en HTTP sur le
    réseau interne ; TLS entre eux : plus tard. Par SSH, « Vérifier depuis l'annexe » contrôle avant de continuer :
    avec un certificat, le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le
    certificat non expiré ; dans tous les cas, l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur
    résolu par l'annexe.
-6. **Modules** : gouvernance des accès, 5S (clé de licence vérifiée hors ligne, sa base et son compte, et où garder
-   son inventaire DuckDB : ce serveur ou le serveur de la base),
-   **Messagerie (SMTP)** et **Journal syslog**. Ces deux derniers ajoutent chacun une étape, avec un envoi de test
-   et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
-7. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
-8. **Ce qui va être installé** : serveur par serveur.
+8. **Messagerie (SMTP)** et **Journal syslog**, quand ils sont choisis à l'étape Modules : chacun avec un envoi de
+   test et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
+9. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
+10. **Ce qui va être installé** : serveur par serveur.
 
    ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 

@@ -55,17 +55,17 @@
     <main class="win__main">
       <div class="win__content">
 
-        <!-- Prerequisites -->
-        <section data-id="prereq" hidden>
-          <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
-          <div class="stack-sm"><span class="label">Où tourne chaque composant</span>
+        <!-- Placement -->
+        <section data-id="placement" hidden>
+          <header><h2>Placement</h2><p class="lead">Où tourne chaque composant. Par défaut tout est sur ce serveur ; plusieurs composants peuvent partager un serveur.</p></header>
+          <div class="stack-sm">
             <div class="table" id="p_where">
               <div class="tr th"><span>Composant</span><span>Serveur</span><span>Remarque</span></div>
               <div class="tr"><span>Authentification, core, Redis</span><span>Ce serveur</span><span class="muted">toujours ensemble</span></div>
               <div class="tr"><span>Worker</span><span>Ce serveur</span><span class="muted">annuaire et serveurs de fichiers</span></div>
               <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
-              <div class="tr"><span>Bases PostgreSQL</span><span>Serveur PostgreSQL</span><span class="muted">ce serveur ou un autre : étape suivante</span></div>
-              <div class="tr"><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Modules</span></div>
+              <div class="tr"><span>Bases PostgreSQL</span><span>Serveur PostgreSQL</span><span class="muted">ce serveur ou un autre : étape Serveur PostgreSQL</span></div>
+              <div class="tr" id="p_fives_row" hidden><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Bases et comptes</span></div>
             </div></div>
           <div class="panel" id="p_annex" hidden>
             <span class="label">Le serveur web annexe</span>
@@ -76,13 +76,18 @@
             <span class="label">Installer l’interface sur le serveur annexe</span>
             <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
             <div data-push-for="ssh" class="grid g-2">
-              <label class="fl"><span>Compte SSH (sudo sans mot de passe)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
-              <label class="fl"><span>Clé, sur ce serveur</span><input id="n_key" value="~/.ssh/id_ed25519" spellcheck="false" /></label>
+              <label class="fl"><span>Compte SSH (qui peut utiliser sudo)</span><input id="n_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Son mot de passe <small>une fois</small></span><span class="pw"><input id="n_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label>
             </div>
-            <span data-push-for="ssh" class="hint">Clé seulement, jamais de mot de passe. Le déploiement copie l’interface, installe son service, le vhost et la règle SELinux sur l’annexe, puis vérifie qu’elle joint ce serveur.</span>
+            <span data-push-for="ssh" class="hint">Le mot de passe sert une seule fois, à « Vérifier l’annexe » : BornToShare y dépose sa propre clé (et sudo sans mot de passe pour ce compte s’il le faut), puis l’oublie. Ensuite tout passe par cette clé : déploiement, mises à jour. Vide si la clé est déjà installée.</span>
             <span data-push-for="bundle" class="hint" hidden>Le déploiement prépare un paquet à copier sur l’annexe et à y installer en root ; il dit comment. Il contient le jeton des services : à transférer par un canal sûr, puis à supprimer.</span>
-            <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check">Vérifier l’annexe</button><span class="hint" id="n_check_hint">Se connecte avec cette clé et lit ce que l’annexe offre : rien n’y est installé.</span></div>
+            <div data-push-for="ssh" class="inline"><button type="button" class="btn is-sm" id="n_check">Vérifier l’annexe</button><span class="hint" id="n_check_hint">Se connecte, installe la clé de BornToShare, puis lit ce que l’annexe offre.</span></div>
           </div>
+        </section>
+
+        <!-- Prerequisites -->
+        <section data-id="prereq" hidden>
+          <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
           <div class="list" id="p_list"></div>
           <div class="inline"><button type="button" class="btn is-sm" id="p_reload">Relire</button><span class="hint" id="p_reload_hint">Après une correction sur le serveur : Relire.</span></div>
         </section>
@@ -114,6 +119,16 @@
             <div class="tr"><span><code data-name="a_user"></code></span><span>lecture et écriture sur <code data-name="a_db"></code> ; ajout, lecture et purge sur <code data-name="a_log"></code></span><span class="muted" data-secret-where></span></div>
             <div class="tr"><span><code data-name="a_migrate"></code></span><span>schéma et données, sur toutes les bases (installateur, mises à jour)</span><span class="muted" data-secret-where></span></div>
           </div>
+          <div id="m_fields" class="stack-sm" hidden><span class="label">Module 5S</span>
+            <div class="grid g-3">
+              <label class="fl"><span>Base</span><input id="m_db" spellcheck="false" /></label>
+              <label class="fl"><span>Compte</span><input id="m_user" spellcheck="false" /></label>
+              <label class="fl"><span>Inventaire (DuckDB)</span><select id="m_where"><option value="here">Sur ce serveur</option><option value="database">Sur le serveur de la base</option></select></label>
+              <label class="fl" data-if-analytics-remote hidden><span>Compte SSH sur ce serveur</span><input id="m_ssh_user" spellcheck="false" /></label>
+              <label class="fl" data-if-analytics-remote hidden><span>Clé SSH (sur ce serveur-ci)</span><input id="m_ssh_key" spellcheck="false" /></label>
+            </div>
+            <p class="hint" data-if-analytics-remote hidden>Une fois, en root sur le serveur de la base : <code>scripts/analytics/prepare-host.sh "&lt;clé publique&gt;" &lt;adresse de ce serveur&gt;</code> (compte sans sudo, Podman, port 8460 ouvert à ce serveur seulement).</p>
+          </div>
           <p class="hint">Une base déjà présente est conservée ; un compte qui existe reçoit un nouveau mot de passe et exactement ces droits.</p>
         </section>
 
@@ -127,9 +142,7 @@
           </div>
           <div data-for-mode="httpd">
             <header><h2>Interface web (httpd)</h2><p class="lead">L’interface tourne en service Node.js, sur 127.0.0.1:3000 ; Apache httpd la publie sous votre nom. Sans certificat, en HTTP : le HTTPS se configure ensuite (certificat et clé dans .env, puis make deploy). Avec votre certificat et sa clé, en HTTPS.</p></header>
-            <div class="stack-sm"><span class="label">Sur quel serveur ?</span>
-              <span class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Un serveur web annexe</button></span>
-              <span class="hint" id="w_hint"></span></div>
+            <p class="hint" id="w_hint"></p>
             <div class="grid g-2">
               <label class="fl"><span>Nom d’hôte</span><input id="h_name" placeholder="borntoshare.corp.local" spellcheck="false" /></label>
               <label class="fl"><span>Port</span><input id="h_port" type="number" min="1" max="65535" value="80" /></label>
@@ -173,14 +186,6 @@
             <label class="fl">Clé de licence du 5S<textarea id="l_key" rows="2" placeholder="B2S-AAAAA-BBBBB-…" spellcheck="false"></textarea></label>
             <div class="inline"><button type="button" id="l_check" class="btn is-sm">Vérifier la clé</button><span class="hint">Vérifiée ici, sans connexion : rien ne sort de ce serveur.</span></div>
             <div id="l_result" hidden></div>
-            <div id="m_fields" class="grid g-3" hidden>
-              <label class="fl"><span>Base</span><input id="m_db" spellcheck="false" /></label>
-              <label class="fl"><span>Compte</span><input id="m_user" spellcheck="false" /></label>
-              <label class="fl"><span>Inventaire (DuckDB)</span><select id="m_where"><option value="here">Sur ce serveur</option><option value="database">Sur le serveur de la base</option></select></label>
-              <label class="fl" data-if-analytics-remote hidden><span>Compte SSH sur ce serveur</span><input id="m_ssh_user" spellcheck="false" /></label>
-              <label class="fl" data-if-analytics-remote hidden><span>Clé SSH (sur ce serveur-ci)</span><input id="m_ssh_key" spellcheck="false" /></label>
-            </div>
-            <p class="hint" data-if-analytics-remote hidden>Une fois, en root sur le serveur de la base : <code>scripts/analytics/prepare-host.sh "&lt;clé publique&gt;" &lt;adresse de ce serveur&gt;</code> (compte sans sudo, Podman, port 8460 ouvert à ce serveur seulement).</p>
           </div>
         </section>
 

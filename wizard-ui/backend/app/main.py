@@ -102,7 +102,7 @@ def defaults() -> dict[str, Any]:
             "network": {"web_host": _env("B2S_WEB_HOST", ""), "web_ip": _env("B2S_WEB_IP", ""), "api_host": _env("B2S_API_HOST", ""),
                         "auth_port": int(_env("B2S_AUTH_PORT", "8101")), "core_port": int(_env("B2S_CORE_PORT", "8102")),
                         "fives_port": int(_env("B2S_FIVES_PORT", "8105")), "push": _env("B2S_WEB_PUSH", "ssh"),
-                        "ssh_user": _env("B2S_WEB_SSH_USER", "b2s-deploy"), "ssh_key": _env("B2S_WEB_SSH_KEY", "~/.ssh/id_ed25519")},
+                        "ssh_user": _env("B2S_WEB_SSH_USER", "b2s-deploy"), "ssh_key": _env("B2S_WEB_SSH_KEY", "")},
         },
         "host": host_check(),
     }
@@ -139,7 +139,9 @@ def refresh_host_check() -> dict[str, Any]:
 class Annex(BaseModel):
     host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
     user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
-    key: str = Field(pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$")
+    # Typed once: the host installs the key of the deployment with it (scripts/remote/ssh-setup.sh), then removes it.
+    # Empty: the key is already there (an installation run again)
+    password: Optional[str] = Field(default=None, max_length=512)
     # The screen « Réseau entre serveurs »: what the annex must hold and resolve (all or none)
     name: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
     # Empty: no certificate (HTTP, HTTPS set later)
@@ -152,12 +154,16 @@ class Annex(BaseModel):
 @app.post("/api/annex/check")
 def check_annex(annex: Annex) -> dict[str, Any]:
     """« Vérifier l'annexe »: the host reads the annex web server through SSH with the key of the deployment
-    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read. No password, never."""
+    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read. The password, when typed,
+    goes to a file only the host reads (0600), for scripts/remote/ssh-setup.sh, which removes it: never in the request,
+    never in a log, never in .env."""
     import json
     import time
 
     if annex.user == "root":
-        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte avec sudo sans mot de passe).")
+        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte qui peut utiliser sudo).")
+    if annex.password is not None and ("\n" in annex.password or "\r" in annex.password):
+        raise HTTPException(status_code=422, detail="Mot de passe : une seule ligne.")
     second = [annex.name, annex.ip, annex.api]
     if any(second) and not all(second):
         raise HTTPException(status_code=422, detail="Nom publié, IP et nom de ce serveur : tous ou aucun.")
@@ -168,8 +174,12 @@ def check_annex(annex: Annex) -> dict[str, Any]:
     directory = install.secrets_dir()
     result = directory / ".annex-check.json"
     before = result.stat().st_mtime if result.exists() else 0.0
+    password = directory / ".ssh-password"
+    password.unlink(missing_ok=True)
+    if annex.password:
+        install._write_secret(".ssh-password", annex.password)
     request = directory / ".annex-check.request.tmp"
-    request.write_text(json.dumps(annex.model_dump(exclude_none=True)), encoding="utf-8")
+    request.write_text(json.dumps(annex.model_dump(exclude_none=True, exclude={"password"})), encoding="utf-8")
     request.replace(directory / ".annex-check.request")
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:

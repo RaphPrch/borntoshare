@@ -268,6 +268,13 @@ def test_hybrid_on_an_annex_server_writes_the_network_and_no_password():
     assert not any("PASSWORD" in name for name in env)
 
 
+def test_without_a_key_path_the_key_of_the_wizard_is_used():
+    # The wizard makes and installs its own key (scripts/remote/ssh-setup.sh): no path to write in .env
+    raw = {**HYBRID_ANNEX, "network": {k: v for k, v in HYBRID_ANNEX["network"].items() if k != "ssh_key"}}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert env["B2S_WEB_SSH_USER"] == "b2s-deploy" and "B2S_WEB_SSH_KEY" not in env
+
+
 def test_native_on_this_server_has_no_network_lines():
     raw = {**HYBRID_ANNEX, "mode": "native", "web": {**HYBRID_ANNEX["web"], "location": "local", "https_port": 8443}}
     env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
@@ -464,23 +471,49 @@ def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_pat
             request = tmp_path / ".annex-check.request"
             if request.exists():
                 seen.update(_json.loads(request.read_text()))
+                password = tmp_path / ".ssh-password"
+                seen["password_file"] = (password.read_text(), oct(password.stat().st_mode & 0o777)) if password.exists() else None
                 request.unlink()
                 (tmp_path / ".annex-check.json").write_text(_json.dumps({"reachable": True, "host": seen["host"], "node": "26.1.0"}))
                 return
             _time.sleep(0.05)
 
     threading.Thread(target=host).start()
-    response = client.post("/api/annex/check", json={"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"})
+    response = client.post("/api/annex/check", json={"host": "web01.corp.local", "user": "b2s-deploy", "password": "Once-typed-1"})
     assert response.status_code == 200 and response.json()["node"] == "26.1.0"
-    assert seen == {"host": "web01.corp.local", "user": "b2s-deploy", "key": "~/.ssh/id_ed25519"}
+    # The password reaches the host in its own file (0600), never in the request
+    assert seen == {"host": "web01.corp.local", "user": "b2s-deploy", "password_file": ("Once-typed-1", "0o600")}
+
+
+def test_the_annex_check_without_password_leaves_no_old_one(monkeypatch, tmp_path) -> None:
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    (tmp_path / ".ssh-password").write_text("stale")
+    seen = {}
+
+    def host() -> None:
+        for _ in range(100):
+            request = tmp_path / ".annex-check.request"
+            if request.exists():
+                seen["password"] = (tmp_path / ".ssh-password").exists()
+                request.unlink()
+                (tmp_path / ".annex-check.json").write_text('{"reachable": true}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "b2s-deploy"}).status_code == 200
+    assert seen == {"password": False}
 
 
 def test_the_annex_check_refuses_root_and_odd_values(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "key": "~/.ssh/k"}).status_code == 422
-    assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy", "key": "~/.ssh/k"}).status_code == 422
-    assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "key": "../k"}).status_code == 422
-    assert not (tmp_path / ".annex-check.request").exists()
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "password": "x"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "password": "two\nlines"}).status_code == 422
+    assert not (tmp_path / ".annex-check.request").exists() and not (tmp_path / ".ssh-password").exists()
 
 
 def test_without_the_link_of_make_wizard_nothing_answers_but_health() -> None:
@@ -504,7 +537,7 @@ def test_the_link_sets_a_cookie_and_leaves_the_address_bar() -> None:
 
 def test_the_second_reading_of_the_annex_takes_all_its_values_or_none(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    partial = {"host": "web01", "user": "deploy", "key": "~/.ssh/k", "name": "b2s.corp.local", "cert": "/etc/pki/b2s.crt"}
+    partial = {"host": "web01", "user": "deploy", "name": "b2s.corp.local", "cert": "/etc/pki/b2s.crt"}
     assert client.post("/api/annex/check", json=partial).status_code == 422
     odd = {**partial, "cert_key": "/etc/pki/b2s.key", "ip": "10.0.0.21", "api": "b2s01;id"}
     assert client.post("/api/annex/check", json=odd).status_code == 422
