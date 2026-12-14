@@ -69,6 +69,9 @@ else
   if offline_kit; then
     cp -r offline/wheels "$OUT/app/wheels"
     [ -f offline/PYTHON ] && cp offline/PYTHON "$OUT/app/wheels/PYTHON"
+    # The EL of these wheels, and the Kerberos wheels built for the other EL versions (a worker on such a server)
+    sed -n 's/^el=//p' offline/MANIFEST 2>/dev/null > "$OUT/app/wheels/EL"
+    for other in offline/wheels-el*; do [ -d "$other" ] && cp -r "$other" "$OUT/app/"; done
   fi
 fi
 echo "  paquet du worker : $OUT ($TARGET_MODE)"

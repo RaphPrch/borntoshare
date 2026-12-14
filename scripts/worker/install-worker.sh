@@ -53,6 +53,14 @@ else
   done
   [ -n "$PY" ] || { echo "Python 3.12 ou plus absent : dnf install python3.12" >&2; exit 1; }
   if [ -d app/wheels ]; then
+    # Wheels of the kit made for another EL than this server: its Kerberos ones (compiled against the Kerberos of the
+    # system) replaced by those made for this EL, when the kit has them
+    here=$(rpm -E %rhel 2>/dev/null || true); kit=$(cat app/wheels/EL 2>/dev/null || true)
+    if [ -n "$kit" ] && [ -n "$here" ] && [ "$kit" != "$here" ]; then
+      [ -d "app/wheels-el$here" ] || { echo "Le kit est pour EL $kit, ce serveur est en EL $here : kit construit sans les paquets Kerberos d'EL $here (B2S_WORKER_ELS)" >&2; exit 1; }
+      cp -f "app/wheels-el$here"/*.whl app/wheels/
+      echo "  paquets Kerberos pour EL $here"
+    fi
     want=$(cat app/wheels/PYTHON 2>/dev/null || true)
     [ -z "$want" ] || "$PY" -c "import sys; sys.exit('%d.%d' % sys.version_info[:2] != '$want')" \
       || { echo "Les paquets du kit hors ligne sont pour Python $want : dnf install python$want" >&2; exit 1; }

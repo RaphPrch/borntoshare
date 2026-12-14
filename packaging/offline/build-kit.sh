@@ -37,6 +37,12 @@ done
 EL="${B2S_EL:-9}"
 PYTHON="${B2S_PYTHON:-3.12}"
 BUILD_IMAGE="docker.io/library/almalinux:$EL"
+# The packages of that Python in the distribution: EL 10 has it as « python3 » (its python3.12 is that one), EL 9
+# beside its 3.9 as « python3.12 »
+py_packages() { if [ "$1" = 10 ] && [ "$PYTHON" = 3.12 ]; then echo "python3 python3-pip python3-devel"; else echo "python$PYTHON python$PYTHON-pip python$PYTHON-devel"; fi; }
+# The other Enterprise Linux versions a worker may run on (another server than the one of the kit): the Kerberos
+# wheels compiled for them too (gssapi and krb5 link the Kerberos of the system: no wheel of PyPI fits)
+OTHER_ELS="${B2S_WORKER_ELS:-9 10}"
 COMMIT=$(git rev-parse --short=12 HEAD)
 TAG=$(git describe --tags --exact-match 2>/dev/null || true)
 if [ -n "${B2S_VERSION:-}" ]; then
@@ -81,8 +87,8 @@ B2S_SOURCE="$WORK/$NAME" scripts/images.sh build frontend-service
 B2S_SOURCE="$WORK/$NAME" scripts/images.sh web "$KIT/web"
 
 echo "== paquets Python (wheels pour Python $PYTHON) et Node.js"
-podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e NODE_VERSION="${NODE_VERSION:-}" "$BUILD_IMAGE" bash -ec '
-  dnf -y -q install "python$PYTHON" "python$PYTHON-pip" "python$PYTHON-devel" gcc krb5-devel xz tar findutils libatomic >/dev/null
+podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e PY_PACKAGES="$(py_packages "$EL")" -e NODE_VERSION="${NODE_VERSION:-}" "$BUILD_IMAGE" bash -ec '
+  dnf -y -q install $PY_PACKAGES gcc krb5-devel xz tar findutils libatomic >/dev/null
   cd /kit
   # Every requirements file of the release, the Kerberos ones included, and the tools of the containers mode
   reqs=$(ls */requirements.txt capsule-runner/requirements-kerberos.txt packaging/offline/tools-requirements.txt 2>/dev/null | grep -v "^frontend-service/")
@@ -108,6 +114,17 @@ podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e NODE_VERSION="${N
   install -m 0644 "$src/LICENSE" offline/node/LICENSE
   offline/node/bin/node --version > offline/NODE
 '
+# The Kerberos wheels of the other EL versions (offline/wheels-el<N>): a worker installed on such a server takes them
+# before those of offline/wheels (scripts/worker/install-worker.sh)
+for other in $OTHER_ELS; do
+  [ "$other" = "$EL" ] && continue
+  echo "== paquets Kerberos pour un worker en EL $other"
+  podman run --rm -v "$WORK/$NAME:/kit:z" -e PYTHON="$PYTHON" -e PY_PACKAGES="$(py_packages "$other")" -e OTHER="$other" "docker.io/library/almalinux:$other" bash -ec '
+    dnf -y -q install $PY_PACKAGES gcc krb5-devel >/dev/null
+    cd /kit
+    "python$PYTHON" -m pip wheel -q --disable-pip-version-check --no-deps --wheel-dir "offline/wheels-el$OTHER" -r capsule-runner/requirements-kerberos.txt
+    ls "offline/wheels-el$OTHER"'
+done
 {
   echo "version=$VERSION-$RELEASE"
   echo "commit=$COMMIT"
