@@ -4,12 +4,48 @@
 
 | Élément | Attendu |
 |---|---|
-| Hôte | Linux (RHEL 9 ou équivalent), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum. Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis, Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis (EL 9) ou Valkey (EL 10), Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.12 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
 | Base | PostgreSQL 17 (16 au minimum), **externe** : déjà installé et configuré, joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous. BornToShare n'installe ni ne télécharge jamais PostgreSQL, ni son serveur ni son client |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
 | Serveurs de fichiers | SMB 3 (445) et WinRM (5985, Kerberos) ; un compte administrateur local par serveur, sans droit dans l'AD (voir [droits-ad.md](droits-ad.md)) |
 | Accès des utilisateurs | En conteneurs : un proxy inverse HTTPS devant le port 3000 ; `FRONTEND_PUBLIC_ORIGIN` = son URL. En hybride ou sans conteneur : httpd publié par l'installateur, en HTTP par défaut, en HTTPS avec votre certificat (dès l'installation, ou ensuite) |
+
+## Compte de déploiement sur les autres serveurs
+
+Quand un composant va sur un autre serveur que celui de l'installateur (interface web annexe, worker), l'installateur
+s'y connecte en SSH avec un compte que vous créez avant, sur chacun de ces serveurs. Ce compte sert à installer et à
+mettre à jour BornToShare ; les services, eux, tournent sous leurs propres comptes système (`b2s-web`, `b2s-worker`),
+créés par le déploiement.
+
+**Ce qu'il lui faut** :
+
+| Droit | Pourquoi |
+|---|---|
+| Un compte local ordinaire, **pas root** (refusé par l'installateur), avec un répertoire personnel | `~/.ssh/authorized_keys` y reçoit la clé de BornToShare |
+| Connexion SSH (port 22) depuis le serveur de l'installateur, **par mot de passe une première fois** | « Vérifier l'annexe » ou « Vérifier le serveur du worker » s'en sert une seule fois pour déposer la clé, puis tout passe par cette clé (`PasswordAuthentication` peut être refusé ensuite) |
+| `sudo` **sans mot de passe** | le déploiement installe en root : paquets du kit, services systemd, vhost httpd, SELinux, pare-feu. Si le compte n'a qu'un `sudo` avec mot de passe (groupe `wheel`), l'installateur ajoute lui-même `/etc/sudoers.d/b2s-deploy` (contrôlé par `visudo`) avec ce mot de passe saisi une fois |
+| Aucun autre droit | pas de membre d'un groupe d'administration de l'annuaire, pas de clé de l'entreprise : c'est la clé de BornToShare qui l'ouvre |
+
+**Le créer**, en root sur chaque serveur concerné (le mot de passe ne passe jamais en argument : `passwd` le demande) :
+
+```bash
+useradd -m -c "BornToShare : déploiement" b2s-deploy
+passwd b2s-deploy                    # le mot de passe saisi une fois dans l'installateur
+# sudo sans mot de passe pour ce compte seulement (sinon l'installateur l'ajoute lui-même depuis un sudo avec mot de passe)
+echo 'b2s-deploy ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/b2s-deploy
+chmod 0440 /etc/sudoers.d/b2s-deploy && visudo -cf /etc/sudoers.d/b2s-deploy
+```
+
+Si la connexion SSH par mot de passe est fermée sur ce serveur, mettre à la place la clé publique de BornToShare dans
+`~b2s-deploy/.ssh/authorized_keys` (0600, répertoire 0700) : sur le serveur de l'installateur, elle est dans
+`secrets/ssh/b2s_deploy_ed25519.pub` après le premier « Vérifier » (ou créée par `ssh-keygen -t ed25519 -N '' -f
+secrets/ssh/b2s_deploy_ed25519`), et laisser le mot de passe vide dans l'installateur.
+
+Après l'installation, ce compte reste celui des mises à jour (`make deploy`) et de la désinstallation. Le retirer
+coupe ces opérations sur ce serveur : `userdel -r b2s-deploy` et `rm /etc/sudoers.d/b2s-deploy` seulement après
+`make uninstall`.
 
 ## Serveur PostgreSQL
 

@@ -61,8 +61,14 @@ b2s-ctl init --db-host <serveur PostgreSQL>
 b2s-ctl setup                           # le wizard : ouvrir le lien affiché
 ```
 
-`install.sh --mode native` installe depuis les dépôts du serveur : `python3.12`, `redis`, `httpd`, `mod_ssl`,
-`krb5-workstation`, `samba-client` et `policycoreutils-python-utils`. S'ils sont déjà installés (ou à installer
+`install.sh --mode native` installe depuis les dépôts du serveur : Python 3.12 (`python3.12` en EL 9, `python3` en
+EL 10), Redis (`redis` en EL 9) ou **Valkey** (`valkey` en EL 10), `httpd`, `mod_ssl`, `libatomic`,
+`krb5-workstation`, `samba-client` et `policycoreutils-python-utils`.
+
+**Valkey en EL 10** : Red Hat a retiré Redis d'EL 10 après le changement de sa licence (2024) et fournit Valkey, le
+fork de Redis 7.2 maintenu par la Linux Foundation (licence BSD) : même protocole, même configuration. BornToShare
+n'utilise que ce que les deux offrent (comptes ACL, TLS, persistance, file des travaux) : rien à régler, le
+déploiement prend `valkey-server` quand `redis-server` n'est pas là. S'ils sont déjà installés (ou à installer
 par vous), `--no-system-packages` : seul le dépôt du bundle est alors lu.
 
 Le wizard affiche « Kit hors ligne » dans ses prérequis : il ne demande ni npm, ni Node.js, ni accès aux dépôts.
@@ -139,6 +145,7 @@ Sur une machine **avec** Internet et Podman (c'est ce que fait la CI) :
 
 ```bash
 packaging/offline/build-kit.sh                     # dist/borntoshare-<version>-el9-x86_64-offline.tar.gz
+B2S_EL=10 packaging/offline/build-kit.sh           # pour EL 10 : dist/borntoshare-<version>-el10-x86_64-offline.tar.gz
 packaging/offline/build-kit.sh --images            # avec les images (conteneurs, hybride)
 packaging/offline/build-kit.sh --images --sign <id de clé GPG>
 ```
@@ -180,8 +187,10 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 
 ## Limites
 
-- **EL 9, x86_64.** Les wheels sont construites pour le Python 3.12 et la glibc d'EL 9. EL 10 demandera son propre
-  bundle (`B2S_EL=10`).
+- **EL 9 ou EL 10, x86_64, un bundle par version.** Les wheels sont construites pour le Python 3.12 et la glibc de
+  la version choisie (`B2S_EL`, 9 par défaut). Un worker sur un serveur d'une autre version (par exemple le core en
+  EL 10, le worker en EL 9) reçoit les paquets Kerberos compilés pour la sienne : le bundle les contient pour EL 9 et
+  EL 10 (`offline/wheels-el<N>`, `B2S_WORKER_ELS`), `gssapi` et `krb5` n'existant pas tout faits sur PyPI.
 - **Python 3.12 sur le serveur.** Les services tournent avec le Python 3.12 de la distribution, alors que les
   images utilisent Python 3.14. Les versions épinglées des `requirements.txt` doivent rester compatibles avec 3.12 :
   la construction du kit échoue sinon, et le code aussi : la CI lance les tests dans les deux versions.
