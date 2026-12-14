@@ -26,6 +26,14 @@ def test_a_value_already_given_wins_and_a_url_with_password_is_kept(tmp_path):
     assert env["CAPSULE_BROKER_URL"] == "redis://:other@redis:6379/2"
 
 
+def test_the_worker_on_another_server_has_its_account_and_tls(tmp_path):
+    (tmp_path / "redis").write_text("w0rker")
+    env = {"REDIS_PASSWORD_FILE": str(tmp_path / "redis"), "REDIS_USERNAME": "b2s_worker",
+           "CAPSULE_BROKER_URL": "rediss://b2s01.corp.local:6379/2?ssl_ca_certs=/etc/b2s/certs/redis-ca.pem"}
+    secret_files.load(env)
+    assert env["CAPSULE_BROKER_URL"] == "rediss://b2s_worker:w0rker@b2s01.corp.local:6379/2?ssl_ca_certs=/etc/b2s/certs/redis-ca.pem"
+
+
 def test_only_the_known_names_are_read(tmp_path):
     # LDAP_CA_FILE, B2S_AGENT_CA_FILE… also end in _FILE: they are paths, not secrets
     env = {"LDAP_CA_FILE": str(tmp_path / "ca.pem")}

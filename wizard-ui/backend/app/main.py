@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import deploy_plan, install
+from . import install
 from .license import LicenseError, decode
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
@@ -70,6 +70,16 @@ async def _access(request: Request, call_next):
     return HTMLResponse(_DENIED, status_code=401)
 
 
+@app.middleware("http")
+async def _no_store(request: Request, call_next):
+    """Nothing of the wizard is kept by the browser: a new version (make wizard again) is the one shown, and its
+    answers (database, licence, host) are not left in a cache. Declared after _access, so around it (the last one
+    declared is the outermost): its refusals too."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/health", include_in_schema=False)
 def health():
     return {"status": "ok"}
@@ -103,6 +113,11 @@ def defaults() -> dict[str, Any]:
                         "auth_port": int(_env("B2S_AUTH_PORT", "8101")), "core_port": int(_env("B2S_CORE_PORT", "8102")),
                         "fives_port": int(_env("B2S_FIVES_PORT", "8105")), "push": _env("B2S_WEB_PUSH", "ssh"),
                         "ssh_user": _env("B2S_WEB_SSH_USER", "b2s-deploy"), "ssh_key": _env("B2S_WEB_SSH_KEY", "")},
+            "worker": {"location": _env("B2S_WORKER_LOCATION", "local"), "host": _env("B2S_WORKER_HOST", ""), "ip": _env("B2S_WORKER_IP", ""),
+                       "ssh_user": _env("B2S_WORKER_SSH_USER", "b2s-deploy"), "redis_tls": _env("B2S_REDIS_TLS", "1") == "1",
+                       "tls_source": _env("B2S_TLS_SOURCE", "ca"), "ca_file": _env("B2S_TLS_CA_FILE", ""),
+                       "agent_cert": _env("B2S_WORKER_TLS_CERT", ""), "agent_key": _env("B2S_WORKER_TLS_KEY", ""),
+                       "redis_cert": _env("B2S_REDIS_TLS_CERT", ""), "redis_key": _env("B2S_REDIS_TLS_KEY", "")},
         },
         "host": host_check(),
     }
@@ -154,16 +169,7 @@ class Annex(BaseModel):
 @app.post("/api/annex/check")
 def check_annex(annex: Annex) -> dict[str, Any]:
     """« Vérifier l'annexe »: the host reads the annex web server through SSH with the key of the deployment
-    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read. The password, when typed,
-    goes to a file only the host reads (0600), for scripts/remote/ssh-setup.sh, which removes it: never in the request,
-    never in a log, never in .env."""
-    import json
-    import time
-
-    if annex.user == "root":
-        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte qui peut utiliser sudo).")
-    if annex.password is not None and ("\n" in annex.password or "\r" in annex.password):
-        raise HTTPException(status_code=422, detail="Mot de passe : une seule ligne.")
+    (scripts/after-wizard.sh runs scripts/web/check-annex.sh), then gives what it read (_ask_host)."""
     second = [annex.name, annex.ip, annex.api]
     if any(second) and not all(second):
         raise HTTPException(status_code=422, detail="Nom publié, IP et nom de ce serveur : tous ou aucun.")
@@ -171,17 +177,30 @@ def check_annex(annex: Annex) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="Certificat et clé : les deux pour HTTPS, ou aucun pour HTTP.")
     if annex.cert and not annex.name:
         raise HTTPException(status_code=422, detail="Certificat sans nom publié : donner aussi le nom, l'IP et le nom de ce serveur.")
+    return _ask_host("annex-check", annex.model_dump(exclude_none=True, exclude={"password"}), annex.user, annex.password)
+
+
+def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[str]) -> dict[str, Any]:
+    """A reading of another server by the host (scripts/after-wizard.sh): the request in secrets/.<name>.request, the
+    answer in secrets/.<name>.json. The password typed once goes alone to secrets/.ssh-password (0600), removed by
+    scripts/remote/ssh-setup.sh (an old one is removed here first): never in the request, a log or .env."""
+    import json
+    import time
+
+    if user == "root":
+        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte qui peut utiliser sudo).")
+    if password is not None and ("\n" in password or "\r" in password):
+        raise HTTPException(status_code=422, detail="Mot de passe : une seule ligne.")
     directory = install.secrets_dir()
-    result = directory / ".annex-check.json"
+    result = directory / f".{name}.json"
     before = result.stat().st_mtime if result.exists() else 0.0
-    password = directory / ".ssh-password"
-    password.unlink(missing_ok=True)
-    if annex.password:
-        install._write_secret(".ssh-password", annex.password)
-    request = directory / ".annex-check.request.tmp"
-    request.write_text(json.dumps(annex.model_dump(exclude_none=True, exclude={"password"})), encoding="utf-8")
-    request.replace(directory / ".annex-check.request")
-    deadline = time.monotonic() + 40
+    (directory / ".ssh-password").unlink(missing_ok=True)
+    if password:
+        install._write_secret(".ssh-password", password)
+    pending = directory / f".{name}.request.tmp"
+    pending.write_text(json.dumps(request), encoding="utf-8")
+    pending.replace(directory / f".{name}.request")
+    deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         if result.exists() and result.stat().st_mtime > before:
             try:
@@ -190,6 +209,21 @@ def check_annex(annex: Annex) -> dict[str, Any]:
                 pass
         time.sleep(0.5)
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
+
+
+class WorkerServer(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    password: Optional[str] = Field(default=None, max_length=512)
+    mode: str = Field(pattern=r"^(containers|native)$")
+    # This server, as the worker names it (Redis and the core): checked there when given
+    api: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
+
+
+@app.post("/api/worker/check")
+def check_worker(worker: WorkerServer) -> dict[str, Any]:
+    """« Vérifier le serveur du worker »: as « Vérifier l'annexe », with scripts/worker/check-worker.sh."""
+    return _ask_host("worker-check", worker.model_dump(exclude_none=True, exclude={"password"}), worker.user, worker.password)
 
 
 class Server(BaseModel):
@@ -220,35 +254,6 @@ def check_license(payload: LicenseKey) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-class SmtpTest(BaseModel):
-    smtp: dict[str, Any]
-    to: str = Field(min_length=3, max_length=254)
-
-
-@app.post("/api/smtp/test")
-def test_smtp(payload: SmtpTest) -> dict[str, Any]:
-    """An e-mail sent from here, with the settings typed (the password only for this sending, never kept)."""
-    try:
-        smtp, password = deploy_plan.validate_smtp(payload.smtp)
-        return {"detail": deploy_plan.send_test_mail(smtp, password, payload.to)}
-    except deploy_plan.PlanError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        logger.warning("[SMTP] test refused: %s", exc)
-        raise HTTPException(status_code=400, detail=f"Envoi impossible : {str(exc)[:300]}") from exc
-
-
-@app.post("/api/syslog/test")
-def test_syslog(payload: dict[str, Any]) -> dict[str, Any]:
-    try:
-        return {"detail": deploy_plan.send_test_syslog(deploy_plan.validate_syslog(payload))}
-    except deploy_plan.PlanError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        logger.warning("[SYSLOG] test refused: %s", exc)
-        raise HTTPException(status_code=400, detail=f"Envoi impossible : {str(exc)[:300]}") from exc
-
-
 class Plan(BaseModel):
     server: dict[str, Any]
     app: dict[str, Any]
@@ -257,10 +262,8 @@ class Plan(BaseModel):
     modules: Optional[dict[str, Any]] = None
     license: Optional[str] = Field(default=None, max_length=4000)
     fives: Optional[dict[str, Any]] = None
-    # Where it runs (containers, hybrid, native) and the settings for the first start
+    # Where it runs (containers, hybrid, native)
     deploy: Optional[dict[str, Any]] = None
-    smtp: Optional[dict[str, Any]] = None
-    syslog: Optional[dict[str, Any]] = None
 
 
 @app.post("/api/install")

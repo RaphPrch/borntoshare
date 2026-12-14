@@ -135,12 +135,10 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     names = [out["app"]["db_name"], out["app"]["logging_db_name"]] + ([out["fives"]["db_name"]] if out["fives"] else [])
     if len({name.lower() for name in names}) != len(names):
         raise InstallError("Chaque base doit avoir son propre nom.")
-    # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
+    # Where it runs
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
         deploy_plan.check_database_host(out["server"]["host"], out["deploy"], _this_server())
-        out["smtp"], out["smtp_password"] = deploy_plan.validate_smtp(plan.get("smtp"))
-        out["syslog"] = deploy_plan.validate_syslog(plan.get("syslog"))
     except deploy_plan.PlanError as exc:
         raise InstallError(str(exc)) from exc
     return out
@@ -393,21 +391,6 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
         chosen = (["gouvernance des accès"] if plan["governance"] else []) + (["5S"] if fives else [])
         return " + ".join(chosen)
 
-    def settings() -> str:
-        """For scripts/post-install.sh, once the core runs: it checks and records them (its store needs its key)."""
-        import json
-
-        directory = secrets_dir()
-        post = {"smtp": plan.get("smtp"), "syslog": plan.get("syslog")}
-        _write_secret(".post-install.json", json.dumps(post))
-        if plan.get("smtp_password"):
-            _write_secret(".smtp-password", plan["smtp_password"])
-        else:
-            (directory / ".smtp-password").unlink(missing_ok=True)
-        said = ([f"messagerie {plan['smtp']['host']}:{plan['smtp']['port']}"] if plan.get("smtp") else []) + \
-               ([f"syslog {plan['syslog']['config']['host']}:{plan['syslog']['config']['port']}"] if plan.get("syslog") else [])
-        return ", ".join(said) + " : enregistrés par BornToShare à son premier démarrage"
-
     def accounts() -> str:
         _check_account(server, app["user"], passwords["core"], app_dbs)
         if fives:
@@ -423,8 +406,6 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     if lic:
         actions.append(("license", "Licence", license_))
     actions.append(("modules", "Modules", modules))
-    if plan.get("smtp") or plan.get("syslog"):
-        actions.append(("settings", "Messagerie et syslog", settings))
     actions.append(("check", "Vérification des droits", accounts))
     ok = all(step(*action) for action in actions)
 

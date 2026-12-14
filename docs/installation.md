@@ -156,7 +156,7 @@ alors aucun accès Internet n'est testé). L'installateur s'ouvre sur le choix d
 
 Puis, étape par étape (seules celles qui servent à la façon choisie apparaissent) :
 
-1. **Modules** : la gouvernance, le 5S (sa clé de licence, vérifiée ici sans connexion), la messagerie et syslog.
+1. **Modules** : la gouvernance des accès et le 5S (sa clé de licence, vérifiée ici sans connexion), l'un, l'autre ou les deux.
    La licence vient en premier : sans elle, le 5S n'apparaît nulle part ensuite.
 2. **Placement** : **où tourne chaque composant** (authentification, core et Redis, worker, interface web, bases
    PostgreSQL, et le module 5S quand la licence l'ouvre) ; ce serveur par défaut, plusieurs composants peuvent
@@ -169,7 +169,11 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
    offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
    (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
-3. **Prérequis** : ce que ce serveur (et l'annexe) offre pour cette façon d'installer ; un point rouge bloque, un
+   Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (nom, adresse IP, compte et mot de
+   passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,
+   hybride) ou Python 3.12+ et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
+   le type d'installation choisi.
+3. **Prérequis** : ce que ce serveur (et l'annexe, et le serveur du worker) offre pour cette façon d'installer ; un point rouge bloque, un
    orange se règle pendant le déploiement. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
    à copier : vérifiée sur l'annexe par `install-web.sh`).
 
@@ -185,7 +189,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    d'hôte et le port ; le certificat et la clé (sur le serveur qui publie) sont **facultatifs** : sans eux,
    l'interface est publiée en **HTTP** (port 80), avec eux en HTTPS (443). Le HTTPS s'ajoute ensuite (voir « Passer
    l'interface en HTTPS » plus bas). Aperçu du vhost écrit dans `/etc/httpd/conf.d/borntoshare.conf`.
-7. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
+7. **Réseau entre serveurs** (serveur annexe ou worker sur un autre serveur) : l'adresse de ce serveur vue des autres (`B2S_API_HOST`), les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
    `B2S_CORE_PORT` 8102, `B2S_FIVES_PORT` 8105), publiés ici et ouverts **à l'adresse de l'annexe seulement**
    (firewalld). L'interface y est installée **par SSH** (la clé installée à l'étape Placement, compte
    `B2S_WEB_SSH_USER` ; `B2S_WEB_SSH_KEY` seulement pour garder la clé d'une installation précédente) ou par un
@@ -196,23 +200,40 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    avec un certificat, le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le
    certificat non expiré ; dans tous les cas, l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur
    résolu par l'annexe.
-8. **Messagerie (SMTP)** et **Journal syslog**, quand ils sont choisis à l'étape Modules : chacun avec un envoi de
-   test et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
-9. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
-10. **Ce qui va être installé** : serveur par serveur.
+
+   Pour un **worker sur un autre serveur** : le core (`B2S_CORE_PORT`) et Redis sont publiés ici et ouverts à
+   l'adresse du worker seulement. Redis lui donne un **compte à lui** (`b2s_worker`, secret `b2s_redis_worker`) limité
+   aux clés de la file des travaux : ni les sessions, ni l'administration. **Redis en TLS** (recommandé, case cochée par
+   défaut) : port 6380, seul port ouvert au worker ; sans TLS, 6379. Les **certificats** (Redis, agent du worker en
+   HTTPS sur 8443) viennent :
+   - de l'**autorité de l'installation** (par défaut) : BornToShare la crée (`analytics-certs/ca.pem`, sauvegardée par
+     `make backup`) et signe les certificats (`worker-certs/`) ; rien à fournir ;
+   - ou de la **PKI de l'entreprise** (AD CS ou autre) : la chaîne de l'autorité et le certificat de Redis (pour le nom
+     de ce serveur vu du worker) sur ce serveur, le certificat de l'agent (pour le nom du worker) sur le serveur du
+     worker (`B2S_TLS_CA_FILE`, `B2S_REDIS_TLS_CERT`, `B2S_REDIS_TLS_KEY`, `B2S_WORKER_TLS_CERT`, `B2S_WORKER_TLS_KEY`) ;
+     ils sont vérifiés au déploiement (clé, nom, date, chaîne).
+
+   Le déploiement envoie au serveur du worker son paquet par SSH (`scripts/worker/push-worker.sh`), qui y installe le
+   worker en root (`install-worker.sh` : service `b2s-worker` en conteneur, ou `b2s-worker-agent`, `-jobs`, `-scans`
+   sans conteneur) et ouvre le port 8443 à ce serveur seulement. Le serveur du worker reçoit seulement son compte
+   Redis, son jeton, `INTERNAL_TOKEN` (appels au core, preuve de son agent) et ses certificats : jamais la clé maître ni
+   les mots de passe des bases. `make uninstall` l'en retire.
+8. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
+9. **Ce qui va être installé** : serveur par serveur.
+
+La messagerie (SMTP) et le journal syslog ne sont pas demandés par l'installateur : ce sont des réglages de
+l'application, faits après le premier démarrage (Réglages avancés › Notifications, › Extensions), avec leur envoi de
+test.
 
    ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 
-**Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules, réglages
-de messagerie et de syslog, vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
-Les réglages SMTP et syslog attendent le premier démarrage du core dans `secrets/.post-install.json`, le mot de
-passe SMTP éventuel dans `secrets/.smtp-password` (0600) : le core les vérifie et les enregistre lui-même (son
-coffre chiffre le mot de passe avec sa clé), puis les fichiers sont supprimés.
+**Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules,
+vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
 
 **Étape 2, Déployer** (automatique, `scripts/after-wizard.sh` sur le serveur) : l'installateur ajoute à `.env`
 `B2S_DEPLOY_MODE` et les lignes de la façon choisie (aucun mot de passe), puis `make deploy` enchaîne ses phases,
-suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, interface web (hybride et
-sans conteneur), pare-feu (serveur annexe), messagerie et syslog, vérification. Une phase qui demande root sans
+suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, worker (sur un autre serveur), interface web (hybride et
+sans conteneur), pare-feu (serveur annexe, worker), vérification. Une phase qui demande root sans
 sudo dit la commande à lancer ; `make deploy` reprend ensuite tout, sans rien effacer.
 
 ![Fin du déploiement : l'adresse de BornToShare et le premier compte](img/wizard-fin.png)

@@ -18,7 +18,10 @@ def load(environ: "os._Environ[str] | dict[str, str]" = os.environ) -> None:
         if path and not environ.get(name):
             with open(path, encoding="utf-8") as handle:
                 environ[name] = handle.read().strip()
-    # The URL of the job broker carries the Redis password: added here when it is given without one
+    # The URL of the job broker carries the Redis password: added here when it is given without one. rediss:// is
+    # Redis in TLS; REDIS_USERNAME an account of its own (the worker on another server: the job queue only)
     url, password = environ.get("CAPSULE_BROKER_URL") or "", environ.get("REDIS_PASSWORD") or ""
-    if password and url.startswith("redis://") and "@" not in url:
-        environ["CAPSULE_BROKER_URL"] = url.replace("redis://", f"redis://:{quote(password, safe='')}@", 1)
+    scheme = next((s for s in ("redis://", "rediss://") if url.startswith(s)), "")
+    if password and scheme and "@" not in url:
+        user = quote((environ.get("REDIS_USERNAME") or "").strip(), safe="")
+        environ["CAPSULE_BROKER_URL"] = url.replace(scheme, f"{scheme}{user}:{quote(password, safe='')}@", 1)

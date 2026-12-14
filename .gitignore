@@ -20,6 +20,8 @@ venv/
 secrets/
 # Authority and certificate of fives-analytics on the database server (scripts/analytics/push.sh)
 analytics-certs/
+# Certificates of a worker on another server (scripts/worker/certs.sh)
+worker-certs/
 keys/
 *.enc
 

@@ -21,7 +21,9 @@ answer() {
 import datetime, json, os
 e = lambda name: os.environ.get(name, "").strip()
 out = {"checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-       "host": e("HOST"), "user": e("USER_NAME"), "reachable": e("REACHABLE") == "yes", "error": e("ERROR")}
+       "host": e("HOST"), "user": e("USER_NAME"), "reachable": e("REACHABLE") == "yes", "error": e("ERROR"),
+       # The address the name gives on this server: the one SSH tries, and the one of the firewall rules
+       "address": e("ADDRESS")}
 if out["reachable"]:
     out.update({"hostname": e("R_HOSTNAME"), "node": e("R_NODE"), "httpd": e("R_HTTPD"), "mod_ssl": e("R_MOD_SSL") == "yes",
                 "sudo": e("R_SUDO"), "selinux": e("R_SELINUX") or "Disabled", "httpd_can_network_connect": e("R_HTTPD_NET"),
@@ -33,11 +35,13 @@ if out["reachable"]:
 print(json.dumps(out))
 PY
 }
-fail() { ERROR="$1" REACHABLE=no HOST="$HOST" USER_NAME="$USER_NAME" answer; exit 0; }
+fail() { ERROR="$1" REACHABLE=no HOST="$HOST" USER_NAME="$USER_NAME" ADDRESS="${ADDRESS:-}" answer; exit 0; }
 
 [[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || fail "Nom ou adresse du serveur annexe invalide"
 [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] && [ "$USER_NAME" != root ] || fail "Compte SSH invalide (root refusé)"
 command -v ssh >/dev/null || fail "Client SSH absent sur ce serveur (dnf install openssh-clients)"
+ADDRESS=$(getent ahostsv4 "$HOST" 2>/dev/null | awk 'NR == 1 {print $1}')
+[ -n "$ADDRESS" ] || fail "$HOST : nom inconnu de ce serveur (DNS ou /etc/hosts) ; donner son adresse IP"
 # The access, from the password typed once (then removed), or the key already there
 setup=$(scripts/remote/ssh-setup.sh "$HOST" "$USER_NAME")
 [[ "$setup" == ok* ]] || fail "${setup#error }"
@@ -99,4 +103,4 @@ while IFS='=' read -r name value; do
   case "$name" in R_HOSTNAME|R_NODE|R_HTTPD|R_MOD_SSL|R_SUDO|R_SELINUX|R_HTTPD_NET|R_FIREWALLD|R_PORT_443|R_CERT|R_KEY|R_PAIR|R_CERT_NAME|R_CERT_VALID|R_CERT_END|R_ADDRESSES|R_IP|R_API)
     export "$name=$value" ;; esac
 done < <(grep -E '^R_[A-Z0-9_]+=' <<<"$remote")
-REACHABLE=yes HOST="$HOST" USER_NAME="$USER_NAME" ERROR="" NAME="$NAME" answer
+REACHABLE=yes HOST="$HOST" USER_NAME="$USER_NAME" ERROR="" NAME="$NAME" ADDRESS="$ADDRESS" answer

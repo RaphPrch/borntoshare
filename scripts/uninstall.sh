@@ -80,6 +80,21 @@ elif [ "$WEB" = annex ]; then
   fi
 fi
 
+# ---- worker on another server ---------------------------------------------------------------------------------------------
+if worker_remote; then
+  HOST=$(env_value B2S_WORKER_HOST)
+  say "- worker du serveur $HOST (par SSH, $(env_value B2S_WORKER_SSH_USER)), et les règles du pare-feu ouvrant Redis et le core à $(env_value B2S_WORKER_IP)"
+  if [ "$DO" = 1 ]; then
+    scripts/worker/push-worker.sh remove || echo "  le serveur $HOST n'a pas pu être nettoyé : y lancer install-worker.sh remove en root" >&2
+    if systemctl is-active -q firewalld 2>/dev/null; then
+      for port in $(env_value B2S_CORE_PORT 8102) $(redis_port); do
+        act as_root firewall-cmd -q --permanent --remove-rich-rule="rule family=\"ipv4\" source address=\"$(env_value B2S_WORKER_IP)\" port port=\"$port\" protocol=\"tcp\" accept"
+      done
+      act as_root firewall-cmd -q --reload
+    fi
+  fi
+fi
+
 # ---- purge --------------------------------------------------------------------------------------------------------------
 if [ "$PURGE" = 1 ]; then
   if [ "$MODE" = native ]; then

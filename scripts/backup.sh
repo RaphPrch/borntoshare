@@ -80,10 +80,12 @@ if [ "$MODE" = native ]; then
   # shellcheck disable=SC2086
   analytics=""
   [ -d analytics-certs ] && analytics="analytics-certs"
-  as_root tar -czf - -C "$PWD" .env ${analytics:+"$analytics"} ${certs:+-C / $certs} > "$TARGET/config.tar.gz"
+  [ -d worker-certs ] && analytics="${analytics:+$analytics }worker-certs"
+  # shellcheck disable=SC2086
+  as_root tar -czf - -C "$PWD" .env ${analytics:+$analytics} ${certs:+-C / $certs} > "$TARGET/config.tar.gz"
 else
   # shellcheck disable=SC2046
-  tar -czf "$TARGET/config.tar.gz" .env $(find capsule-runner/certs analytics-certs -maxdepth 1 -type f \( -name '*.crt' -o -name '*.key' -o -name '*.pem' \) 2>/dev/null)
+  tar -czf "$TARGET/config.tar.gz" .env $(find capsule-runner/certs analytics-certs worker-certs -maxdepth 1 -type f \( -name '*.crt' -o -name '*.key' -o -name '*.pem' \) 2>/dev/null)
 fi
 if [ -n "$PASSPHRASE" ]; then
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$PASSPHRASE" -in "$TARGET/config.tar.gz" -out "$TARGET/config.tar.gz.enc"

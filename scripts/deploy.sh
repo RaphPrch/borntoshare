@@ -3,8 +3,8 @@
 #   containers  every service and the web interface in Podman (the default, installations from before)
 #   hybrid      the services in Podman; the web interface a Node.js service behind httpd, here or on an annex server
 #   native      every service a systemd unit (scripts/native/install-services.sh); the interface behind httpd
-# Phases: secrets, database packs (idempotent), rollback point, services, web interface, firewall, settings of the
-# wizard (e-mail, syslog), check. Their list is printed first (« PHASES: … ») and each one as « N/T name »: the last
+# Phases: secrets, database packs (idempotent), rollback point, services, worker on another server, web interface,
+# firewall, check. Their list is printed first (« PHASES: … ») and each one as « N/T name »: the last
 # screen of the wizard follows them. A phase that needs root without sudo says the command to run, then make deploy.
 #   make deploy
 set -euo pipefail
@@ -15,6 +15,9 @@ MODE=$(deploy_mode)
 case "$MODE" in containers|hybrid|native) ;; *) echo "B2S_DEPLOY_MODE inconnu : $MODE (containers, hybrid, native)" >&2; exit 1 ;; esac
 WEB=""
 [ "$MODE" != containers ] && WEB=$(web_location)
+# A worker on another server (B2S_WORKER_LOCATION=remote): installed there by SSH, not here; Redis and the core open to it
+REMOTE_WORKER=""
+worker_remote && REMOTE_WORKER=1
 # The date of this deployment, shown on Advanced Settings › Installation (given to core-service with .env)
 set_env B2S_DEPLOYED_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)" .env
 # httpd publishes the interface: its public address follows .env (HTTP by default, HTTPS once B2S_WEB_CERT and
@@ -28,12 +31,12 @@ if [ -n "$WEB" ]; then
 fi
 
 PHASES=(secrets database rollback services)
+[ -n "$REMOTE_WORKER" ] && PHASES+=("worker")
 [ -n "$WEB" ] && PHASES+=("web")
-[ "$WEB" = annex ] && PHASES+=("firewall")
-[ -f secrets/.post-install.json ] && PHASES+=("settings")
+{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; } && PHASES+=("firewall")
 PHASES+=("check")
 LABEL_secrets="Secrets"; LABEL_database="Paquets SQL"; LABEL_rollback="Point de retour"; LABEL_services="Services"
-LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_settings="Messagerie et syslog"; LABEL_check="Vérification"
+LABEL_worker="Worker"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
 labels=(); for p in "${PHASES[@]}"; do v="LABEL_$p"; labels+=("${!v}"); done
 (IFS='|'; echo "PHASES: ${labels[*]}")
 phase() {  # phase key detail
@@ -52,6 +55,20 @@ SERVICES="core-service capsule-runner auth-service"
 [ "$MODE" = containers ] && SERVICES="core-service frontend-service capsule-runner auth-service"
 COMPOSE="podman-compose -f podman-compose.yml"
 [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
+if [ -n "$REMOTE_WORKER" ]; then
+  SERVICES="${SERVICES/ capsule-runner/}"
+  # Redis with the account of the worker, published (TLS with B2S_REDIS_TLS=1); the core published in containers
+  COMPOSE="$COMPOSE -f podman-compose.worker.yml"
+  [ "$(env_value B2S_REDIS_TLS 0)" = 1 ] && COMPOSE="$COMPOSE -f podman-compose.worker-tls.yml"
+  [ "$MODE" = containers ] && COMPOSE="$COMPOSE -f podman-compose.worker-core.yml"
+  export B2S_REDIS_TLS B2S_REDIS_PORT B2S_REDIS_INNER_PORT B2S_LOCAL_WORKER_HOST
+  B2S_REDIS_TLS="$(env_value B2S_REDIS_TLS 0)"
+  B2S_REDIS_PORT="$(redis_port)"
+  B2S_REDIS_INNER_PORT=$([ "$B2S_REDIS_TLS" = 1 ] && echo 6380 || echo 6379)
+  B2S_LOCAL_WORKER_HOST="$(env_value B2S_WORKER_HOST)"
+  # Its certificates (authority of this installation, or the PKI of the company): before Redis reads them
+  scripts/worker/certs.sh
+fi
 FIVES=""
 ANALYTICS_HOST=""
 if has_secret b2s_db_fives; then
@@ -131,7 +148,7 @@ else
   fi
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
-  [ "$WEB" = annex ] && export B2S_API_BIND=0.0.0.0
+  { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; } && export B2S_API_BIND=0.0.0.0
   # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
   prebuilt_images || scripts/images.sh build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
@@ -146,10 +163,25 @@ else
     scripts/analytics/ready.sh "$COMPOSE"
   fi
   $COMPOSE up -d --force-recreate --no-deps $SERVICES
+  # The worker of this server, from an installation of before, stops: the one of the other server takes its jobs
+  if [ -n "$REMOTE_WORKER" ] && podman container exists capsule-runner; then
+    podman rm -f capsule-runner >/dev/null && echo "  conteneur capsule-runner retiré : le worker est sur $(env_value B2S_WORKER_HOST)"
+  fi
   # Hybrid: the container of the interface of an earlier installation in containers is stopped (httpd replaces it)
   if [ "$MODE" = hybrid ] && podman container exists frontend-service; then
     podman stop frontend-service >/dev/null && echo "  conteneur frontend-service arrêté : l'interface passe par httpd"
   fi
+fi
+
+# ---- worker on another server -----------------------------------------------------------------------------------------
+if [ -n "$REMOTE_WORKER" ]; then
+  phase worker "$(env_value B2S_WORKER_HOST)"
+  # The image of the worker is built here (containers, hybrid) as for the other services: never on its server
+  [ "$MODE" = native ] || prebuilt_images || scripts/images.sh build capsule-runner
+  scripts/worker/build-worker.sh
+  scripts/worker/push-worker.sh
+  # The package holds the secrets of the worker
+  rm -rf dist/borntoshare-worker
 fi
 
 # ---- web interface (hybrid, native) -------------------------------------------------------------------------------
@@ -166,8 +198,8 @@ if [ -n "$WEB" ]; then
   # The package holds the token of the services: kept only when it must be copied by hand
   if [ "$WEB" = local ] || [ "$(env_value B2S_WEB_PUSH ssh)" = ssh ]; then rm -rf dist/borntoshare-web; fi
 fi
-if [ "$WEB" = annex ]; then
-  phase firewall "ports des services ouverts à $(env_value B2S_WEB_IP)"
+if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; then
+  phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; } | xargs)"
   as_root scripts/web/firewall.sh
 fi
 
@@ -191,12 +223,6 @@ wait_healthy() {
   podman ps --format '{{.Names}}  {{.Status}}' | grep -E "$pattern"
   [ "$unhealthy" = "0" ] || { echo "Des services ne sont pas sains : make logs" >&2; return 1; }
 }
-
-if [ -f secrets/.post-install.json ]; then
-  wait_healthy
-  phase settings "enregistrés par le core"
-  scripts/post-install.sh
-fi
 
 phase check "$MODE"
 wait_healthy

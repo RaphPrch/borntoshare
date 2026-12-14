@@ -10,6 +10,7 @@
 #   testing/install-lab/lab.sh report              summary of the runs (Markdown)
 #   B2S_LAB_DRIVE=api …                             the wizard by its API instead of its screens
 #   B2S_LAB_SKIP_BUILD=1 …                          the :latest product images as they are (no build from the code)
+#   B2S_LAB_KEEP=1 …                                the hosts stay up after the checks (diagnosis), then lab.sh down
 #
 # Scenarios
 #   containers  lab-db (PostgreSQL) + lab-app (every service and the interface in Podman)
@@ -18,6 +19,9 @@
 #   offline     lab-db + lab-app WITHOUT Internet: the offline bundle (packaging/offline/build-kit.sh, or
 #               B2S_LAB_BUNDLE=<bundle .tar.gz>) installed by its install.sh, b2s-ctl init, then the wizard and the
 #               checks of native; no Node.js, npm, compiler nor PostgreSQL client on the host
+#   worker      lab-db + lab-app (services in Podman) + lab-worker (the worker on another server: systemd, sshd,
+#               Podman; an account with a password only, sudo asking for it): « Vérifier le serveur du worker » with
+#               that password, then the deployment pushes the worker there; Redis in TLS with its own account
 #   allinone    ONE server WITHOUT Internet for everything: PostgreSQL 17 installed on lab-app beforehand (PGDG
 #               packages), prepared by scripts/db/prepare-postgres.sh of the RPM, then the bundle as « offline »,
 #               the wizard on localhost and the checks of native
@@ -49,6 +53,7 @@ images() {
   mkdir -p "$CACHE"
   podman image exists localhost/b2s-lab-app-host || podman build -q -t localhost/b2s-lab-app-host -f "$LAB/Containerfile.app-host" "$LAB"
   podman image exists localhost/b2s-lab-web-host || podman build -q -t localhost/b2s-lab-web-host -f "$LAB/Containerfile.web-host" "$LAB"
+  podman image exists localhost/b2s-lab-worker-host || podman build -q -t localhost/b2s-lab-worker-host -f "$LAB/Containerfile.worker-host" "$LAB"
   podman image exists localhost/b2s-lab-native-host || podman build -q -t localhost/b2s-lab-native-host -f "$LAB/Containerfile.native-host" "$LAB"
   podman image exists localhost/b2s-lab-offline-host || podman build -q -t localhost/b2s-lab-offline-host -f "$LAB/Containerfile.offline-host" "$LAB"
   podman image exists "$CONTROLLER_IMAGE" || podman build -q -t "$CONTROLLER_IMAGE" -f "$LAB/Containerfile.controller" "$LAB"
@@ -100,7 +105,10 @@ setup_scenario() {
   case "$SCEN" in containers) NET_N=31; TOPO=containers ;; hybrid) NET_N=32; TOPO=hybrid ;; faults) NET_N=33; TOPO=hybrid ;;
     native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
     fives) NET_N=37; TOPO=containers ;; offline) NET_N=38; TOPO=offline ;; allinone) NET_N=39; TOPO=offline ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone)" >&2; exit 1 ;; esac
+    worker) NET_N=40; TOPO=containers ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker)" >&2; exit 1 ;; esac
+  # WORKER: the worker on its own host, lab-worker
+  WORKER=""; [ "$SCEN" = worker ] && WORKER=1
   # DB_LOCAL: PostgreSQL on lab-app itself (allinone), reached there by localhost; else on its own host, lab-db
   DB_LOCAL=""; DB_HOST_NAME=lab-db
   [ "$SCEN" = allinone ] && { DB_LOCAL=1; DB_HOST_NAME=localhost; }
@@ -111,7 +119,7 @@ setup_scenario() {
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
-  IP_DB="10.89.$NET_N.5"; IP_APP="10.89.$NET_N.10"; IP_WEB="10.89.$NET_N.20"
+  IP_DB="10.89.$NET_N.5"; IP_APP="10.89.$NET_N.10"; IP_WEB="10.89.$NET_N.20"; IP_WORKER="10.89.$NET_N.30"
 }
 
 # Appends a step to the steps file of the run: step NAME OK(0|1) SECONDS DETAIL
@@ -195,6 +203,7 @@ db_dba_restore() {
   echo "tables : $(db_tables borntoshare) et $(db_tables borntoshare_logs)"
 }
 web() { podman exec "$P-web" "$@"; }
+worker() { podman exec "$P-worker" "$@"; }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
 
 up() {
@@ -252,6 +261,9 @@ up() {
       -e "s|^DB_HOST=.*|DB_HOST=lab-db|" -e "s|^FRONTEND_PUBLIC_ORIGIN=.*|FRONTEND_PUBLIC_ORIGIN=$origin|" \
       "$RUN/repo/.env.example" > "$RUN/repo/.env"
   chmod 0600 "$RUN/repo/.env"
+  # The simulated hosts in Podman get the product images from an archive, never from a build (no Internet there):
+  # they are prebuilt images, as with the offline kit (scripts/images.sh is not run by make wizard nor make deploy)
+  case "$TOPO" in containers|hybrid) echo "B2S_PREBUILT_IMAGES=1" >> "$RUN/repo/.env" ;; esac
 
   if [ "$TOPO" = offline ]; then
     # Offline: the bundle only, on a host without Internet; installed as its documentation says (docs/hors-ligne.md)
@@ -291,6 +303,16 @@ up() {
     check "hôte lab-app : images produit chargées (sans registre)" app podman load -q -i /lab/images.tar
   fi
 
+  if [ -n "$WORKER" ]; then
+    # The worker server: an account with a password only (a test value of this run), sudo asking for it
+    (umask 077; secret 20 > "$RUN/worker.pw")
+    podman run -d --privileged --name "$P-worker" --hostname lab-worker --network "$NET:ip=$IP_WORKER,alias=lab-worker" \
+      localhost/b2s-lab-worker-host >/dev/null
+    for _ in $(seq 1 30); do worker systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
+    { printf 'labops:'; cat "$RUN/worker.pw"; printf '\n'; } | podman exec -i "$P-worker" chpasswd
+    check "hôte lab-worker : systemd, sshd, Podman, sudo avec mot de passe" worker sh -c 'systemctl is-active sshd && podman --version && sudo -l -U labops | tail -1'
+  fi
+
   if [ "$TOPO" = hybrid ]; then
     ssh-keygen -q -t ed25519 -N '' -C "b2s-install-lab" -f "$RUN/lab_ed25519"
     podman run -d --name "$P-web" --hostname lab-web --network "$NET:ip=$IP_WEB,alias=lab-web" localhost/b2s-lab-web-host >/dev/null
@@ -312,6 +334,9 @@ plan_json() {
     deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 443, "cert": "/etc/pki/lab/web.crt", "key": "/etc/pki/lab/web.key"}}'
     # HTTP, the default of the wizard: no certificate, port 80
     [ "${WEB_URL%%:*}" = http ] && deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 80, "cert": "", "key": ""}}'
+  elif [ -n "$WORKER" ]; then
+    deploy=$(jq -n --arg ip "$IP_WORKER" '{mode: "containers", web: {origin: "http://lab-app:3000", published_port: 3000},
+      worker: {location: "remote", host: "lab-worker", ip: $ip, ssh_user: "labops", api_host: "lab-app", redis_tls: true, tls_source: "ca"}}')
   elif [ "$TOPO" = containers ]; then
     deploy='{"mode": "containers", "web": {"origin": "http://lab-app:3000", "published_port": 3000}}'
   else
@@ -327,7 +352,7 @@ plan_json() {
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
   jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
      --arg token "$(app cat secrets/.wizard-token 2>/dev/null)" \
-     --arg drive "$(case "$SCEN" in faults|upgrade) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
+     --arg drive "$(case "$SCEN" in faults|upgrade|worker) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: "http://lab-app:8080", wizard_token: $token,
@@ -340,6 +365,21 @@ plan_json() {
                                      fives: {db_name: "b2s_fives", user: "b2s_fives", analytics: {where: "here"}}} else {} end))}'
 }
 
+# « Vérifier le serveur du worker », as the wizard does it: the password of the account typed once (a file of the run,
+# never a command line), the key of BornToShare and sudo installed with it, then what the server offers
+worker_server_checked() {
+  local body
+  body=$(jq -n --rawfile pw "$RUN/worker.pw" '{host: "lab-worker", user: "labops", password: ($pw | rtrimstr("\n")), mode: "containers"}')
+  printf '%s' "$body" | podman exec -i -w "$APP_DIR" "$P-app" sh -c 'umask 077; cat > /tmp/worker-check.json'
+  # make wizard returns before the wizard listens: wait for it (401 without its token)
+  check "wizard : à l'écoute" app sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
+  check "wizard : « Vérifier le serveur du worker » avec le mot de passe, une fois" app sh -c \
+    'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/worker-check.json http://127.0.0.1:8080/api/worker/check);
+     rm -f /tmp/worker-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and (.podman | length > 0)" >/dev/null'
+  check "wizard : le mot de passe n'est resté nulle part (ni fichier, ni programme askpass)" app sh -c \
+    'left=$(ls -A secrets | grep -E "^\.(ssh-password|askpass)" || true); [ -z "$left" ] && echo "aucun fichier de mot de passe"'
+}
+
 # The first start (/setup) played by the controller after the first sign-in: not for the scenarios that break or
 # replace the installation right after it, nor with the 5S module (its own steps)
 first_setup_played() { [ "${B2S_LAB_FIRST_SETUP:-1}" = 1 ] && [ "${LAB_FIVES:-}" != 1 ] && case "$SCEN" in faults|upgrade) false ;; *) true ;; esac; }
@@ -348,6 +388,7 @@ db_setup_done() { local zones; zones=$(db_sql borntoshare "SELECT name FROM zone
 
 checks_after_install() {
   local services="core-service auth-service capsule-runner redis"
+  [ -n "$WORKER" ] && services="core-service auth-service redis"
   [ "$TOPO" = containers ] && services="$services frontend-service"
   # Configuration generated by the wizard and the deployment (secret values masked)
   check "configuration : .env complété par le wizard" app sh -c "grep -E '^(B2S_DEPLOY_MODE|DB_HOST|FRONTEND_PUBLIC_ORIGIN|B2S_WEB_[A-Z_]+|B2S_API_HOST|B2S_[A-Z]+_PORT)=' .env"
@@ -359,10 +400,14 @@ checks_after_install() {
   check "images et versions en service" app sh -c "podman ps --format '{{.Names}} {{.Image}} {{.ImageID}}' | sort"
   check "healthchecks : services sains ($services)" app sh -c "for s in $services; do st=\$(podman inspect -f '{{.State.Health.Status}}' \$s 2>/dev/null || echo absent); echo \"\$s \$st\"; [ \"\$st\" = healthy ] || bad=1; done; [ -z \"\${bad:-}\" ]"
   check "connectivité : core → base et file Redis (/health)" app podman exec core-service python3 -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/health').read().decode())"
-  check "connectivité : core → auth-service, capsule-runner" app podman exec core-service python3 -c "
+  if [ -z "$WORKER" ]; then
+    check "connectivité : core → auth-service, capsule-runner" app podman exec core-service python3 -c "
 import urllib.request
 for url in ('http://auth-service:8000/health', 'http://capsule-runner:8080/health'):
     print(url, urllib.request.urlopen(url, timeout=5).status)"
+  else
+    checks_worker
+  fi
   check "bases initialisées (tables, administrateur)" db_installed
   if [ "$TOPO" = hybrid ]; then
     check "hybride : services publiés pour l'annexe (B2S_API_BIND)" app sh -c "podman port auth-service; podman port core-service"
@@ -372,6 +417,45 @@ for url in ('http://auth-service:8000/health', 'http://capsule-runner:8080/healt
     web cat /etc/httpd/conf.d/borntoshare.conf > "$RUN/config/lab-web-borntoshare.conf" 2>/dev/null || true
     web sh -c "sed -E 's/=.*/=***masqué***/' /etc/borntoshare/web.secrets; cat /etc/borntoshare/web.env" > "$RUN/config/lab-web-env.masked" 2>/dev/null || true
   fi
+}
+
+# The worker on lab-worker: installed there, reached from lab-app, its jobs taken from Redis in TLS with its own account
+checks_worker() {
+  check "worker distant : aucun worker sur lab-app" app sh -c '! podman container exists capsule-runner && echo "capsule-runner absent de lab-app"'
+  check "worker distant : service b2s-worker actif sur lab-worker" worker sh -c 'systemctl is-active b2s-worker && systemctl is-enabled b2s-worker'
+  check "worker distant : clé de BornToShare et sudo installés depuis le mot de passe" worker sh -c \
+    'grep -c b2s-deploy@ /home/labops/.ssh/authorized_keys && cat /etc/sudoers.d/b2s-deploy'
+  check "worker distant : agent HTTPS joint depuis le core (certificat de l'autorité de l'installation)" app podman exec core-service python3 -c "
+import ssl, urllib.request
+ctx = ssl.create_default_context(cafile='/etc/b2s/certs/agent-ca.pem')
+print(urllib.request.urlopen('https://lab-worker:8443/health', timeout=10, context=ctx).status)"
+  check "worker distant : Redis en TLS seulement pour lab-worker (rediss, compte b2s_worker)" worker sh -c \
+    'podman exec b2s-worker python -c "import os, redis; from b2s_common import secret_files; secret_files.load(); u=os.environ[\"CAPSULE_BROKER_URL\"]; print(u.split(\"@\")[0].split(\":\")[0], redis.Redis.from_url(u).ping())"'
+  check "worker distant : le compte b2s_worker ne lit pas les sessions" worker sh -c \
+    'podman exec b2s-worker python -c "import os, redis; from b2s_common import secret_files; secret_files.load(); r=redis.Redis.from_url(os.environ[\"CAPSULE_BROKER_URL\"])
+try:
+    r.get(\"bts:auth:x\"); print(\"LU\"); raise SystemExit(1)
+except redis.exceptions.NoPermissionError: print(\"refusé\")"'
+  # No worker on lab-app: a job of the core that ends was taken by the one of lab-worker
+  check "worker distant : un travail du core exécuté sur lab-worker" core_py <<'PY'
+import asyncio, time, uuid
+from sqlalchemy import text
+from app.core.db import SessionLocal
+from app.services.provisioning_jobs import create_and_publish_job
+created = asyncio.run(create_and_publish_job(payload={
+    "correlation_id": f"lab_{uuid.uuid4().hex}", "job_type": "INFRA_HEALTH", "action": "infra_health_check", "status": "QUEUED",
+    "payload_json": {"action": "infra_health_check", "payload": {"targets": [], "timeout": 5, "verify_tls": False, "trigger": "install-lab"}}}))
+db = SessionLocal()
+row = None
+for _ in range(60):
+    row = db.execute(text("SELECT id, status, error_message FROM provisioning_jobs WHERE id = :id"), {"id": created["job_id"]}).mappings().first()
+    db.rollback()
+    if row and str(row["status"]).upper() in ("SUCCEEDED", "SUCCESS", "DONE", "FAILED"):
+        break
+    time.sleep(2)
+print(dict(row) if row else "travail introuvable")
+raise SystemExit(0 if row and str(row["status"]).upper() in ("SUCCEEDED", "SUCCESS", "DONE") else 1)
+PY
 }
 
 checks_resilience() {
@@ -462,10 +546,10 @@ checks_faults() {
     app podman exec core-service python3 -c "import urllib.request;urllib.request.urlopen('http://capsule-runner:8080/health', timeout=5)"
   check "reprise : make deploy relance le worker" redeploy
 
-  # Missing image on a server without Internet access: the deployment builds it, and its base image cannot be pulled
-  # (an installation without the offline kit; with it, B2S_PREBUILT_IMAGES=1 and the images come from the bundle)
+  # Missing image on a server without Internet access: the images come from an archive (B2S_PREBUILT_IMAGES=1, as
+  # with the offline kit), the deployment says which one is missing and how to load it, and builds nothing
   app podman untag localhost/b2s-core-service:latest localhost/b2s-core-service:latest
-  expect_failure "panne : image absente, serveur sans accès au registre" "registry|pull|no such host" redeploy
+  expect_failure "panne : image absente, serveur sans accès au registre" "absente|load-images" redeploy
   app podman load -q -i /lab/images.tar >/dev/null
   check "reprise : image rechargée, make deploy" redeploy
 
@@ -620,7 +704,7 @@ PY
 }
 
 # ---- backup, loss of the server, restore (8.3): the data and the key of the stored passwords come back ----
-core_py() { app podman exec -i core-service python3 -; }
+core_py() { podman exec -i -w "$APP_DIR" "$P-app" podman exec -i core-service python3 -; }
 
 # ---- the 5S module and its inventory in DuckDB (fives-analytics), on the same server ----
 checks_fives() {
@@ -706,13 +790,13 @@ offline_bundle() {
 down() {
   setup_scenario "$1"
   RUN="$(cat "$CACHE/current-$SCEN" 2>/dev/null || true)"
-  podman rm -f -t 5 "$P-app" "$P-web" "$P-db" >/dev/null 2>&1 || true
+  podman rm -f -t 5 "$P-app" "$P-web" "$P-worker" "$P-db" >/dev/null 2>&1 || true
   podman network rm -f "$NET" >/dev/null 2>&1 || true
   if [ -n "$RUN" ] && [ -d "$RUN" ]; then
     # The nested storage and the copy of the code are large; the passwords and the key of the run go with them
     # (from inside the user namespace of rootless Podman; as root, directly)
     if [ "$(id -u)" = 0 ]; then rm -rf "$RUN/storage" "$RUN/repo"; else podman unshare rm -rf "$RUN/storage" "$RUN/repo"; fi
-    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
+    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/worker.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
   fi
 }
 
@@ -739,6 +823,7 @@ run_scenario() {
   # The wizard, the way the documentation says (make wizard), on the simulated host
   check "wizard : make wizard sur lab-app" app make wizard
   [ "$SCEN" = faults ] && faults_before_install
+  [ -n "$WORKER" ] && worker_server_checked
   (umask 077; plan_json > "$RUN/run.json")
   say "$SCEN : installation par le wizard, déploiement, parcours (contrôleur Playwright)"
   podman run --rm --network "$NET" -v "$LAB:/lab:ro,z" -v "$RUN:/run-dir:z" --entrypoint python3 "$CONTROLLER_IMAGE" \
@@ -755,6 +840,13 @@ run_scenario() {
     case "$SCEN" in faults) checks_faults ;; restore) checks_restore ;; upgrade) checks_upgrade ;; fives) checks_fives ;; *) checks_resilience; checks_uninstall ;; esac
   fi
   echo "$((SECONDS - t0))" > "$RUN/duration"
+  # B2S_LAB_KEEP=1: the hosts stay up for a diagnosis (their passwords too); lab.sh down <scenario> removes them
+  if [ "${B2S_LAB_KEEP:-0}" = 1 ]; then
+    trap - EXIT INT TERM
+    say "$SCEN : hôtes gardés (B2S_LAB_KEEP=1) : testing/install-lab/lab.sh down $SCEN pour les retirer"
+    python3 "$LAB/report.py" "$CACHE"
+    return 0
+  fi
   say "$SCEN : nettoyage"
   down "$SCEN"
   trap - EXIT INT TERM

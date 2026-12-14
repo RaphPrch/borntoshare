@@ -29,25 +29,8 @@ remote true || { echo "Connexion SSH impossible à $USER_NAME@$HOST : scripts/an
 remote 'command -v podman >/dev/null' || { echo "Podman absent sur $HOST (scripts/analytics/prepare-host.sh)" >&2; exit 1; }
 
 # ---- 1. TLS: the authority of this installation, the certificate of the server --------------------------------------
-umask 077
-install -d -m 0700 "$CERTS"
-if [ ! -s "$CERTS/ca.key" ]; then
-  openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=BornToShare fives-analytics CA" \
-    -keyout "$CERTS/ca.key" -out "$CERTS/ca.pem" 2>/dev/null
-  echo "  autorité privée créée : $CERTS/ca.pem (sauvegardée avec .env par make backup)"
-fi
-if [[ "$HOST" =~ ^[0-9.]+$ ]]; then SAN="IP:$HOST"; else SAN="DNS:$HOST"; fi
-if [ ! -s "$CERTS/server.pem" ] || ! openssl x509 -in "$CERTS/server.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "${SAN#*:}" \
-   || ! openssl x509 -in "$CERTS/server.pem" -noout -checkend $((30 * 86400)) >/dev/null; then
-  openssl req -newkey rsa:3072 -nodes -subj "/CN=$HOST" -keyout "$CERTS/server.key" -out "$CERTS/server.csr" 2>/dev/null
-  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$SAN" > "$CERTS/server.ext"
-  openssl x509 -req -in "$CERTS/server.csr" -CA "$CERTS/ca.pem" -CAkey "$CERTS/ca.key" -CAcreateserial -days 825 \
-    -extfile "$CERTS/server.ext" -out "$CERTS/server.pem" 2>/dev/null
-  rm -f "$CERTS/server.csr" "$CERTS/server.ext"
-  echo "  certificat du serveur ($SAN) : $CERTS/server.pem"
-fi
-chmod 0644 "$CERTS/ca.pem" "$CERTS/server.pem"
-umask 022
+# The authority of this installation and the certificate of the server (scripts/lib.sh)
+b2s_cert "$CERTS" server "$HOST" "$(b2s_san "$HOST")" || exit 1
 # The containers of the module check the server with this authority (secret b2s_analytics_ca, ANALYTICS_CA)
 cat "$CERTS/ca.pem" | podman secret create --replace b2s_analytics_ca - >/dev/null
 

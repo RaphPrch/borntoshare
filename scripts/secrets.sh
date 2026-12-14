@@ -60,6 +60,11 @@ if ! has_secret b2s_redis; then
   random_token 40 | put b2s_redis
   echo "secret b2s_redis: generated"
 fi
+# The Redis account of a worker on another server (podman-compose.worker.yml): the job queue only
+if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ] && ! has_secret b2s_redis_worker; then
+  random_token 40 | put b2s_redis_worker
+  echo "secret b2s_redis_worker: generated"
+fi
 # The token between the 5S module and fives-analytics (the inventory in DuckDB): with the module only
 if has_secret b2s_db_fives && ! has_secret b2s_analytics_token; then
   random_token 48 | put b2s_analytics_token

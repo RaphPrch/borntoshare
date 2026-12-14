@@ -7,9 +7,11 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const val = (id) => $(id).value.trim();
 
 const state = {
-  mode: null, web: "local", push: "ssh", mods: { gov: true, fives: false, smtp: false, syslog: false },
-  step: 0, reached: 0, server: null, serverInfo: null, license: null, host: {}, stage: "s1", result: null, smtpTested: false,
+  mode: null, web: "local", push: "ssh", mods: { gov: true, fives: false },
+  step: 0, reached: 0, server: null, serverInfo: null, license: null, host: {}, stage: "s1", result: null,
   annexCheck: null, networkCheck: null,
+  // The worker: on this server, or on another one (« Vérifier le serveur du worker »), and the source of its certificates
+  worker: "local", workerCheck: null, tlsSource: "ca",
 };
 const MODE_TITLE = { containers: "Tout en conteneurs", hybrid: "Hybride", native: "Sans conteneur" };
 
@@ -45,6 +47,9 @@ function busy(button, on, label) {
 }
 
 const annex = () => state.mode !== "containers" && state.web === "annex";
+const remoteWorker = () => state.worker === "remote";
+// The worker follows the way chosen: Podman in containers and hybrid, Python and systemd without container
+const workerMode = () => (state.mode === "native" ? "native" : "containers");
 const fivesOpen = () => !!state.license?.features.some((f) => f.key === "fives");
 const fivesOn = () => state.mods.fives && fivesOpen();
 
@@ -52,15 +57,13 @@ const fivesOn = () => state.mods.fives && fivesOpen();
 function steps() {
   // The modules first: the licence says whether the 5S is placed and installed at all
   return [
-    ["modules", "Modules", "gouvernance, 5S, e-mail, syslog"],
+    ["modules", "Modules", "gouvernance, 5S"],
     ["placement", "Placement", "où tourne chaque composant"],
-    ["prereq", "Prérequis", annex() ? "ce serveur, l’annexe" : "ce serveur"],
+    ["prereq", "Prérequis", ["ce serveur", annex() && "l’annexe", remoteWorker() && "le worker"].filter(Boolean).join(", ")],
     ["db", "Serveur PostgreSQL", "compte d’installation"],
     ["bases", "Bases et comptes SQL", "moindres droits"],
     ["web", state.mode === "containers" ? "Accès à l’interface" : "Interface web (httpd)", state.mode === "containers" ? "adresse, port" : annex() ? "serveur annexe" : "ce serveur"],
-    annex() ? ["network", "Réseau entre serveurs", "ports, pare-feu"] : null,
-    state.mods.smtp ? ["smtp", "Messagerie", "SMTP"] : null,
-    state.mods.syslog ? ["syslog", "Journal syslog", "SIEM"] : null,
+    annex() || remoteWorker() ? ["network", "Réseau entre serveurs", remoteWorker() ? "ports, pare-feu, certificats" : "ports, pare-feu"] : null,
     ["admin", "Administrateur", "premier compte"],
     ["ready", "Ce qui va être installé", "récapitulatif"],
   ].filter(Boolean);
@@ -90,7 +93,6 @@ function render() {
   // Footer
   const s1 = state.stage === "s1";
   $("f_note").textContent = s1 ? `Étape ${state.step + 1} sur ${list.length}` : state.stage === "p1" ? "Préparation en cours…" : state.stage === "p2" ? "Déploiement en cours…" : "";
-  $("f_skip").hidden = !(s1 && (id === "smtp" || id === "syslog"));
   $("f_cancel").hidden = !s1;
   $("f_back").hidden = !s1;
   $("f_next").hidden = !(s1 || state.stage === "done1");
@@ -129,8 +131,8 @@ function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== 
 
 function valid(id) {
   switch (id) {
-    case "placement": return !annex() || annexFields();
-    case "prereq": return prereqs().every((c) => c.level !== "bad") && (!annex() || annexFields());
+    case "placement": return (!annex() || annexFields()) && (!remoteWorker() || workerFields());
+    case "prereq": return prereqs().every((c) => c.level !== "bad") && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
       const fields = ["a_db", "a_log", "a_user", "a_migrate"].concat(fivesOn() ? ["m_db", "m_user"] : []);
@@ -147,9 +149,12 @@ function valid(id) {
       if (!tls()) return mark("h_name", HOST.test(val("h_name"))) && port("h_port") && mark("h_cert", !val("h_key")) && mark("h_key", !val("h_cert"));
       return mark("h_name", HOST.test(val("h_name"))) && port("h_port") && mark("h_cert", PATH.test(val("h_cert"))) && mark("h_key", PATH.test(val("h_key")));
     case "network": {
+      if (!mark("n_api", HOST.test(val("n_api"))) || !port("n_core")) return false;
+      if (remoteWorker() && !workerNetwork()) return false;
+      if (!annex()) return true;
       const ports = ["n_auth", "n_core", "n_fives"].map((f) => Number($(f).value));
-      const ok = [mark("n_host", HOST.test(val("n_host"))), mark("n_ip", IP.test(val("n_ip"))), mark("n_api", HOST.test(val("n_api")))].every(Boolean)
-        && ["n_auth", "n_core", "n_fives"].every(port) && new Set(ports).size === 3;
+      const ok = [mark("n_host", HOST.test(val("n_host"))), mark("n_ip", IP.test(val("n_ip")))].every(Boolean)
+        && ["n_auth", "n_fives"].every(port) && new Set(ports).size === 3;
       if (state.push === "bundle") return ok;
       return ok && annexFields() && networkRows().every((r) => r.level !== "bad");
     }
@@ -157,8 +162,6 @@ function valid(id) {
       if (!state.mods.gov && !state.mods.fives) return false;
       return !state.mods.fives || fivesOpen();
     }
-    case "smtp": return mark("e_host", HOST.test(val("e_host"))) && port("e_port") && mark("e_sender", EMAIL.test(val("e_sender")));
-    case "syslog": return mark("y_host", HOST.test(val("y_host"))) && port("y_port") && ($("y_audit").checked || $("y_alerts").checked);
     case "admin": return rules() && val("u_name").length > 0 && (!val("u_email") || EMAIL.test(val("u_email")));
     case "ready": return true;
     default: return true;
@@ -223,6 +226,7 @@ function prereqs() {
     add("Port 443", "le vhost de BornToShare en HTTPS", h.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
     if (state.mode === "hybrid") add("Droits root", "service, vhost et SELinux", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "une commande à lancer en root pendant le déploiement", sudo ? "ok" : "warn");
   }
+  if (remoteWorker()) workerPrereqs(add);
   if (annex()) {
     if (val("n_host") && isThisServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
@@ -249,10 +253,11 @@ function annexPrereqs(add) {
     return;
   }
   if (!a.reachable) {
-    add("Connexion SSH à l’annexe", `${a.user}@${a.host}`, a.error || "impossible", "bad");
+    add("Connexion SSH à l’annexe", `${a.user}@${a.host}${a.address ? ` (${a.address})` : ""}`, a.error || "impossible", "bad");
     return;
   }
-  add("Connexion SSH à l’annexe", `${a.user}@${a.host}, avec la clé de BornToShare`, a.hostname || "joint", "ok");
+  add("Connexion SSH à l’annexe", `${a.user}@${a.host} (${a.address}), avec la clé de BornToShare`, a.hostname || "joint", "ok");
+  if (val("n_ip") && a.address && val("n_ip") !== a.address) add("Adresse de l’annexe", `${a.host} donne ${a.address} sur ce serveur`, `différente de ${val("n_ip")} : vérifier le nom ou l’adresse`, "warn");
   add("sudo sans mot de passe (annexe)", "le déploiement installe l’interface en root sur l’annexe", a.sudo === "nopasswd" ? "oui" : "mot de passe demandé", a.sudo === "nopasswd" ? "ok" : "bad");
   const kitNode = state.host.offline && state.host.offline.node;
   if (kitNode) add("Node.js (annexe)", "celui du kit, envoyé avec l’interface", kitNode, "ok");
@@ -261,6 +266,61 @@ function annexPrereqs(add) {
   add("mod_ssl (annexe)", "seulement pour HTTPS (HTTP par défaut)", a.mod_ssl ? "présent" : "absent : dnf install mod_ssl avant de passer en HTTPS", a.mod_ssl ? "ok" : "warn");
   add("SELinux : httpd vers l’interface (annexe)", "booléen httpd_can_network_connect, activé par le déploiement", a.selinux === "Disabled" ? "SELinux inactif" : a.httpd_can_network_connect || "?", a.selinux === "Disabled" || a.httpd_can_network_connect === "on" ? "ok" : "warn");
   add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
+}
+/* The server of the worker, as « Vérifier le serveur du worker » read it (scripts/worker/check-worker.sh) */
+function workerFields() {
+  return [mark("k_host", HOST.test(val("k_host")) && !isThisServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
+    mark("k_user", SSH_USER.test(val("k_user")) && val("k_user") !== "root")].every(Boolean);
+}
+function workerPrereqs(add) {
+  const w = state.workerCheck;
+  if (val("k_host") && isThisServer(val("k_host"))) add("Serveur du worker", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour le worker", "bad");
+  if (!w) {
+    add("Serveur du worker", "renseigner son serveur, puis « Vérifier le serveur du worker »", "pas encore vérifié", "bad");
+    return;
+  }
+  if (!w.reachable) {
+    add("Connexion SSH au worker", `${w.user}@${w.host}${w.address ? ` (${w.address})` : ""}`, w.error || "impossible", "bad");
+    return;
+  }
+  add("Connexion SSH au worker", `${w.user}@${w.host} (${w.address}), avec la clé de BornToShare`, w.hostname || "joint", "ok");
+  if (val("k_ip") && w.address && val("k_ip") !== w.address) add("Adresse du worker", `${w.host} donne ${w.address} sur ce serveur`, `différente de ${val("k_ip")} : vérifier le nom ou l’adresse`, "warn");
+  add("sudo sans mot de passe (worker)", "le déploiement y installe le worker en root", w.sudo === "nopasswd" ? "oui" : "mot de passe demandé", w.sudo === "nopasswd" ? "ok" : "bad");
+  if (workerMode() === "containers") {
+    add("Podman (worker)", "le conteneur du worker", w.podman || "absent : dnf install podman", w.podman ? "ok" : "bad");
+  } else {
+    add("Python 3.12 ou plus (worker)", "l’environnement du worker", w.python || "absent : dnf install python3.12", w.python ? "ok" : "bad");
+    add("kinit (worker)", "Kerberos vers les serveurs Windows", w.kinit ? "présent" : "absent : dnf install krb5-workstation", w.kinit ? "ok" : "bad");
+  }
+  add("Heure synchronisée (worker)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", w.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", w.ntp_synchronized ? "ok" : "warn");
+  add("Port 8443 (worker)", "l’agent du worker, que ce serveur surveille", w.port_8443 === "free" ? "libre" : "déjà pris (une installation précédente du worker est remplacée)", w.port_8443 === "free" ? "ok" : "warn");
+  add("firewalld (worker)", "ouvre le port de l’agent à ce serveur seulement", w.firewalld, w.firewalld === "active" ? "ok" : "warn");
+}
+const PKI_FIELDS = () => ["k_ca", "k_agent_cert", "k_agent_key"].concat($("k_tls").checked ? ["k_redis_cert", "k_redis_key"] : []);
+function workerNetwork() {
+  if (state.tlsSource === "pki" && !PKI_FIELDS().map((f) => mark(f, PATH.test(val(f)))).every(Boolean)) return false;
+  return !state.workerApiCheck || !!state.workerApiCheck.api;
+}
+function refreshWorkerNetwork() {
+  $("n_worker").hidden = !remoteWorker();
+  // The part of the annex: hidden without one (and its SSH part with the package to copy)
+  $$("[data-if-annex]").forEach((el) => (el.hidden = !annex() || (!!el.dataset.pushFor && el.dataset.pushFor !== state.push)
+    || (el.hasAttribute("data-if-fives") && !state.mods.fives)));
+  $("n_fw").hidden = !annex();
+  if (!annex()) $("n_list").hidden = true;
+  if (!remoteWorker()) return;
+  const redis = $("k_tls").checked ? "6380 (TLS)" : "6379";
+  $("k_name").textContent = val("k_host");
+  $("k_flow").textContent = `Le worker joint ici le core (${val("n_core")}) et Redis (${redis}), ouverts à ${val("k_ip")} seulement ; ce serveur joint son agent en HTTPS sur 8443, ouvert à ce serveur seulement.`;
+  $$("[data-tls-source]").forEach((b) => b.classList.toggle("is-on", b.dataset.tlsSource === state.tlsSource));
+  $$("[data-tls-for]").forEach((el) => (el.hidden = el.dataset.tlsFor !== state.tlsSource));
+  $$("[data-if-tls]").forEach((el) => (el.hidden = !$("k_tls").checked));
+  const w = state.workerApiCheck;
+  $("k_list").hidden = !w;
+  if (w) {
+    const ok = w.reachable && !!w.api;
+    $("k_list").innerHTML = `<div class="row"><span class="dot is-${ok ? "ok" : "bad"}"></span><span class="grow"><b>Ce serveur, vu du worker</b><small>${escape(val("n_api"))} résolu sur ${escape(val("k_host"))}</small></span><span class="mono">${escape(w.reachable ? w.api || "nom inconnu du worker (DNS ou /etc/hosts)" : w.error || "injoignable")}</span></div>`;
+  }
 }
 function renderPlacement() {
   // The interface in a container stays on this server; with httpd, here or on an annex
@@ -274,7 +334,37 @@ function renderPlacement() {
   if (state.annexCheck) $("n_check_hint").textContent = `Lue le ${new Date(state.annexCheck.checked_at).toLocaleString("fr-FR")}.`;
   $$("[data-web]").forEach((b) => b.classList.toggle("is-on", b.dataset.web === state.web));
   $("p_fives_row").hidden = !fivesOn();
+  $$("[data-worker]").forEach((b) => b.classList.toggle("is-on", b.dataset.worker === state.worker));
+  $("p_worker").hidden = !remoteWorker();
+  $("k_hint").textContent = `Près des contrôleurs de domaine et des serveurs de fichiers. Il suit le type d’installation : ${workerMode() === "native" ? "Python et systemd" : "un conteneur Podman"}. Le mot de passe sert une seule fois, comme pour l’annexe : vide si la clé de BornToShare y est déjà.`;
+  if (state.workerCheck) $("k_check_hint").textContent = `Lu le ${new Date(state.workerCheck.checked_at).toLocaleString("fr-FR")}.`;
 }
+$$("[data-worker]").forEach((b) => b.addEventListener("click", () => { state.worker = b.dataset.worker; render(); }));
+["k_host", "k_user"].forEach((id) => $(id).addEventListener("input", () => { state.workerCheck = null; state.workerApiCheck = null; render(); }));
+$("k_ip").addEventListener("input", () => render());
+$("k_check").addEventListener("click", async () => {
+  if (!workerFields()) return toast("Serveur du worker, adresse IP et compte SSH requis.");
+  busy($("k_check"), true, "Connexion…");
+  try {
+    state.workerCheck = await api("/api/worker/check", { host: val("k_host"), user: val("k_user"), password: $("k_password").value || null, mode: workerMode() });
+    if (state.workerCheck.reachable) $("k_password").value = "";
+    if (state.workerCheck.address && !val("k_ip")) $("k_ip").value = state.workerCheck.address;
+    render();
+    toast(state.workerCheck.reachable ? "Serveur du worker lu." : "Serveur du worker injoignable : voir la liste.", state.workerCheck.reachable ? "ok" : "error");
+  } catch (e) { toast(e.message); }
+  finally { busy($("k_check"), false); }
+});
+$("k_check2").addEventListener("click", async () => {
+  if (!HOST.test(val("n_api"))) return toast("Donner d’abord le nom de ce serveur, vu des autres serveurs.");
+  busy($("k_check2"), true, "Connexion…");
+  try {
+    state.workerApiCheck = await api("/api/worker/check", { host: val("k_host"), user: val("k_user"), mode: workerMode(), api: val("n_api") });
+    render();
+  } catch (e) { toast(e.message); }
+  finally { busy($("k_check2"), false); }
+});
+$$("[data-tls-source]").forEach((b) => b.addEventListener("click", () => { state.tlsSource = b.dataset.tlsSource; render(); }));
+$("n_api").addEventListener("input", () => { state.workerApiCheck = null; });
 function renderPrereqs() {
   $("p_when").textContent = state.host.checked_at ? `${state.host.host}, ${new Date(state.host.checked_at).toLocaleString("fr-FR")}` : "pas encore lus";
   $("p_list").innerHTML = prereqs().map((c) => `<div class="row"><span class="dot is-${c.level}"></span><span class="grow"><b>${escape(c.label)}</b><small>${escape(c.why)}</small></span><span class="mono">${escape(c.found)}</span></div>`).join("");
@@ -293,7 +383,8 @@ $("n_check").addEventListener("click", async () => {
   try {
     // The password goes once, then leaves the page: the key of BornToShare does the rest
     state.annexCheck = await api("/api/annex/check", { host: val("n_host"), user: val("n_user"), password: $("n_password").value || null });
-    $("n_password").value = "";
+    if (state.annexCheck.reachable) $("n_password").value = "";
+    if (state.annexCheck.address && !val("n_ip")) $("n_ip").value = state.annexCheck.address;
     render();
     toast(state.annexCheck.reachable ? "Annexe lue." : "Annexe injoignable : voir la liste.", state.annexCheck.reachable ? "ok" : "error");
   } catch (e) { toast(e.message); }
@@ -460,42 +551,6 @@ $("l_check").addEventListener("click", async () => {
   }
 });
 
-/* ---------- E-mail and syslog ---------- */
-const smtpForm = () => ({ host: val("e_host"), port: Number($("e_port").value), security: $("e_security").value, sender: val("e_sender"), username: val("e_user"), password: $("e_password").value });
-const syslogForm = () => ({ host: val("y_host"), port: Number($("y_port").value), transport: $("y_transport").value, format: $("y_format").value,
-  facility: $("y_facility").value, min_severity: $("y_severity").value, audit: $("y_audit").checked, alerts: $("y_alerts").checked });
-$("e_test").addEventListener("click", async () => {
-  if (!valid("smtp")) return toast("Serveur, port et expéditeur d’abord.");
-  busy($("e_test"), true, "Envoi…");
-  const out = $("e_result");
-  try {
-    const r = await api("/api/smtp/test", { smtp: smtpForm(), to: val("e_to") });
-    out.className = "result is-ok";
-    out.innerHTML = `<div class="result__head"><b>E-mail ${escape(r.detail)}</b></div><p class="hint">Vérifiez sa réception avant de continuer.</p>`;
-  } catch (error) {
-    out.className = "result is-error";
-    out.innerHTML = `<div class="result__head"><b>Envoi refusé</b></div><p class="hint">${escape(error.message)}</p>`;
-  } finally { out.hidden = false; busy($("e_test"), false); }
-});
-$("y_test").addEventListener("click", async () => {
-  if (!valid("syslog")) return toast("Collecteur et port d’abord.");
-  busy($("y_test"), true, "Envoi…");
-  try {
-    const r = await api("/api/syslog/test", syslogForm());
-    $("y_result").textContent = `${r.detail}. Cherchez « borntoshare » dans le collecteur.`;
-    $("y_result").className = "hint is-ok";
-  } catch (error) {
-    $("y_result").textContent = error.message;
-    $("y_result").className = "hint is-bad";
-  } finally { busy($("y_test"), false); }
-});
-$("f_skip").addEventListener("click", () => {
-  const id = currentId();
-  state.mods[id] = false;
-  toast(id === "smtp" ? "Messagerie à régler plus tard : Réglages avancés › Notifications." : "Syslog à régler plus tard : Réglages avancés › Extensions.", "ok");
-  go(Math.min(state.step, steps().length - 1));
-});
-
 /* ---------- Administrator ---------- */
 const RULES = [["12 caractères", (p) => p.length >= 12], ["minuscule", (p) => /[a-z]/.test(p)], ["majuscule", (p) => /[A-Z]/.test(p)],
   ["chiffre", (p) => /\d/.test(p)], ["caractère spécial", (p) => /[^A-Za-z0-9]/.test(p)]];
@@ -509,10 +564,17 @@ function rules() {
 }
 
 /* ---------- Plan and summary ---------- */
+function workerPlan() {
+  if (!remoteWorker()) return { location: "local" };
+  return { location: "remote", host: val("k_host"), ip: val("k_ip"), ssh_user: val("k_user"), api_host: val("n_api"),
+    redis_tls: $("k_tls").checked, tls_source: state.tlsSource, ca_file: val("k_ca"), agent_cert: val("k_agent_cert"), agent_key: val("k_agent_key"),
+    redis_cert: val("k_redis_cert"), redis_key: val("k_redis_key") };
+}
 function deployPlan() {
-  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) } };
+  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan() };
   return {
     mode: state.mode,
+    worker: workerPlan(),
     web: { location: state.web, server_name: val("h_name"), https_port: Number($("h_port").value), cert: val("h_cert"), key: val("h_key") },
     network: { web_host: val("n_host"), web_ip: val("n_ip"), api_host: val("n_api"), auth_port: Number($("n_auth").value), core_port: Number($("n_core").value),
       fives_port: Number($("n_fives").value), push: state.push, ssh_user: val("n_user"), ssh_key: state.sshKey || "" },
@@ -528,8 +590,6 @@ function plan() {
     fives: fivesOn() ? { db_name: val("m_db"), user: val("m_user"),
       analytics: { where: $("m_where").value, ssh_user: val("m_ssh_user"), ssh_key: val("m_ssh_key") } } : null,
     deploy: deployPlan(),
-    smtp: state.mods.smtp ? smtpForm() : null,
-    syslog: state.mods.syslog ? syslogForm() : null,
   };
 }
 /* HTTPS only with a certificate and its key; HTTP by default (port 80), HTTPS set later (docs/installation.md) */
@@ -548,7 +608,7 @@ function originOf() {
 }));
 function refreshReady() {
   const p = plan();
-  const services = "auth, core, worker, Redis" + (p.fives ? ", 5S" : "");
+  const services = (remoteWorker() ? "auth, core, Redis" : "auth, core, worker, Redis") + (p.fives ? ", 5S" : "");
   const here = state.mode === "containers" ? `Podman : ${services}, interface` : state.mode === "hybrid" ? `Podman : ${services}` : `systemd : ${services} (Redis du système)`;
   const ports = [val("n_auth"), val("n_core")].concat(p.fives ? [val("n_fives")] : []).join(", ");
   const card = (title, host, rows) => `<div class="card"><div class="card__h"><span>${title}</span><span class="mono">${escape(host)}</span></div>${rows.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
@@ -556,15 +616,17 @@ function refreshReady() {
   if (state.mode === "containers") hereRows.push(["Interface", `publiée sur :${escape($("c_port").value)}`]);
   else if (!annex()) hereRows.push(["Interface", `Node.js + httpd :${escape($("h_port").value)}`]);
   else hereRows.push(["Ports ouverts", `${escape(ports)} (à ${escape(val("n_ip"))} seulement)`]);
+  if (remoteWorker()) hereRows.push(["Pour le worker", `core ${escape(val("n_core"))}, Redis ${$("k_tls").checked ? "6380 en TLS" : "6379"} (à ${escape(val("k_ip"))} seulement)`]);
   $("r_cards").innerHTML =
     card("Ce serveur", state.host.host || "", hereRows)
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
       : card("Accès", "", [["Adresse", escape(originOf())], ["Certificat", state.mode === "containers" ? "celui de votre proxy" : tls() ? escape(val("h_cert")) : "aucun : HTTP, HTTPS à configurer ensuite"]]))
+    + (remoteWorker() ? card("Serveur du worker", val("k_host"), [["Worker", workerMode() === "native" ? "Python, services b2s-worker-*" : "Podman, service b2s-worker"],
+      ["Installé par", `SSH, compte ${escape(val("k_user"))}`], ["Certificats", state.tlsSource === "pki" ? "PKI de l’entreprise" : "autorité de l’installation"]]) : "")
     + card("PostgreSQL", `${p.server?.host || ""}:${p.server?.port || ""}`, [["Bases", [p.app.db_name, p.app.logging_db_name].concat(p.fives ? [p.fives.db_name] : []).map(escape).join(", ")],
       ["Comptes", [p.app.user, p.app.migrate_user].concat(p.fives ? [p.fives.user] : []).map(escape).join(", ") + " · mots de passe générés"]])
     + card("Réglages", "", [["Modules", [p.modules.governance && "Gouvernance", p.modules.fives && "5S"].filter(Boolean).join(" + ")],
-      ["E-mails", p.smtp ? escape(`${p.smtp.host}:${p.smtp.port}`) : "plus tard"], ["Syslog", p.syslog ? escape(`${p.syslog.host}:${p.syslog.port}/${p.syslog.transport}`) : "plus tard"],
       ["Administrateur", escape(p.admin.username)]]);
 }
 
@@ -573,9 +635,9 @@ function refreshStep(id) {
   if (id === "prereq") { renderPlacement(); renderPrereqs(); }
   if (id === "bases") { refreshBases(); refreshModules(); }
   if (id === "web") refreshWeb();
-  if (id === "network") refreshNetwork();
+  if (id === "network") { refreshNetwork(); refreshWorkerNetwork(); }
   if (id === "modules") refreshModules();
-  if (id === "admin") { rules(); $("u_email_hint").textContent = state.mods.smtp ? "reçoit les alertes" : "facultatif"; }
+  if (id === "admin") rules();
   if (id === "ready") refreshReady();
 }
 
@@ -698,6 +760,12 @@ function followDeploy() {
     $("n_auth").value = net.auth_port || 8101; $("n_core").value = net.core_port || 8102; $("n_fives").value = net.fives_port || 8105;
     $("n_user").value = net.ssh_user || "b2s-deploy";
     state.sshKey = net.ssh_key || "";  // only the path an earlier installation named (kept as it was)
+    const wk = dep.worker || {};
+    state.worker = wk.location === "remote" ? "remote" : "local";
+    $("k_host").value = wk.host || ""; $("k_ip").value = wk.ip || ""; $("k_user").value = wk.ssh_user || "b2s-deploy";
+    $("k_tls").checked = wk.redis_tls !== false; state.tlsSource = wk.tls_source === "pki" ? "pki" : "ca";
+    $("k_ca").value = wk.ca_file || ""; $("k_agent_cert").value = wk.agent_cert || ""; $("k_agent_key").value = wk.agent_key || "";
+    $("k_redis_cert").value = wk.redis_cert || ""; $("k_redis_key").value = wk.redis_key || "";
     state.web = web.location === "annex" ? "annex" : "local";
     state.push = net.push === "bundle" ? "bundle" : "ssh";
     state.host = d.host || {};

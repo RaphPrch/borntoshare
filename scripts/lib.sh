@@ -33,6 +33,57 @@ random_token() { head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c
 # A 256-bit key in base64 (b2s_master_key: the AES-GCM key of the stored passwords)
 random_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
 
+# The private authority of this installation (analytics-certs/ca.pem and ca.key: made once, backed up with .env by
+# make backup), and the certificates it signs for the servers of BornToShare: fives-analytics on the database server,
+# Redis and the agent of a worker on another server
+#   b2s_ca                          the authority, made when missing
+#   b2s_cert DIR NAME CN SAN…      DIR/NAME.pem and DIR/NAME.key (SAN: DNS:name or IP:address), made again when one
+#                                   of the SAN is missing or when it ends within 30 days
+B2S_CA_DIR=analytics-certs
+b2s_ca() {
+  (umask 077; install -d -m 0700 "$B2S_CA_DIR")
+  # An authority of an earlier version, without the extensions a strict verifier asks: made again (its certificates
+  # follow, b2s_cert checks that they come from the authority of now)
+  if [ -s "$B2S_CA_DIR/ca.pem" ] && ! openssl x509 -in "$B2S_CA_DIR/ca.pem" -noout -ext keyUsage 2>/dev/null | grep -q "Certificate Sign"; then
+    rm -f "$B2S_CA_DIR/ca.key" "$B2S_CA_DIR/ca.srl"
+    echo "  autorité privée refaite : elle n'avait pas les extensions demandées par les vérifications strictes"
+  fi
+  if [ ! -s "$B2S_CA_DIR/ca.key" ]; then
+    # The extensions a strict verifier asks of an authority (Python 3.13+, VERIFY_X509_STRICT)
+    (umask 077; openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=BornToShare CA" \
+      -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+      -addext "subjectKeyIdentifier=hash" -keyout "$B2S_CA_DIR/ca.key" -out "$B2S_CA_DIR/ca.pem" 2>/dev/null) || { echo "Autorité privée : création impossible" >&2; return 1; }
+    echo "  autorité privée créée : $B2S_CA_DIR/ca.pem (sauvegardée avec .env par make backup)"
+  fi
+  chmod 0644 "$B2S_CA_DIR/ca.pem"
+}
+b2s_cert() {
+  local dir=$1 name=$2 cn=$3 san
+  shift 3
+  b2s_ca || return 1
+  (umask 077; install -d -m 0700 "$dir")
+  local fresh=1
+  if [ -s "$dir/$name.pem" ] && openssl x509 -in "$dir/$name.pem" -noout -checkend $((30 * 86400)) >/dev/null 2>&1 \
+     && openssl verify -x509_strict -CAfile "$B2S_CA_DIR/ca.pem" "$dir/$name.pem" >/dev/null 2>&1; then
+    fresh=0
+    local have
+    have="$(openssl x509 -in "$dir/$name.pem" -noout -ext subjectAltName 2>/dev/null | tr -d ' ' | sed 's/IPAddress:/IP:/g')"
+    for san in "$@"; do grep -qF "$san" <<<"$have" || fresh=1; done
+  fi
+  [ "$fresh" = 1 ] || return 0
+  (umask 077
+   openssl req -newkey rsa:3072 -nodes -subj "/CN=$cn" -keyout "$dir/$name.key" -out "$dir/$name.csr" 2>/dev/null &&
+   printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature,keyEncipherment\nbasicConstraints=CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n' \
+     "$(IFS=,; echo "$*")" > "$dir/$name.ext" &&
+   openssl x509 -req -in "$dir/$name.csr" -CA "$B2S_CA_DIR/ca.pem" -CAkey "$B2S_CA_DIR/ca.key" -CAcreateserial -days 825 \
+     -extfile "$dir/$name.ext" -out "$dir/$name.pem" 2>/dev/null) || { echo "Certificat $dir/$name.pem : création impossible" >&2; return 1; }
+  rm -f "$dir/$name.csr" "$dir/$name.ext"
+  chmod 0644 "$dir/$name.pem"
+  echo "  certificat $dir/$name.pem ($*)"
+}
+# SAN of a name or an address: IP:… for an address, DNS:… for a name
+b2s_san() { if [[ "$1" =~ ^[0-9.]+$ || "$1" == *:* ]]; then echo "IP:$1"; else echo "DNS:$1"; fi; }
+
 # Waits for an URL to answer (2xx): wait_http URL [TRIES, 40] [SECONDS between, 3] [curl options…]
 wait_http() {
   local url=$1 tries=${2:-40} pause=${3:-3} _
@@ -180,6 +231,9 @@ b2s_pg() {
 
 # How this installation runs (the wizard writes it): containers | hybrid | native
 deploy_mode() { env_value B2S_DEPLOY_MODE containers; }
+# A worker on another server (B2S_WORKER_LOCATION=remote): the port of Redis it reaches, TLS (6380) or not (6379)
+worker_remote() { [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; }
+redis_port() { if [ "$(env_value B2S_REDIS_TLS 0)" = 1 ]; then env_value B2S_REDIS_PORT 6380; else echo 6379; fi; }
 # Where the web interface runs, hybrid and native: local | annex
 web_location() { env_value B2S_WEB_LOCATION local; }
 # The public address of the interface published by httpd (hybrid, native), from .env: HTTP without certificate (the

@@ -1,4 +1,4 @@
-"""Where BornToShare runs, and the settings the wizard can set before the first start (e-mail, syslog).
+"""Where BornToShare runs: this server, an annex web server, a worker on another server.
 
 Three ways to install, each checked here and turned into .env lines (read by scripts/deploy.sh, never a password):
 
@@ -7,19 +7,11 @@ Three ways to install, each checked here and turned into .env lines (read by scr
               on an annex web server (then the ports of auth and core are published here, open to that server only);
 - native      every service a systemd unit with its own Python environment, Redis of the system, the web interface
               published by httpd (on this host or an annex web server).
-
-The e-mail (SMTP) and syslog settings are kept for the first start of the core: it checks and records them itself
-(its password store needs its master key, made by the deployment). The SMTP password waits in SECRETS_DIR (0600).
 """
 from __future__ import annotations
 
 import ipaddress
 import re
-import smtplib
-import socket
-import ssl
-from datetime import datetime, timezone
-from email.message import EmailMessage
 from typing import Any
 
 MODES = ("containers", "hybrid", "native")
@@ -124,7 +116,7 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
     mode = str(raw.get("mode") or "containers")
     if mode not in MODES:
         raise PlanError("Type d'installation : conteneurs, hybride ou sans conteneur.")
-    out: dict[str, Any] = {"mode": mode}
+    out: dict[str, Any] = {"mode": mode, "worker": validate_worker(raw.get("worker"))}
     web = raw.get("web") or {}
     if mode == "containers":
         out["web"] = {"origin": _origin(web.get("origin")), "published_port": _port(web.get("published_port"), "Port publié", 3000)}
@@ -174,7 +166,59 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
         raise PlanError("Serveur annexe : c'est ce serveur. Choisissez « Ce serveur » pour l'interface.")
     out["network"] = network
     out["fives"] = bool(fives)
+    worker = out["worker"]
+    if worker and location == "annex" and worker["api_host"] != network["api_host"]:
+        raise PlanError("Ce serveur, vu des autres serveurs : un seul nom pour l'annexe et le worker.")
     return out
+
+
+def _abs_path(value: Any, label: str) -> str:
+    path = str(value or "").strip()
+    if not re.match(r"^/[A-Za-z0-9._/-]{1,250}$", path):
+        raise PlanError(f"{label} : un chemin absolu.")
+    return path
+
+
+def validate_worker(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A worker on another server (None: on this server). Its server, its address (firewall of this server), the SSH
+    account of the deployment (its key installed by « Vérifier le serveur du worker »), this server as the worker names
+    it, Redis in TLS or not, and the source of the certificates: the authority of this installation, or the PKI of the
+    company (the files given: on this server for Redis and the chain, on the worker server for its agent)."""
+    if not raw or raw.get("location") != "remote":
+        return None
+    host = _host(raw.get("host"), "Serveur du worker")
+    if is_loopback(host):
+        raise PlanError("Serveur du worker : c'est ce serveur. Choisissez « Ce serveur » pour le worker.")
+    if not _is_ip(raw.get("ip")):
+        raise PlanError("Adresse IP du serveur du worker : une adresse IP (règle de pare-feu).")
+    user = str(raw.get("ssh_user") or "").strip()
+    if not _USER.match(user) or user == "root":
+        raise PlanError("Compte SSH du worker : un compte avec sudo, pas root.")
+    out: dict[str, Any] = {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user,
+                           "api_host": _host(raw.get("api_host"), "Ce serveur, vu du worker"),
+                           "redis_tls": bool(raw.get("redis_tls")), "tls_source": "pki" if raw.get("tls_source") == "pki" else "ca"}
+    if out["tls_source"] == "pki":
+        out["ca_file"] = _abs_path(raw.get("ca_file"), "Chaîne de l'autorité de l'entreprise")
+        out["agent_cert"] = _abs_path(raw.get("agent_cert"), "Certificat de l'agent (sur le serveur du worker)")
+        out["agent_key"] = _abs_path(raw.get("agent_key"), "Clé de l'agent (sur le serveur du worker)")
+        if out["redis_tls"]:
+            out["redis_cert"] = _abs_path(raw.get("redis_cert"), "Certificat de Redis (sur ce serveur)")
+            out["redis_key"] = _abs_path(raw.get("redis_key"), "Clé de Redis (sur ce serveur)")
+    return out
+
+
+def worker_env_lines(worker: dict[str, Any] | None) -> list[list[str]]:
+    """The .env lines of a worker on another server (scripts/worker/, scripts/deploy.sh); none on this server."""
+    if not worker:
+        return [["B2S_WORKER_LOCATION", "local"]]
+    lines = [["B2S_WORKER_LOCATION", "remote"], ["B2S_WORKER_HOST", worker["host"]], ["B2S_WORKER_IP", worker["ip"]],
+             ["B2S_WORKER_SSH_USER", worker["ssh_user"]], ["B2S_API_HOST", worker["api_host"]],
+             ["B2S_REDIS_TLS", "1" if worker["redis_tls"] else "0"], ["B2S_TLS_SOURCE", worker["tls_source"]]]
+    if worker["tls_source"] == "pki":
+        lines += [["B2S_TLS_CA_FILE", worker["ca_file"]], ["B2S_WORKER_TLS_CERT", worker["agent_cert"]], ["B2S_WORKER_TLS_KEY", worker["agent_key"]]]
+        if worker["redis_tls"]:
+            lines += [["B2S_REDIS_TLS_CERT", worker["redis_cert"]], ["B2S_REDIS_TLS_KEY", worker["redis_key"]]]
+    return lines
 
 
 # The inventory of the 5S module in DuckDB (fives-analytics): on this server, or on the server of the database
@@ -225,8 +269,9 @@ def env_lines(deploy: dict[str, Any] | None) -> list[list[str]]:
         return []
     web = deploy["web"]
     lines = [["B2S_DEPLOY_MODE", deploy["mode"]], ["FRONTEND_PUBLIC_ORIGIN", web["origin"]]]
+    worker = worker_env_lines(deploy.get("worker"))
     if deploy["mode"] == "containers":
-        return lines + [["FRONTEND_PUBLISHED_PORT", str(web["published_port"])]]
+        return lines + [["FRONTEND_PUBLISHED_PORT", str(web["published_port"])]] + worker
     net = deploy["network"]
     lines += [["B2S_WEB_LOCATION", web["location"]], ["B2S_WEB_SERVER_NAME", web["server_name"]], ["B2S_WEB_HTTPS_PORT", str(web["https_port"])],
               ["B2S_WEB_CERT", web["cert"]], ["B2S_WEB_KEY", web["key"]],
@@ -235,85 +280,5 @@ def env_lines(deploy: dict[str, Any] | None) -> list[list[str]]:
         lines += [["B2S_WEB_HOST", net["web_host"]], ["B2S_WEB_IP", net["web_ip"]], ["B2S_API_HOST", net["api_host"]], ["B2S_WEB_PUSH", net["push"]]]
         if net["push"] == "ssh":
             lines += [["B2S_WEB_SSH_USER", net["ssh_user"]]] + ([["B2S_WEB_SSH_KEY", net["ssh_key"]]] if net.get("ssh_key") else [])
-    return lines
-
-
-# ---- e-mail and syslog ------------------------------------------------------------------------------------------
-
-def validate_smtp(raw: dict[str, Any] | None) -> tuple[dict[str, Any] | None, str]:
-    """(settings for Advanced settings › Notifications, password); None: left for later."""
-    if not raw:
-        return None, ""
-    security = str(raw.get("security") or "starttls")
-    if security not in SMTP_SECURITY:
-        raise PlanError("Messagerie : sécurité STARTTLS, TLS ou aucune.")
-    sender = str(raw.get("sender") or "").strip()
-    if not _EMAIL.match(sender):
-        raise PlanError("Messagerie : une adresse d'expéditeur.")
-    username = str(raw.get("username") or "").strip()[:190]
-    password = str(raw.get("password") or "")
-    if len(password) > 512 or "\n" in password:
-        raise PlanError("Messagerie : mot de passe trop long.")
-    return {"enabled": True, "host": _host(raw.get("host"), "Serveur SMTP"), "port": _port(raw.get("port"), "Port SMTP", 587),
-            "security": security, "sender": sender, "username": username}, password
-
-
-def validate_syslog(raw: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Config of the syslog extension (Advanced settings › Extensions); None: left for later."""
-    if not raw:
-        return None
-    transport, fmt, facility = str(raw.get("transport") or "udp"), str(raw.get("format") or "rfc5424"), str(raw.get("facility") or "local4")
-    if transport not in SYSLOG_TRANSPORTS or fmt not in SYSLOG_FORMATS or facility not in SYSLOG_FACILITIES:
-        raise PlanError("Syslog : transport UDP, TCP ou TLS ; format RFC 5424, CEF ou JSON.")
-    severity = str(raw.get("min_severity") or "high")
-    if severity not in SEVERITIES:
-        raise PlanError("Syslog : gravité minimale des alertes inconnue.")
-    audit, alerts = bool(raw.get("audit", True)), bool(raw.get("alerts", True))
-    if not audit and not alerts:
-        raise PlanError("Syslog : choisir le journal d'audit, les alertes, ou les deux.")
-    return {"config": {"host": _host(raw.get("host"), "Collecteur syslog"), "port": _port(raw.get("port"), "Port syslog", 514),
-                       "transport": transport, "format": fmt, "facility": facility, "app_name": "borntoshare"},
-            "routes": {"audit": audit, "alerts": alerts, "min_severity": severity, "categories": None, "failures_only": False}}
-
-
-def send_test_mail(smtp: dict[str, Any], password: str, to: str) -> str:
-    if not _EMAIL.match(str(to or "").strip()):
-        raise PlanError("Test : une adresse de destination.")
-    message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = smtp["sender"], to.strip(), "BornToShare : e-mail de test de l'installation"
-    message.set_content("Cet e-mail confirme que BornToShare pourra envoyer ses messages par ce serveur SMTP.\n")
-    context = ssl.create_default_context()
-    client: smtplib.SMTP = (smtplib.SMTP_SSL(smtp["host"], smtp["port"], timeout=15, context=context) if smtp["security"] == "tls"
-                            else smtplib.SMTP(smtp["host"], smtp["port"], timeout=15))
-    with client:
-        if smtp["security"] == "starttls":
-            client.starttls(context=context)
-        if smtp["username"] and password:
-            client.login(smtp["username"], password)
-        client.send_message(message)
-    return f"envoyé à {to.strip()} par {smtp['host']}:{smtp['port']}"
-
-
-_FACILITY_CODES = {"user": 1, "daemon": 3, "auth": 4, **{f"local{i}": 16 + i for i in range(8)}}
-
-
-def send_test_syslog(syslog: dict[str, Any]) -> str:
-    config = syslog["config"]
-    pri = _FACILITY_CODES[config["facility"]] * 8 + 6
-    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    line = f"<{pri}>1 {at} {socket.gethostname()[:255] or '-'} borntoshare - install.test - Message de test de l'installation de BornToShare"
-    data = line.encode("utf-8")
-    host, port = config["host"], config["port"]
-    if config["transport"] == "udp":
-        with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(5)
-            sock.sendto(data, (host, port))
-        return f"envoyé en UDP à {host}:{port} (sans accusé de réception : vérifiez le collecteur)"
-    with socket.create_connection((host, port), timeout=5) as raw:
-        framed = data + b"\n"  # as the core sends them (Advanced settings › Extensions)
-        if config["transport"] == "tls":
-            with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as sock:
-                sock.sendall(framed)
-        else:
-            raw.sendall(framed)
-    return f"envoyé en {config['transport'].upper()} à {host}:{port}"
+    # B2S_API_HOST once: the annex and the worker name this server the same way (validate_deploy)
+    return lines + [line for line in worker if not (line[0] == "B2S_API_HOST" and web["location"] == "annex")]

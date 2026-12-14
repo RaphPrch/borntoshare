@@ -1,0 +1,11 @@
+# Simulated worker server of the install lab (scenario « worker »): systemd, sshd, sudo and Podman, as a customer server
+# made ready for the worker of BornToShare. Its account has a password only and sudo asks for it: the wizard installs
+# its own key and sudo from that password typed once (scripts/remote/ssh-setup.sh). Test only.
+FROM docker.io/library/almalinux:9
+RUN dnf -y install systemd openssh-server sudo podman procps-ng iproute hostname openssl && dnf clean all \
+    && useradd -m -G wheel labops \
+    && sed -i 's/^driver = .*/driver = "vfs"/' /etc/containers/storage.conf \
+    && printf 'PasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/10-lab.conf \
+    && systemctl enable sshd
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

@@ -27,8 +27,13 @@ ANALYTICS_PORT=$(env_value B2S_ANALYTICS_PORT 8460)
 CORE_PORT=$(env_value B2S_CORE_PORT 8102)
 FIVES_PORT=$(env_value B2S_FIVES_PORT 8105)
 AGENT_PORT=$(env_value B2S_AGENT_PORT 8180)
+# A worker on another server (B2S_WORKER_LOCATION=remote): not installed here; Redis and the core open to it
+REMOTE_WORKER=""
+if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; then REMOTE_WORKER=1; fi
+REDIS_TLS=$(env_value B2S_REDIS_TLS 0)
+REDIS_PORT=$(redis_port)
 API_BIND=127.0.0.1
-if [ "$(web_location)" = annex ]; then API_BIND=0.0.0.0; fi
+if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ]; then API_BIND=0.0.0.0; fi
 
 run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 owner() { [ -n "$STAGE" ] || chown "$@"; }
@@ -64,6 +69,11 @@ do_secrets() {
   if [ ! -f "$SECRETS/b2s_redis" ]; then
     random_token 40 > "$SECRETS/b2s_redis"
     echo "secret b2s_redis : généré"
+  fi
+  # The Redis account of a worker on another server: the job queue only
+  if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ] && [ ! -f "$SECRETS/b2s_redis_worker" ]; then
+    random_token 40 > "$SECRETS/b2s_redis_worker"
+    echo "secret b2s_redis_worker : généré"
   fi
   # The token between the 5S module and fives-analytics (its inventory in DuckDB): with the module only
   if [ -f "$SECRETS/b2s_db_fives" ] && [ ! -f "$SECRETS/b2s_analytics_token" ]; then
@@ -162,7 +172,7 @@ UNIT
 do_services() {
   local fives="" svc services common units
   if [ -f "$SECRETS/b2s_db_fives" ]; then fives=1; fi
-  services="auth-service core-service capsule-runner${fives:+ fives-service fives-scanner}"
+  services="auth-service core-service${REMOTE_WORKER:- capsule-runner}${fives:+ fives-service fives-scanner}"
   install -d -m 0755 "$APP" "$CERTS"
   install -d -m 0750 "$VAR/redis"
   owner "$USER_NAME:$USER_NAME" "$VAR" "$VAR/redis"
@@ -212,6 +222,7 @@ DB_USER=$(env_value DB_USER b2s_core)
 DB_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_db_core
 LOGGING_DB_NAME=$(env_value LOGGING_DB_NAME borntoshare_logging)
 DB_MIGRATE_USER=$(env_value DB_MIGRATE_USER b2s_migrate)
+${REMOTE_WORKER:+B2S_LOCAL_WORKER_HOST=$(env_value B2S_WORKER_HOST)}
 CAPSULE_BROKER_URL=redis://127.0.0.1:6379/2
 REDIS_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_redis
 B2S_AUTH_URL=http://127.0.0.1:$AUTH_PORT
@@ -271,8 +282,30 @@ ENV
   fi
 
   # Redis of the system, its own instance (its password in a file only b2s reads)
-  (umask 077; printf 'bind 127.0.0.1\nport 6379\nprotected-mode yes\nrequirepass %s\ndir /var/lib/borntoshare/redis\nappendonly yes\nappendfsync everysec\n' \
-    "$(cat "$SECRETS/b2s_redis")" > "$ETC/redis.conf")
+  if [ -z "$REMOTE_WORKER" ]; then
+    (umask 077; printf 'bind 127.0.0.1\nport 6379\nprotected-mode yes\nrequirepass %s\ndir /var/lib/borntoshare/redis\nappendonly yes\nappendfsync everysec\n' \
+      "$(cat "$SECRETS/b2s_redis")" > "$ETC/redis.conf")
+  else
+    # A worker on another server: Redis on the network (scripts/firewall.sh opens B2S_REDIS_PORT to the worker only),
+    # the worker with its own account (the job queue only), in TLS with B2S_REDIS_TLS=1 (scripts/worker/certs.sh)
+    (umask 077
+     printf 'user default on >%s ~* &* +@all\nuser b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' \
+       "$(cat "$SECRETS/b2s_redis")" "$(cat "$SECRETS/b2s_redis_worker")" > "$ETC/redis.users.acl"
+     # The services of this server stay on 6379 (127.0.0.1); the worker uses 6379 too, or the TLS port B2S_REDIS_PORT
+     printf 'bind 0.0.0.0\nport 6379\nprotected-mode yes\naclfile /etc/borntoshare/redis.users.acl\ndir /var/lib/borntoshare/redis\nappendonly yes\nappendfsync everysec\n' > "$ETC/redis.conf")
+    if [ "$REDIS_TLS" = 1 ]; then
+      install -d -m 0750 "$ETC/redis-tls"
+      install -m 0444 worker-certs/redis.pem "$ETC/redis-tls/redis.pem"
+      install -m 0400 worker-certs/redis.key "$ETC/redis-tls/redis.key"
+      install -m 0444 worker-certs/trust.pem "$ETC/redis-tls/ca.pem"
+      owner -R "root:$USER_NAME" "$ETC/redis-tls"
+      owner "$USER_NAME" "$ETC/redis-tls/redis.key"
+      printf 'tls-port %s\ntls-cert-file %s\ntls-key-file %s\ntls-ca-cert-file %s\ntls-auth-clients no\n' "$REDIS_PORT" \
+        /etc/borntoshare/redis-tls/redis.pem /etc/borntoshare/redis-tls/redis.key /etc/borntoshare/redis-tls/ca.pem >> "$ETC/redis.conf"
+    fi
+    chmod 0400 "$ETC/redis.users.acl"
+    owner "$USER_NAME:$USER_NAME" "$ETC/redis.users.acl"
+  fi
   chmod 0400 "$ETC/redis.conf"
   owner "$USER_NAME:$USER_NAME" "$ETC/redis.conf"
 
@@ -306,15 +339,24 @@ UNIT
   local bin=/opt/borntoshare/app
   unit b2s-auth "authentification" "$bin/auth-service/venv/bin/python -m uvicorn app.main:app --host $API_BIND --port $AUTH_PORT" auth-service
   unit b2s-core "API" "$bin/core-service/venv/bin/python -m uvicorn app.main:app --host $API_BIND --port $CORE_PORT" core-service
-  # The worker: its agent (declared in Infrastructure › Workers as 127.0.0.1:$AGENT_PORT) and its two job queues
-  if [ -f "$CERTS/agent.crt" ] && [ -f "$CERTS/agent.key" ]; then
+  # The worker: its agent (declared in Infrastructure › Workers as 127.0.0.1:$AGENT_PORT) and its two job queues; on
+  # another server, installed there (scripts/worker/push-worker.sh): its units of before are stopped here
+  units="b2s-redis b2s-auth b2s-core"
+  if [ -n "$REMOTE_WORKER" ]; then
+    for u in b2s-agent b2s-jobs b2s-scans; do
+      run systemctl disable --now "$u" 2>/dev/null || true
+      rm -f "$UNITS/$u.service"
+    done
+  elif [ -f "$CERTS/agent.crt" ] && [ -f "$CERTS/agent.key" ]; then
     unit b2s-agent "agent du worker (HTTPS)" "$bin/capsule-runner/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port $AGENT_PORT --no-access-log --ssl-certfile /etc/b2s/certs/agent.crt --ssl-keyfile /etc/b2s/certs/agent.key" capsule-runner
   else
     unit b2s-agent "agent du worker" "$bin/capsule-runner/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port $AGENT_PORT --no-access-log" capsule-runner
   fi
-  unit b2s-jobs "travaux du worker" "$bin/capsule-runner/venv/bin/python -m dramatiq app.jobs.tasks --queues capsule_identity capsule_provisioning capsule_acl capsule_probes" capsule-runner
-  unit b2s-scans "parcours des dossiers" "$bin/capsule-runner/venv/bin/python -m dramatiq app.jobs.tasks --queues capsule_scans --processes 1 --threads 2" capsule-runner
-  units="b2s-redis b2s-auth b2s-core b2s-agent b2s-jobs b2s-scans"
+  if [ -z "$REMOTE_WORKER" ]; then
+    unit b2s-jobs "travaux du worker" "$bin/capsule-runner/venv/bin/python -m dramatiq app.jobs.tasks --queues capsule_identity capsule_provisioning capsule_acl capsule_probes" capsule-runner
+    unit b2s-scans "parcours des dossiers" "$bin/capsule-runner/venv/bin/python -m dramatiq app.jobs.tasks --queues capsule_scans --processes 1 --threads 2" capsule-runner
+    units="$units b2s-agent b2s-jobs b2s-scans"
+  fi
   if [ -n "$fives" ]; then
     if [ -z "$(env_value B2S_ANALYTICS_HOST)" ]; then
       unit b2s-analytics "inventaire 5S (DuckDB)" "$bin/fives-service/venv/bin/python -m app.analytics serve" fives-service fives-analytics /var/lib/borntoshare/analytics

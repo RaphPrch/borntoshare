@@ -13,9 +13,9 @@
 #   .host-check.request  written by the wizard (« Relire » of the prerequisites): the server is read again here
 #   .annex-check.request written by the wizard (« Vérifier l'annexe »): {"host", "user", …}; the annex is read
 #                        through SSH by scripts/web/check-annex.sh, its answer in .annex-check.json; with
+#   .worker-check.request  the same for « Vérifier le serveur du worker » (scripts/worker/check-worker.sh)
 #   .ssh-password        written by the wizard just before (the password typed once): scripts/remote/ssh-setup.sh
 #                        installs the key of the deployment with it, then removes it
-# (.smtp-password, written by the wizard when an SMTP password is given, is read by scripts/post-install.sh only)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 DIR=secrets
@@ -73,6 +73,17 @@ for k in ("host", "user", "name", "cert", "cert_key", "ip", "api"):
     (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" "${request[4]:-}" \
       "${request[5]:-}" "${request[6]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json"
+  fi
+  # « Vérifier le serveur du worker »: the same, for a worker on another server (scripts/worker/check-worker.sh)
+  if [ -f "$DIR/.worker-check.request" ]; then
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+for k in ("host", "user", "mode", "api"):
+    print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.worker-check.request" 2>/dev/null)
+    rm -f "$DIR/.worker-check.request"
+    (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" \
+      > "$DIR/.worker-check.json.tmp" 2>/dev/null) &&
+      mv "$DIR/.worker-check.json.tmp" "$DIR/.worker-check.json"
   fi
   sleep 2
 done

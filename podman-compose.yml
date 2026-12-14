@@ -93,6 +93,8 @@ services:
     build: { context: ., dockerfile: core-service/Containerfile }
     environment:
       <<: *common-env
+      # The worker declared at the first start (Infrastructure › Workers): this one, or the one of another server
+      B2S_LOCAL_WORKER_HOST: ${B2S_LOCAL_WORKER_HOST:-capsule-runner}
       # The token of each service: core-service names its callers by them (H4); the key verifies the person signed by
       # the BFF and auth-service. Empty before make deploy gave them: the shared token still works then
       B2S_TOKEN_FRONTEND: ${B2S_TOKEN_FRONTEND:-}
@@ -327,6 +329,17 @@ services:
       B2S_WEB_PUSH: ${B2S_WEB_PUSH:-}
       B2S_WEB_SSH_USER: ${B2S_WEB_SSH_USER:-}
       B2S_WEB_SSH_KEY: ${B2S_WEB_SSH_KEY:-}
+      B2S_WORKER_LOCATION: ${B2S_WORKER_LOCATION:-}
+      B2S_WORKER_HOST: ${B2S_WORKER_HOST:-}
+      B2S_WORKER_IP: ${B2S_WORKER_IP:-}
+      B2S_WORKER_SSH_USER: ${B2S_WORKER_SSH_USER:-}
+      B2S_REDIS_TLS: ${B2S_REDIS_TLS:-}
+      B2S_TLS_SOURCE: ${B2S_TLS_SOURCE:-}
+      B2S_TLS_CA_FILE: ${B2S_TLS_CA_FILE:-}
+      B2S_WORKER_TLS_CERT: ${B2S_WORKER_TLS_CERT:-}
+      B2S_WORKER_TLS_KEY: ${B2S_WORKER_TLS_KEY:-}
+      B2S_REDIS_TLS_CERT: ${B2S_REDIS_TLS_CERT:-}
+      B2S_REDIS_TLS_KEY: ${B2S_REDIS_TLS_KEY:-}
     # root of the container = the owner of the files on the host (rootless podman): secrets/ stays readable by it only
     user: "0:0"
     volumes:
