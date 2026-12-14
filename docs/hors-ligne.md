@@ -183,7 +183,7 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 - Tout sur un seul serveur sans Internet (PostgreSQL 17 compris) : `testing/install-lab/lab.sh run allinone`, du
   bundle au premier démarrage (`/setup`) et au tableau de bord. Aussi lançable à la main dans GitHub Actions
   (workflow « Install lab »).
-- Reste à valider sur une vraie VM : SELinux en mode enforcing et firewalld, comme pour le mode sans conteneur.
+- SELinux reste en mode enforcing : les réglages faits par BornToShare (booléen, types de fichiers et de ports) sont dans [securite.md](securite.md#selinux), avec les commandes pour les vérifier.
 
 ## Limites
 

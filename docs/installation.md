@@ -5,6 +5,7 @@
 | Élément | Attendu |
 |---|---|
 | Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis (EL 9) ou Valkey (EL 10), Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| SELinux | Laissé en mode enforcing : l'installation règle seulement des booléens et des types (fichiers, ports) de la politique de la distribution, détaillés dans [securite.md](securite.md#selinux) |
 | Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.12 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
 | Base | PostgreSQL 17 (16 au minimum), **externe** : déjà installé et configuré, joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous. BornToShare n'installe ni ne télécharge jamais PostgreSQL, ni son serveur ni son client |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
