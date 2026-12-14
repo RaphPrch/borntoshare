@@ -372,6 +372,18 @@ UNIT
     if [ -d "$APP/$svc" ]; then rm -rf "$APP/$svc.previous"; mv "$APP/$svc" "$APP/$svc.previous"; fi
     mv "$APP/$svc.next" "$APP/$svc"
   done
+  # SELinux: redis-server and valkey-server run confined (redis_t). Their data directory gets the type they may write,
+  # and the TLS port of a worker on another server the type of a Redis port (6379 has it already)
+  if [ -z "$STAGE" ] && command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+    semanage fcontext -a -t redis_var_lib_t '/var/lib/borntoshare/redis(/.*)?' 2>/dev/null ||
+      semanage fcontext -m -t redis_var_lib_t '/var/lib/borntoshare/redis(/.*)?' 2>/dev/null || true
+    restorecon -R /var/lib/borntoshare/redis
+    if [ -n "$REMOTE_WORKER" ] && [ "$REDIS_TLS" = 1 ]; then
+      semanage port -a -t redis_port_t -p tcp "$REDIS_PORT" 2>/dev/null ||
+        semanage port -m -t redis_port_t -p tcp "$REDIS_PORT" 2>/dev/null || true
+    fi
+    echo "  SELinux : données de Redis (redis_var_lib_t)${REMOTE_WORKER:+, port $REDIS_PORT (redis_port_t)}"
+  fi
   run systemctl daemon-reload
   # shellcheck disable=SC2086
   run systemctl enable borntoshare.target $units
