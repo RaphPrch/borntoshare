@@ -58,7 +58,7 @@ tar -xzf borntoshare-<version>-el9-x86_64-offline.tar.gz
 cd borntoshare-<version>-el9-x86_64-offline
 ./install.sh --mode native              # paquets du système depuis vos dépôts, puis le RPM du bundle
 b2s-ctl init --db-host <serveur PostgreSQL>
-b2s-ctl setup                           # le wizard : ouvrir le lien affiché
+b2s-ctl setup                           # le wizard, sans conteneur : ouvrir le lien affiché
 ```
 
 `install.sh --mode native` installe depuis les dépôts du serveur : Python 3.12 (`python3.12` en EL 9, `python3` en

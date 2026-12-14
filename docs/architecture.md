@@ -132,6 +132,17 @@ partager un même serveur.
 | Bases PostgreSQL | un serveur à part, ou ce serveur | un autre serveur par son nom ou son adresse ; ce serveur par `host.containers.internal` en conteneurs et en hybride (ni `localhost` ni son adresse ne le joignent depuis un conteneur Podman sans root) |
 | Inventaire 5S (fives-analytics) | ce serveur, ou le serveur de la base | déposé par SSH (`scripts/analytics/push.sh`), HTTPS avec l'autorité de l'installation |
 
+**Exemple, chaque rôle sur son serveur, sans conteneur** (installation depuis le RPM) :
+
+| Serveur | Ce qu'il porte | Ce qu'il faut y préparer |
+|---|---|---|
+| Serveur BornToShare (EL 9 ou 10) | le wizard (lancé là par `b2s-ctl setup`), authentification, core, Redis ou Valkey, interface (httpd), module 5S | le bundle hors ligne (`install.sh --mode native`) ; 4 Go de RAM, 8 avec le 5S |
+| Serveur du worker | le worker (`b2s-worker-agent`, `-jobs`, `-scans`), installé par SSH | le compte de déploiement ([installation.md](installation.md#compte-de-déploiement-sur-les-autres-serveurs)), Python 3.12, `krb5-workstation`, l'heure synchronisée ; il doit joindre l'AD et les serveurs de fichiers |
+| Serveur PostgreSQL | les bases | PostgreSQL 17 et `prepare-postgres.sh <adresse du serveur BornToShare>` ([installation.md](installation.md#serveur-postgresql)) |
+
+Les noms des autres serveurs doivent se résoudre depuis le serveur BornToShare (DNS ou `/etc/hosts`), sinon on
+donne leur adresse IP.
+
 ```mermaid
 flowchart LR
   users([Navigateurs]) -- 443 --> web[Serveur annexe<br/>httpd + interface]

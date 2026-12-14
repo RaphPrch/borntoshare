@@ -67,6 +67,12 @@ installé** (`postgresql17-server` et `postgresql17-contrib`, depuis vos dépôt
 scripts/db/prepare-postgres.sh <adresse du serveur BornToShare> [autres adresses…]
 ```
 
+Le script est dans le dépôt (`scripts/db/`) et dans le RPM (`/usr/share/borntoshare/scripts/db/prepare-postgres.sh`)
+du serveur BornToShare : le copier sur le serveur de la base (rien d'autre de BornToShare n'y est installé), par
+exemple `scp /usr/share/borntoshare/scripts/db/prepare-postgres.sh root@<serveur de la base>:/root/`. L'adresse à
+donner est celle du serveur BornToShare **vue du serveur de la base** (celle de son réseau), et avec un worker sur un
+autre serveur, celle-ci n'est pas nécessaire : seul le core ouvre la base.
+
 Il n'installe aucun paquet (il s'arrête s'ils manquent) ; il initialise le serveur en UTF-8,
 le fait écouter sur le réseau avec des mots de passe SCRAM-SHA-256 seulement, n'ouvre le port 5432 (pg_hba.conf et
 firewalld) qu'aux adresses données, et crée le compte du wizard `b2s_admin` (`CREATEDB CREATEROLE`, pas
@@ -154,10 +160,17 @@ s'il existe :
 ## 2. L'installateur : trois façons d'installer
 
 ```bash
-make wizard          # affiche le lien http://<hôte>:8080/?token=…, le wizard dans un conteneur (sans Podman : le binaire ou un environnement Python)
-make wizard-binary   # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman pour le lancer)
-WIZARD=binary make wizard   # lance ce binaire, même quand Podman est présent
+make wizard                    # affiche le lien http://<hôte>:8080/?token=…
+WIZARD=native make wizard      # sans conteneur : son environnement Python (paquets du kit, rien de téléchargé)
+WIZARD=container make wizard   # dans son conteneur
+make wizard-binary             # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman)
+WIZARD=binary make wizard      # lance ce binaire
 ```
+
+Où tourne le wizard : **sans conteneur par défaut quand BornToShare est installé depuis le RPM** (`b2s-ctl setup`)
+et sur un serveur sans Podman ; dans son conteneur sinon. `B2S_WIZARD=native|container|binary` dans `.env` fixe le
+choix. Sans conteneur, il lui faut Python 3.12 (`python3.12` en EL 9, `python3` en EL 10), installé par `install.sh`
+du kit.
 
 Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
 paquets SQL ; il peut être livré seul à côté du dépôt. 
