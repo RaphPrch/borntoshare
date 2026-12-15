@@ -285,6 +285,14 @@ def database_reach(target: DatabaseReach) -> dict[str, Any]:
             sock.settimeout(5)
             sock.sendall(struct.pack("!ii", 8, 80877103))
             answer = sock.recv(1)
+            # PostgreSQL answers this one byte and waits; a service that talks first (SSH: « SSH-2.0… ») goes on
+            sock.settimeout(0.5)
+            try:
+                more = sock.recv(64)
+            except socket.timeout:
+                more = b""
+            if more:
+                answer = answer + more
     except socket.timeout:
         return {"host": target.host, "address": address, "reachable": False, "postgres": False, "latency_ms": None,
                 "error": f"pas de réponse sur {target.port} (pare-feu, ou serveur arrêté)"}

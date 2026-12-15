@@ -781,6 +781,9 @@ def test_the_database_is_reached_without_any_account():
     postgres = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"N")}).json()
     assert postgres["reachable"] and postgres["postgres"] and postgres["tls"] is False
     other = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"H")}).json()
+    assert other["reachable"] and not other["postgres"]
+    # SSH talks first, and its banner starts with « S »: not PostgreSQL
+    other = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"SSH-2.0-OpenSSH_9.9\r\n")}).json()
     assert other["reachable"] and not other["postgres"] and "PostgreSQL" in other["error"]
     closed = socket.socket()
     closed.bind(("127.0.0.1", 0))
