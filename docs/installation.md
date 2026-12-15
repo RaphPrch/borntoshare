@@ -295,6 +295,11 @@ test.
 **Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules,
 vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
 
+**Rapport d'installation** : à la fin du déploiement, le dernier écran propose de le télécharger (Markdown, sans
+aucun secret) : ce qui tourne sur chaque serveur, les ports ouverts et à qui, les comptes créés, les certificats,
+SELinux et les journaux. Il reste à côté du journal (`/var/log/borntoshare/wizard/install-report.md`) ; `make report`
+(ou `b2s-ctl report`) le refait à tout moment.
+
 **Étape 2, Déployer** (automatique, `scripts/after-wizard.sh` sur le serveur) : l'installateur ajoute à `.env`
 `B2S_DEPLOY_MODE` et les lignes de la façon choisie (aucun mot de passe), puis `make deploy` enchaîne ses phases,
 suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, worker (sur un autre serveur), interface web (hybride et

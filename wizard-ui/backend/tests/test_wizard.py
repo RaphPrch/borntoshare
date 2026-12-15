@@ -689,3 +689,12 @@ def test_the_draft_keeps_the_fields_but_never_a_password(monkeypatch, tmp_path) 
     saved = tmp_path / ".wizard-draft.json"
     assert oct(saved.stat().st_mode & 0o777) == "0o600" and "Secret-1" not in saved.read_text()
     assert client.get("/api/draft").json() == {"state": {"mode": "native", "step": 3}, "fields": {"s_host": "pgsql", "k_tls": True}}
+
+
+def test_the_report_is_given_once_written(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.get("/api/report").status_code == 404
+    (tmp_path / ".install-report.md").write_text("# BornToShare : rapport d'installation\n")
+    response = client.get("/api/report")
+    assert response.status_code == 200 and response.text.startswith("# BornToShare")
+    assert "attachment" in response.headers["content-disposition"]

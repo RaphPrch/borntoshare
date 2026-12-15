@@ -163,7 +163,11 @@ status running "Déploiement"
     [0-9]/[0-9]*|[0-9][0-9]/[0-9]*) status running "$line" ;;
   esac
 done
-if [ "${PIPESTATUS[0]}" -eq 0 ]; then status done "BornToShare est démarré"; b2s_log "== déploiement terminé : BornToShare est démarré"
+if [ "${PIPESTATUS[0]}" -eq 0 ]; then
+  # The report of the installation: beside the journal, and for the last screen of the wizard (download)
+  report="$(dirname "$B2S_LOG")/install-report.md"
+  scripts/install-report.sh "$report" && cp "$report" "$DIR/.install-report.md" && chmod 0600 "$DIR/.install-report.md"
+  status done "BornToShare est démarré"; b2s_log "== déploiement terminé : BornToShare est démarré ; rapport : $report"
 else status failed "$(tail -1 "$DIR/.deploy.log")"; b2s_log "== déploiement arrêté : $(tail -1 "$DIR/.deploy.log")"; fi
 
 sleep "$STOP_AFTER"

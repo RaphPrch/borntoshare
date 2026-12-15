@@ -98,6 +98,10 @@ wizard-binary:
 wizard-check:
 	@scripts/host-check.sh
 
+# The report of the installation (what runs where, ports, accounts, certificates, journals): Markdown, no secret
+report: .env
+	@scripts/install-report.sh
+
 wizard-down:
 	@if [ -f secrets/.wizard.pid ]; then kill "$$(cat secrets/.wizard.pid)" 2>/dev/null || true; fi
 	-podman-compose --profile wizard -f podman-compose.yml stop wizard-ui 2>/dev/null

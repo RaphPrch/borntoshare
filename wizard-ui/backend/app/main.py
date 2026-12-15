@@ -211,6 +211,18 @@ def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
 
 
+@app.get("/api/report")
+def install_report():
+    """The report of the installation (scripts/install-report.sh, at the end of the deployment): Markdown, no secret."""
+    from fastapi.responses import PlainTextResponse
+
+    path = install.secrets_dir() / ".install-report.md"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Rapport pas encore écrit : à la fin du déploiement.")
+    return PlainTextResponse(path.read_text(encoding="utf-8"), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": 'attachment; filename="borntoshare-installation.md"'})
+
+
 @app.get("/api/draft")
 def get_draft() -> dict[str, Any]:
     """The fields typed so far (secrets/.wizard-draft.json, 0600), for a reload of the page: never a password."""
