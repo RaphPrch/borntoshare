@@ -39,6 +39,8 @@ else
 fi
 FIVES_URL=""
 if has_secret b2s_db_fives || [ -f secrets/b2s_db_fives ]; then FIVES_URL="http://$API:$(env_value B2S_FIVES_PORT 8105)"; fi
+# The module on another server: the interface calls it there
+if [ -n "$FIVES_URL" ] && fives_remote; then FIVES_URL="http://$(env_value B2S_FIVES_HOST):$(env_value B2S_FIVES_PORT 8105)"; fi
 
 cat > "$OUT/web.env" <<ENV
 NODE_ENV=production

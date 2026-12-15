@@ -256,7 +256,7 @@ HYBRID_ANNEX = {"mode": "hybrid", "web": {"location": "annex", "server_name": "b
 def test_containers_writes_the_origin_and_the_port():
     plan = install.validate(_plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local/", "published_port": 3000}}))
     assert deploy_plan.env_lines(plan["deploy"]) == [["B2S_DEPLOY_MODE", "containers"], ["FRONTEND_PUBLIC_ORIGIN", "https://b2s.corp.local"],
-                                                     ["FRONTEND_PUBLISHED_PORT", "3000"], ["B2S_WORKER_LOCATION", "local"], ["B2S_CORE_LOCATION", "local"]]
+                                                     ["FRONTEND_PUBLISHED_PORT", "3000"], ["B2S_WORKER_LOCATION", "local"], ["B2S_CORE_LOCATION", "local"], ["B2S_FIVES_LOCATION", "local"]]
 
 
 def test_hybrid_on_an_annex_server_writes_the_network_and_no_password():
@@ -741,3 +741,20 @@ def test_the_core_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
     response = client.post("/api/core/check", json={"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"})
     assert response.status_code == 200 and response.json()["redis"] == "8.1.12"
     assert seen == {"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"}
+
+
+# ---- the 5S module on another server -----------------------------------------------------------------------------------
+
+def test_the_5s_module_on_another_server_writes_its_lines():
+    server = {"location": "remote", "host": "fives01.corp.local", "ip": "192.0.2.40", "ssh_user": "b2s-deploy", "api_host": "b2s01.corp.local"}
+    plan = deploy_plan.validate_deploy({"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000},
+                                        "fives_server": server}, fives=True)
+    env = dict(deploy_plan.env_lines(plan))
+    assert (env["B2S_FIVES_LOCATION"], env["B2S_FIVES_HOST"], env["B2S_FIVES_IP"], env["B2S_API_HOST"]) == \
+        ("remote", "fives01.corp.local", "192.0.2.40", "b2s01.corp.local")
+    # Without the module, its place is not written
+    plan = deploy_plan.validate_deploy({"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000},
+                                        "fives_server": server}, fives=False)
+    assert dict(deploy_plan.env_lines(plan))["B2S_FIVES_LOCATION"] == "local"
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_fives_server({**server, "ssh_user": "root"}, True)

@@ -22,6 +22,9 @@ WEB=""
 # A worker on another server (B2S_WORKER_LOCATION=remote): installed there by SSH, not here; Redis and the core open to it
 REMOTE_WORKER=""
 worker_remote && REMOTE_WORKER=1
+# The 5S module on another server (B2S_FIVES_LOCATION=remote): its packs played from here, its services there
+REMOTE_FIVES=""
+fives_remote && has_secret b2s_db_fives 2>/dev/null && REMOTE_FIVES=1
 # The date of this deployment, shown on Advanced Settings › Installation (given to core-service with .env)
 set_env B2S_DEPLOYED_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)" .env
 # httpd publishes the interface: its public address follows .env (HTTP by default, HTTPS once B2S_WEB_CERT and
@@ -36,11 +39,12 @@ fi
 
 PHASES=(secrets database rollback services)
 [ -n "$REMOTE_WORKER" ] && PHASES+=("worker")
+[ -n "$REMOTE_FIVES" ] && PHASES+=("fives")
 [ -n "$WEB" ] && PHASES+=("web")
-{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; } && PHASES+=("firewall")
+{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; } && PHASES+=("firewall")
 PHASES+=("check")
 LABEL_secrets="Secrets"; LABEL_database="Paquets SQL"; LABEL_rollback="Point de retour"; LABEL_services="Services"
-LABEL_worker="Worker"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
+LABEL_worker="Worker"; LABEL_fives="Module 5S"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
 labels=(); for p in "${PHASES[@]}"; do v="LABEL_$p"; labels+=("${!v}"); done
 (IFS='|'; echo "PHASES: ${labels[*]}")
 phase() {  # phase key detail
@@ -75,7 +79,11 @@ if [ -n "$REMOTE_WORKER" ]; then
 fi
 FIVES=""
 ANALYTICS_HOST=""
-if has_secret b2s_db_fives; then
+if [ -n "$REMOTE_FIVES" ]; then
+  # The interface and the core call the module on its server; the core is published for it (as for a remote worker)
+  export B2S_FIVES_URL="http://$(env_value B2S_FIVES_HOST):$(env_value B2S_FIVES_PORT 8105)"
+  [ "$MODE" = containers ] && [ -z "$REMOTE_WORKER" ] && COMPOSE="$COMPOSE -f podman-compose.worker-core.yml"
+elif has_secret b2s_db_fives; then
   FIVES=1
   SERVICES="$SERVICES fives-service fives-scanner"
   COMPOSE="${COMPOSE/podman-compose /podman-compose --profile fives }"
@@ -109,7 +117,7 @@ MIGRATE_USER="$(env_value DB_MIGRATE_USER b2s_migrate)"
 phase database "compte $MIGRATE_USER${FIVES:+, module 5S}"
 b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value DB_NAME borntoshare)" main
 b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value LOGGING_DB_NAME borntoshare_logging)" logging
-if [ -n "$FIVES" ]; then
+if [ -n "$FIVES$REMOTE_FIVES" ]; then
   b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value FIVES_DB_NAME b2s_fives)" fives
 fi
 
@@ -152,7 +160,7 @@ else
   fi
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
-  { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; } && export B2S_API_BIND=0.0.0.0
+  { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; } && export B2S_API_BIND=0.0.0.0
   # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
   prebuilt_images || scripts/images.sh build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
@@ -188,6 +196,16 @@ if [ -n "$REMOTE_WORKER" ]; then
   rm -rf dist/borntoshare-worker
 fi
 
+# ---- the 5S module on another server --------------------------------------------------------------------------------
+if [ -n "$REMOTE_FIVES" ]; then
+  phase fives "$(env_value B2S_FIVES_HOST)"
+  if [ "$MODE" != native ] && ! prebuilt_images; then scripts/images.sh build fives-service fives-scanner; fi
+  scripts/fives/build-fives.sh
+  scripts/fives/push-fives.sh
+  # The package holds the secrets of the module
+  rm -rf dist/borntoshare-fives
+fi
+
 # ---- web interface (hybrid, native) -------------------------------------------------------------------------------
 if [ -n "$WEB" ]; then
   phase web "$([ "$WEB" = annex ] && echo "serveur annexe $(env_value B2S_WEB_HOST)" || echo "ce serveur")"
@@ -202,7 +220,7 @@ if [ -n "$WEB" ]; then
   # The package holds the token of the services: kept only when it must be copied by hand
   if [ "$WEB" = local ] || [ "$(env_value B2S_WEB_PUSH ssh)" = ssh ]; then rm -rf dist/borntoshare-web; fi
 fi
-if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ]; then
+if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; then
   phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; } | xargs)"
   as_root scripts/web/firewall.sh
 fi

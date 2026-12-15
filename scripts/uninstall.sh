@@ -80,6 +80,12 @@ elif [ "$WEB" = annex ]; then
   fi
 fi
 
+# ---- the 5S module on another server ----------------------------------------------------------------------------------------
+if fives_remote; then
+  say "- module 5S du serveur $(env_value B2S_FIVES_HOST) (par SSH, $(env_value B2S_FIVES_SSH_USER)) ; son inventaire y reste"
+  [ "$DO" = 1 ] && { scripts/fives/push-fives.sh remove || echo "  le serveur $(env_value B2S_FIVES_HOST) n'a pas pu être nettoyé : y lancer install-fives.sh remove en root" >&2; }
+fi
+
 # ---- worker on another server ---------------------------------------------------------------------------------------------
 if worker_remote; then
   HOST=$(env_value B2S_WORKER_HOST)

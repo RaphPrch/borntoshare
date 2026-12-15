@@ -116,6 +116,16 @@ print(h if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", h) else "")' "$DIR/.
     python3 -c 'import json, sys; print(json.dumps({"host": sys.argv[1], "address": sys.argv[2] or None}))' "$name" "$address" \
       > "$DIR/.resolve.json.tmp" && mv "$DIR/.resolve.json.tmp" "$DIR/.resolve.json"
   fi
+  # « Vérifier le serveur du module 5S »: the same checks as for a worker (its scanner needs the same)
+  if [ -f "$DIR/.fives-check.request" ]; then
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+for k in ("host", "user", "mode"):
+    print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.fives-check.request" 2>/dev/null)
+    rm -f "$DIR/.fives-check.request"
+    (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" > "$DIR/.fives-check.json.tmp" 2>/dev/null) &&
+      mv "$DIR/.fives-check.json.tmp" "$DIR/.fives-check.json" && log_check "vérification du serveur du module 5S" "$DIR/.fives-check.json"
+  fi
   # « Vérifier le serveur BornToShare »: the server of auth, core and Redis, when the wizard runs elsewhere
   if [ -f "$DIR/.core-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys

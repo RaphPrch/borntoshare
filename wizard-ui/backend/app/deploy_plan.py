@@ -116,7 +116,8 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
     mode = str(raw.get("mode") or "containers")
     if mode not in MODES:
         raise PlanError("Type d'installation : conteneurs, hybride ou sans conteneur.")
-    out: dict[str, Any] = {"mode": mode, "worker": validate_worker(raw.get("worker")), "core": validate_core(raw.get("core"))}
+    out: dict[str, Any] = {"mode": mode, "worker": validate_worker(raw.get("worker")), "core": validate_core(raw.get("core")),
+                           "fives_server": validate_fives_server(raw.get("fives_server"), fives)}
     web = raw.get("web") or {}
     if mode == "containers":
         out["web"] = {"origin": _origin(web.get("origin")), "published_port": _port(web.get("published_port"), "Port publié", 3000)}
@@ -177,6 +178,23 @@ def _abs_path(value: Any, label: str) -> str:
     if not re.match(r"^/[A-Za-z0-9._/-]{1,250}$", path):
         raise PlanError(f"{label} : un chemin absolu.")
     return path
+
+
+def validate_fives_server(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] | None:
+    """The 5S module on another server (None: with the core). Its three processes there (scripts/fives/), its packs
+    played from the server of BornToShare; this server as the module names it (api_host) for the core it calls."""
+    if not fives or not raw or raw.get("location") != "remote":
+        return None
+    host = _host(raw.get("host"), "Serveur du module 5S")
+    if is_loopback(host):
+        raise PlanError("Serveur du module 5S : c'est ce serveur. Choisissez « Avec le core ».")
+    if not _is_ip(raw.get("ip")):
+        raise PlanError("Serveur du module 5S : son adresse IP (vérifier le serveur).")
+    user = str(raw.get("ssh_user") or "").strip()
+    if not _USER.match(user) or user == "root":
+        raise PlanError("Compte SSH du module 5S : un compte avec sudo, pas root.")
+    return {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user,
+            "api_host": _host(raw.get("api_host"), "Ce serveur, vu du serveur du module 5S")}
 
 
 def validate_core(raw: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -289,6 +307,11 @@ def env_lines(deploy: dict[str, Any] | None) -> list[list[str]]:
     worker = worker_env_lines(deploy.get("worker")) + (
         [["B2S_CORE_LOCATION", "remote"], ["B2S_CORE_HOST", core["host"]], ["B2S_CORE_IP", core["ip"]], ["B2S_CORE_SSH_USER", core["ssh_user"]]]
         if core else [["B2S_CORE_LOCATION", "local"]])
+    fives_server = deploy.get("fives_server")
+    worker += ([["B2S_FIVES_LOCATION", "remote"], ["B2S_FIVES_HOST", fives_server["host"]], ["B2S_FIVES_IP", fives_server["ip"]],
+                ["B2S_FIVES_SSH_USER", fives_server["ssh_user"]]]
+               + ([] if any(line[0] == "B2S_API_HOST" for line in worker) else [["B2S_API_HOST", fives_server["api_host"]]])
+               if fives_server else [["B2S_FIVES_LOCATION", "local"]])
     if deploy["mode"] == "containers":
         return lines + [["FRONTEND_PUBLISHED_PORT", str(web["published_port"])]] + worker
     net = deploy["network"]

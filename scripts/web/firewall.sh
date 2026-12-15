@@ -20,6 +20,8 @@ if [ "$(web_location)" = annex ]; then
   if has_secret b2s_db_fives; then ports+=("$(env_value B2S_FIVES_PORT 8105)"); fi
   add "$(env_value B2S_WEB_IP)" "${ports[@]}"
 fi
+# The 5S module on another server: it calls the core
+if fives_remote; then add "$(env_value B2S_FIVES_IP)" "$(env_value B2S_CORE_PORT 8102)"; fi
 if worker_remote; then
   add "$(env_value B2S_WORKER_IP)" "$(env_value B2S_CORE_PORT 8102)" "$(redis_port)"
 fi

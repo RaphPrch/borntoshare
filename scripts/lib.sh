@@ -233,6 +233,8 @@ b2s_pg() {
 deploy_mode() { env_value B2S_DEPLOY_MODE containers; }
 # A worker on another server (B2S_WORKER_LOCATION=remote): the port of Redis it reaches, TLS (6380) or not (6379)
 worker_remote() { [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; }
+# The 5S module on another server (B2S_FIVES_LOCATION=remote): installed there by SSH, not here
+fives_remote() { [ "$(env_value B2S_FIVES_LOCATION local)" = remote ]; }
 redis_port() { if [ "$(env_value B2S_REDIS_TLS 0)" = 1 ]; then env_value B2S_REDIS_PORT 6380; else echo 6379; fi; }
 # Where the web interface runs, hybrid and native: local | annex
 web_location() { env_value B2S_WEB_LOCATION local; }

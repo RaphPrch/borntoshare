@@ -16,6 +16,8 @@ const state = {
   worker: "local", workerCheck: null, tlsSource: "ca",
   // Authentication, core and Redis: here, or on another server that this one installs over SSH
   core: "local", coreCheck: null,
+  // The 5S module: with the core, or on another server
+  fivesServer: "local", fivesCheck: null,
 };
 const MODE_TITLE = { containers: "Tout en conteneurs", hybrid: "Hybride", native: "Sans conteneur" };
 
@@ -53,6 +55,7 @@ function busy(button, on, label) {
 const annex = () => state.mode !== "containers" && state.web === "annex";
 const remoteWorker = () => state.worker === "remote";
 const coreRemote = () => state.core === "remote";
+const fivesRemote = () => fivesOn() && state.fivesServer === "remote";
 // The worker follows the way chosen: Podman in containers and hybrid, Python and systemd without container
 const workerMode = () => (state.mode === "native" ? "native" : "containers");
 const fivesOpen = () => !!state.license?.features.some((f) => f.key === "fives");
@@ -68,7 +71,7 @@ function steps() {
     ["db", "Serveur PostgreSQL", "compte d’installation"],
     ["bases", "Bases et comptes SQL", "moindres droits"],
     ["web", state.mode === "containers" ? "Accès à l’interface" : "Interface web (httpd)", state.mode === "containers" ? "adresse, port" : annex() ? "serveur annexe" : "ce serveur"],
-    annex() || remoteWorker() ? ["network", "Réseau entre serveurs", remoteWorker() ? "ports, pare-feu, certificats" : "ports, pare-feu"] : null,
+    annex() || remoteWorker() || fivesRemote() ? ["network", "Réseau entre serveurs", remoteWorker() ? "ports, pare-feu, certificats" : "ports, pare-feu"] : null,
     ["admin", "Administrateur", "premier compte"],
     ["ready", "Ce qui va être installé", "récapitulatif"],
   ].filter(Boolean);
@@ -141,7 +144,7 @@ function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== 
 
 function valid(id) {
   switch (id) {
-    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
+    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields()) && (!fivesRemote() || fivesFields());
     case "prereq": return prereqs().every((c) => c.level !== "bad") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
@@ -184,16 +187,17 @@ function valid(id) {
 function sizing(role) {
   if (role === "annex") return { mem: [512, 1024], cpus: [1, 1] };
   if (role === "worker") return { mem: [1024, 2048], cpus: [1, 2] };
+  if (role === "fives") return { mem: [2048, 6144], cpus: [2, 4] };
   let mem = [2048, 4096];
   if (!remoteWorker()) mem = [mem[0] + 512, mem[1] + 1024];
-  if (fivesOn()) mem = [mem[0] + 1024, mem[1] + 4096];
-  return { mem, cpus: [2, fivesOn() ? 4 : 2] };
+  if (fivesOn() && !fivesRemote()) mem = [mem[0] + 1024, mem[1] + 4096];
+  return { mem, cpus: [2, fivesOn() && !fivesRemote() ? 4 : 2] };
 }
 const gb = (mb) => `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0).replace(".0", "")} Go`;
 function resources(add, role, found, suffix = "") {
   if (!found || !found.memory_mb) return;
   const need = sizing(role);
-  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
+  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : role === "fives" ? "API, scanner et inventaire du 5S" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
   const m = found.memory_mb, c = found.cpus;
   add(`Mémoire${suffix}`, `${what} : ${gb(need.mem[0])} au moins, ${gb(need.mem[1])} conseillés`, gb(m), m < need.mem[0] ? "bad" : m < need.mem[1] ? "warn" : "ok");
   add(`Processeurs${suffix}`, `${need.cpus[0]} au moins, ${need.cpus[1]} conseillés`, String(c), c < need.cpus[0] ? "bad" : c < need.cpus[1] ? "warn" : "ok");
@@ -283,6 +287,7 @@ function prereqs() {
     if (state.mode === "hybrid") add("Droits root", "service, vhost et SELinux", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "une commande à lancer en root pendant le déploiement", sudo ? "ok" : "warn");
   }
   if (remoteWorker()) workerPrereqs(add);
+  if (fivesRemote()) fivesPrereqs(add);
   if (annex()) {
     if (val("n_host") && isCoreServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
@@ -325,6 +330,24 @@ function annexPrereqs(add) {
   add("Port 443 (annexe)", "le vhost de BornToShare", a.port_443 === "free" ? "libre" : "déjà servi par httpd : le vhost s’ajoute", "ok");
 }
 /* The server of the worker, as « Vérifier le serveur du worker » read it (scripts/worker/check-worker.sh) */
+function fivesFields() {
+  return [mark("v_host", HOST.test(val("v_host")) && !isCoreServer(val("v_host")) && IP.test(val("v_ip"))),
+    mark("v_user", SSH_USER.test(val("v_user")) && val("v_user") !== "root")].every(Boolean);
+}
+function fivesPrereqs(add) {
+  const f = state.fivesCheck;
+  if (!f) { add("Serveur du module 5S", "renseigner son serveur, puis « Vérifier le serveur du module 5S »", "pas encore vérifié", "bad"); return; }
+  if (!f.reachable) { add("Connexion SSH au module 5S", `${f.user}@${f.host}${f.address ? ` (${f.address})` : ""}`, f.error || "impossible", "bad"); return; }
+  add("Connexion SSH au module 5S", `${f.user}@${f.host} (${f.address}), avec la clé de BornToShare`, f.hostname || "joint", "ok");
+  add("sudo sans mot de passe (module 5S)", "le déploiement y installe le module en root", f.sudo === "nopasswd" ? "oui" : "mot de passe demandé", f.sudo === "nopasswd" ? "ok" : "bad");
+  resources(add, "fives", f, " (module 5S)");
+  if (workerMode() === "containers") add("Podman (module 5S)", "les conteneurs du module", f.podman || "absent : dnf install podman", f.podman ? "ok" : "bad");
+  else {
+    add("Python 3.12 ou plus (module 5S)", "les environnements du module", f.python || "absent : dnf install python3.12", f.python ? "ok" : "bad");
+    add("kinit (module 5S)", "Kerberos vers les serveurs Windows (scanner)", f.kinit ? "présent" : "absent : dnf install krb5-workstation", f.kinit ? "ok" : "bad");
+  }
+  add("Heure synchronisée (module 5S)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", f.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", f.ntp_synchronized ? "ok" : "warn");
+}
 function workerFields() {
   return [mark("k_host", HOST.test(val("k_host")) && !isCoreServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
     mark("k_user", SSH_USER.test(val("k_user")) && val("k_user") !== "root")].every(Boolean);
@@ -393,6 +416,9 @@ function renderPlacement() {
   $$("[data-web]").forEach((b) => b.classList.toggle("is-on", b.dataset.web === state.web));
   $("p_fives_row").hidden = !fivesOn();
   $$("[data-core]").forEach((b) => b.classList.toggle("is-on", b.dataset.core === state.core));
+  $$("[data-fives-at]").forEach((b) => b.classList.toggle("is-on", b.dataset.fivesAt === state.fivesServer));
+  $("p_fives_server").hidden = !fivesRemote();
+  if (state.fivesCheck) $("v_check_hint").textContent = `Lu le ${new Date(state.fivesCheck.checked_at).toLocaleString(LOCALE())}.`;
   $("p_core").hidden = !coreRemote();
   if (state.coreCheck) $("r_check_hint").textContent = `Lu le ${new Date(state.coreCheck.checked_at).toLocaleString(LOCALE())}.`;
   $$("[data-worker]").forEach((b) => b.classList.toggle("is-on", b.dataset.worker === state.worker));
@@ -402,6 +428,21 @@ function renderPlacement() {
 }
 $$("[data-worker]").forEach((b) => b.addEventListener("click", () => { state.worker = b.dataset.worker; render(); }));
 $$("[data-core]").forEach((b) => b.addEventListener("click", () => { state.core = b.dataset.core; render(); }));
+$$("[data-fives-at]").forEach((b) => b.addEventListener("click", () => { state.fivesServer = b.dataset.fivesAt; render(); }));
+$("v_user").addEventListener("input", () => { state.fivesCheck = null; render(); });
+$("v_host").addEventListener("input", () => { state.fivesCheck = null; });
+$("v_check").addEventListener("click", async () => {
+  if (!HOST.test(val("v_host")) || !SSH_USER.test(val("v_user"))) return toast("Serveur du module 5S et compte SSH requis.");
+  busy($("v_check"), true, "Connexion…");
+  try {
+    state.fivesCheck = await api("/api/fives/check", { host: val("v_host"), user: val("v_user"), password: $("v_password").value || null, mode: workerMode() });
+    if (state.fivesCheck.reachable) $("v_password").value = "";
+    if (state.fivesCheck.address) setAddress("v", state.fivesCheck.address);
+    render();
+    toast(state.fivesCheck.reachable ? "Serveur du module 5S lu." : "Serveur du module 5S injoignable : voir la liste.", state.fivesCheck.reachable ? "ok" : "error");
+  } catch (e) { toast(e.message); }
+  finally { busy($("v_check"), false); }
+});
 $("r_user").addEventListener("input", () => { state.coreCheck = null; render(); });
 $("r_host").addEventListener("input", () => { state.coreCheck = null; });
 $("r_check").addEventListener("click", async () => {
@@ -535,7 +576,7 @@ function resolveServer(prefix) {
     } catch (e) { setAddress(prefix, "", e.message); }
   }, 600);
 }
-["n", "k", "r"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
+["n", "k", "r", "v"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -667,6 +708,8 @@ $("n_check2").addEventListener("click", async () => {
 
 /* ---------- Modules ---------- */
 function refreshModules() {
+  $("m_where").closest("label").hidden = fivesRemote();
+  if (fivesRemote()) { $("m_where").value = "here"; refreshAnalytics(); }
   $$("[data-mod]").forEach((card) => card.classList.toggle("is-on", state.mods[card.dataset.mod]));
   $("m_none").hidden = state.mods.gov || state.mods.fives;
   $("m_only").hidden = state.mods.gov || !state.mods.fives;
@@ -710,6 +753,9 @@ function rules() {
 }
 
 /* ---------- Plan and summary ---------- */
+function fivesServerPlan() {
+  return fivesRemote() ? { location: "remote", host: val("v_host"), ip: val("v_ip"), ssh_user: val("v_user"), api_host: val("n_api") } : { location: "local" };
+}
 function corePlan() {
   return coreRemote() ? { location: "remote", host: val("r_host"), ip: val("r_ip"), ssh_user: val("r_user") } : { location: "local" };
 }
@@ -720,11 +766,12 @@ function workerPlan() {
     redis_cert: val("k_redis_cert"), redis_key: val("k_redis_key") };
 }
 function deployPlan() {
-  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan(), core: corePlan() };
+  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan(), core: corePlan(), fives_server: fivesServerPlan() };
   return {
     mode: state.mode,
     worker: workerPlan(),
     core: corePlan(),
+    fives_server: fivesServerPlan(),
     web: { location: state.web, server_name: val("h_name"), https_port: Number($("h_port").value), cert: val("h_cert"), key: val("h_key") },
     network: { web_host: val("n_host"), web_ip: val("n_ip"), api_host: val("n_api"), auth_port: Number($("n_auth").value), core_port: Number($("n_core").value),
       fives_port: Number($("n_fives").value), push: state.push, ssh_user: val("n_user"), ssh_key: state.sshKey || "" },
@@ -769,6 +816,8 @@ function refreshReady() {
   if (remoteWorker()) hereRows.push(["Pour le worker", `core ${escape(val("n_core"))}, Redis ${$("k_tls").checked ? "6380 en TLS" : "6379"} (à ${escape(val("k_ip"))} seulement)`]);
   $("r_cards").innerHTML =
     card(coreRemote() ? "Serveur BornToShare" : "Ce serveur", coreRemote() ? val("r_host") : state.host.host || "", hereRows)
+    + (fivesRemote() ? card("Serveur du module 5S", val("v_host"), [["Module 5S", workerMode() === "native" ? "services b2s-fives, -scanner, -analytics" : "Podman : fives-service, fives-scanner, fives-analytics"],
+      ["Installé par", `SSH, compte ${escape(val("v_user"))}`]]) : "")
     + (coreRemote() ? card("Ce poste", state.host.host || "", [["Rôle", "prépare l’installation, l’envoie par SSH et suit le déploiement"], ["Garde", ".env et la clé du déploiement"]]) : "")
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
@@ -912,6 +961,10 @@ function followDeploy() {
     $("n_auth").value = net.auth_port || 8101; $("n_core").value = net.core_port || 8102; $("n_fives").value = net.fives_port || 8105;
     $("n_user").value = net.ssh_user || "b2s-deploy";
     state.sshKey = net.ssh_key || "";  // only the path an earlier installation named (kept as it was)
+    const fs = dep.fives_server || {};
+    state.fivesServer = fs.location === "remote" ? "remote" : "local";
+    $("v_host").value = fs.host || ""; $("v_ip").value = fs.ip || ""; $("v_user").value = fs.ssh_user || "b2s-deploy";
+    if (val("v_ip")) $("v_addr").textContent = `→ ${val("v_ip")}`;
     const co = dep.core || {};
     state.core = co.location === "remote" ? "remote" : "local";
     $("r_host").value = co.host || ""; $("r_ip").value = co.ip || ""; $("r_user").value = co.ssh_user || "b2s-deploy";
@@ -940,7 +993,7 @@ $$("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dat
 
 /* ---------- The draft: the fields typed so far, kept by the server for a reload of the page ---------- */
 // Never a password (no field of type password), never the result of a check (they are done again, with the key)
-const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "core", "tlsSource", "step", "reached"];
+const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "core", "fivesServer", "tlsSource", "step", "reached"];
 function draft() {
   const fields = {};
   $$("section input, section select, section textarea").forEach((el) => {

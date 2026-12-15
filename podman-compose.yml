@@ -117,7 +117,7 @@ services:
       CAPSULE_BROKER_URL: redis://redis:6379/2
       REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
       # The 5S module, when installed: it receives each measure of a folder
-      B2S_FIVES_URL: http://fives-service:8000
+      B2S_FIVES_URL: ${B2S_FIVES_URL:-http://fives-service:8000}
       # Shown on Advanced Settings › Installation (read only): how this installation runs, its public address
       # (HTTP or HTTPS), who publishes the interface, the last deployment
       FRONTEND_PUBLIC_ORIGIN: ${FRONTEND_PUBLIC_ORIGIN:-}
@@ -181,7 +181,7 @@ services:
       B2S_AUTH_URL: http://auth-service:8000
       B2S_CORE_URL: http://core-service:8000/api
       # The 5S module (when installed and licensed): /api/modules/fives/*
-      B2S_FIVES_URL: http://fives-service:8000
+      B2S_FIVES_URL: ${B2S_FIVES_URL:-http://fives-service:8000}
       PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY}
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_FRONTEND:-}
     ports:
@@ -329,6 +329,10 @@ services:
       B2S_WEB_PUSH: ${B2S_WEB_PUSH:-}
       B2S_WEB_SSH_USER: ${B2S_WEB_SSH_USER:-}
       B2S_WEB_SSH_KEY: ${B2S_WEB_SSH_KEY:-}
+      B2S_FIVES_LOCATION: ${B2S_FIVES_LOCATION:-}
+      B2S_FIVES_HOST: ${B2S_FIVES_HOST:-}
+      B2S_FIVES_IP: ${B2S_FIVES_IP:-}
+      B2S_FIVES_SSH_USER: ${B2S_FIVES_SSH_USER:-}
       B2S_CORE_LOCATION: ${B2S_CORE_LOCATION:-}
       B2S_CORE_HOST: ${B2S_CORE_HOST:-}
       B2S_CORE_IP: ${B2S_CORE_IP:-}

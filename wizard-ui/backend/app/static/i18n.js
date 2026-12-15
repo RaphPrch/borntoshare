@@ -198,7 +198,15 @@ const EN = {
   "sudo sans mot de passe (serveur BornToShare)": "sudo without password (BornToShare server)", "Version d’EL": "EL version", "Ce poste": "This workstation", "Rôle": "Role", "Garde": "Keeps",
   "prépare l’installation, l’envoie par SSH et suit le déploiement": "prepares the installation, sends it over SSH and follows the deployment", ".env et la clé du déploiement": ".env and the key of the deployment",
   "Serveur BornToShare lu.": "BornToShare server read.", "Serveur BornToShare injoignable : voir la liste.": "BornToShare server unreachable: see the list.",
-  "Serveur BornToShare et compte SSH requis.": "BornToShare server and SSH account required.", "Serveur du worker ": "Worker server", "systemd : auth, core, Redis (Redis du système)": "systemd: auth, core, Redis (system Redis)",
+  "Serveur BornToShare et compte SSH requis.": "BornToShare server and SSH account required.",
+  "Avec le core": "With the core", "API, scanner et inventaire, toujours ensemble": "API, scanner and inventory, always together",
+  "Le serveur du module 5S": "The 5S module server", "Serveur du module 5S": "5S module server", "Vérifier le serveur du module 5S": "Check the 5S module server",
+  "L’API du module, son scanner (il parcourt les serveurs de fichiers : près d’eux) et son inventaire, ensemble sur ce serveur. Il suit le type d’installation. Le mot de passe sert une seule fois.": "The API of the module, its scanner (it walks the file servers: close to them) and its inventory, together on this server. It follows the type of installation. The password is used once.",
+  "renseigner son serveur, puis « Vérifier le serveur du module 5S »": "fill in its server, then « Check the 5S module server »", "Connexion SSH au module 5S": "SSH connection to the 5S module",
+  "le déploiement y installe le module en root": "the deployment installs the module there as root", "les conteneurs du module": "the containers of the module",
+  "les environnements du module": "the environments of the module", "Kerberos vers les serveurs Windows (scanner)": "Kerberos to the Windows servers (scanner)",
+  "Serveur du module 5S lu.": "5S module server read.", "Serveur du module 5S injoignable : voir la liste.": "5S module server unreachable: see the list.",
+  "Serveur du module 5S et compte SSH requis.": "5S module server and SSH account required.", "Serveur du worker ": "Worker server", "systemd : auth, core, Redis (Redis du système)": "systemd: auth, core, Redis (system Redis)",
 };
 
 // Texts with values in them: [French pattern, English replacement ($1… the values, translated when they are words)]
@@ -206,6 +214,8 @@ const PATTERNS = [
   [/^Étape (\d+) sur (\d+)$/, "Step $1 of $2"],
   [/^(.+) (\(worker\))$/, (m, a) => `${tr(a)} (worker)`],
   [/^(.+) \(annexe\)$/, (m, a) => `${tr(a)} (annex)`],
+  [/^(.+) \(module 5S\)$/, (m, a) => `${tr(a)} (5S module)`],
+  [/^(.+) \(serveur BornToShare\)$/, (m, a) => `${tr(a)} (BornToShare server)`],
   [/^(.+) \(ce serveur\)$/, (m, a) => `${tr(a)} (this server)`],
   [/^Mémoire$/, "Memory"], [/^Processeurs$/, "Processors"],
   [/^(.+) : ([\d,.]+ Go) au moins, ([\d,.]+ Go) conseillés$/, (m, a, b, c) => `${a} : ${b.replace("Go", "GB")} at least, ${c.replace("Go", "GB")} advised`],

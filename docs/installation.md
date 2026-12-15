@@ -235,6 +235,9 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    s'y font ; il pousse lui-même le worker et l'annexe. Le poste ne garde que `.env` et la clé : les mots de passe
    des comptes qu'il a préparés y sont effacés après le déploiement. PostgreSQL doit accepter les deux adresses :
    `prepare-postgres.sh <poste> <serveur BornToShare>` (le poste crée les bases, le serveur les utilise).
+   Avec la licence du 5S, **le module 5S** va avec le core ou sur **un autre serveur** (près des serveurs de
+   fichiers que son scanner parcourt), avec la même saisie et « Vérifier le serveur du module 5S » : son API, son
+   scanner et son inventaire y vont ensemble (`/var/log/borntoshare/install-fives.log` là-bas).
    Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
    l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
    passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,

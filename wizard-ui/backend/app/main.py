@@ -115,6 +115,8 @@ def defaults() -> dict[str, Any]:
                         "ssh_user": _env("B2S_WEB_SSH_USER", "b2s-deploy"), "ssh_key": _env("B2S_WEB_SSH_KEY", "")},
             "core": {"location": _env("B2S_CORE_LOCATION", "local"), "host": _env("B2S_CORE_HOST", ""), "ip": _env("B2S_CORE_IP", ""),
                      "ssh_user": _env("B2S_CORE_SSH_USER", "b2s-deploy")},
+            "fives_server": {"location": _env("B2S_FIVES_LOCATION", "local"), "host": _env("B2S_FIVES_HOST", ""), "ip": _env("B2S_FIVES_IP", ""),
+                             "ssh_user": _env("B2S_FIVES_SSH_USER", "b2s-deploy")},
             "worker": {"location": _env("B2S_WORKER_LOCATION", "local"), "host": _env("B2S_WORKER_HOST", ""), "ip": _env("B2S_WORKER_IP", ""),
                        "ssh_user": _env("B2S_WORKER_SSH_USER", "b2s-deploy"), "redis_tls": _env("B2S_REDIS_TLS", "1") == "1",
                        "tls_source": _env("B2S_TLS_SOURCE", "ca"), "ca_file": _env("B2S_TLS_CA_FILE", ""),
@@ -297,6 +299,12 @@ class CoreServer(BaseModel):
 def check_core(core: CoreServer) -> dict[str, Any]:
     """« Vérifier le serveur BornToShare » (the wizard runs elsewhere): scripts/remote/check-core.sh through the host."""
     return _ask_host("core-check", core.model_dump(exclude_none=True, exclude={"password"}), core.user, core.password)
+
+
+@app.post("/api/fives/check")
+def check_fives_server(server: WorkerServer) -> dict[str, Any]:
+    """« Vérifier le serveur du module 5S »: its scanner needs what the worker needs (Podman, or Python and kinit)."""
+    return _ask_host("fives-check", server.model_dump(exclude_none=True, exclude={"password"}), server.user, server.password)
 
 
 @app.post("/api/worker/check")

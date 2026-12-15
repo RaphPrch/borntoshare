@@ -33,7 +33,7 @@ if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; then REMOTE_WORKER=1; 
 REDIS_TLS=$(env_value B2S_REDIS_TLS 0)
 REDIS_PORT=$(redis_port)
 API_BIND=127.0.0.1
-if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ]; then API_BIND=0.0.0.0; fi
+if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ] || fives_remote; then API_BIND=0.0.0.0; fi
 
 run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 owner() { [ -n "$STAGE" ] || chown "$@"; }
@@ -171,7 +171,8 @@ UNIT
 
 do_services() {
   local fives="" svc services common units
-  if [ -f "$SECRETS/b2s_db_fives" ]; then fives=1; fi
+  # The 5S module here, or on another server (B2S_FIVES_LOCATION=remote: installed there by scripts/fives/push-fives.sh)
+  if [ -f "$SECRETS/b2s_db_fives" ] && ! fives_remote; then fives=1; fi
   services="auth-service core-service${REMOTE_WORKER:- capsule-runner}${fives:+ fives-service fives-scanner}"
   install -d -m 0755 "$APP" "$CERTS"
   install -d -m 0750 "$VAR/redis"
@@ -226,7 +227,7 @@ ${REMOTE_WORKER:+B2S_LOCAL_WORKER_HOST=$(env_value B2S_WORKER_HOST)}
 CAPSULE_BROKER_URL=redis://127.0.0.1:6379/2
 REDIS_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_redis
 B2S_AUTH_URL=http://127.0.0.1:$AUTH_PORT
-B2S_FIVES_URL=http://127.0.0.1:$FIVES_PORT
+B2S_FIVES_URL=$(if fives_remote; then echo "http://$(env_value B2S_FIVES_HOST):$FIVES_PORT"; else echo "http://127.0.0.1:$FIVES_PORT"; fi)
 FRONTEND_PUBLIC_ORIGIN=$(env_value FRONTEND_PUBLIC_ORIGIN)
 B2S_DEPLOY_MODE=native
 B2S_WEB_LOCATION=$(env_value B2S_WEB_LOCATION local)
