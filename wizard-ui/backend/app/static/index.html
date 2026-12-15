@@ -62,12 +62,23 @@
           <div class="stack-sm">
             <div class="table" id="p_where">
               <div class="tr th"><span>Composant</span><span>Serveur</span><span>Remarque</span></div>
-              <div class="tr"><span>Authentification, core, Redis</span><span>Ce serveur</span><span class="muted">toujours ensemble</span></div>
+              <div class="tr"><span>Authentification, core, Redis</span><span class="seg" role="group" aria-label="Serveur BornToShare"><button type="button" data-core="local" class="is-on">Ce serveur</button><button type="button" data-core="remote">Autre serveur</button></span><span class="muted">toujours ensemble</span></div>
               <div class="tr"><span>Worker</span><span id="p_worker_seg" class="seg" role="group" aria-label="Serveur du worker"><button type="button" data-worker="local" class="is-on">Ce serveur</button><button type="button" data-worker="remote">Autre serveur</button></span><span class="muted">annuaire et serveurs de fichiers</span></div>
               <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
               <div class="tr"><span>Bases PostgreSQL</span><span class="where"><input id="s_host" placeholder="pgsql.corp.local" aria-label="Serveur PostgreSQL" spellcheck="false" /><input id="s_port" type="number" min="1" max="65535" value="5432" aria-label="Port" class="w-port" /></span><span class="muted">nom ou adresse IP ; son compte d’installation : étape Serveur PostgreSQL</span></div>
               <div class="tr" id="p_fives_row" hidden><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Bases et comptes</span></div>
             </div></div>
+          <div class="panel" id="p_core" hidden>
+            <span class="label">Le serveur BornToShare</span>
+            <div class="grid g-2">
+              <label class="fl"><span>Serveur BornToShare <small>nom ou adresse IP</small></span><input id="r_host" placeholder="b2s01.corp.local" spellcheck="false" /><small class="hint" id="r_addr"></small><input id="r_ip" type="hidden" /></label>
+              <span></span>
+              <label class="fl"><span>Compte SSH (qui peut utiliser sudo)</span><input id="r_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Son mot de passe <small>une fois</small></span><span class="pw"><input id="r_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label>
+            </div>
+            <span class="hint">Ce poste prépare l’installation (bases, comptes, configuration), puis l’envoie à ce serveur par SSH et l’y déploie. Ensuite ce serveur est autonome : sauvegardes et mises à jour s’y font. Le mot de passe sert une seule fois, comme pour les autres serveurs.</span>
+            <div class="inline"><button type="button" class="btn is-sm" id="r_check">Vérifier le serveur BornToShare</button><span class="hint" id="r_check_hint">Se connecte, installe la clé de BornToShare, puis lit ce que ce serveur offre.</span></div>
+          </div>
           <div class="panel" id="p_annex" hidden>
             <span class="label">Le serveur web annexe</span>
             <div class="grid g-2">

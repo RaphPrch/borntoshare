@@ -14,6 +14,8 @@ const state = {
   annexCheck: null, networkCheck: null,
   // The worker: on this server, or on another one (« Vérifier le serveur du worker »), and the source of its certificates
   worker: "local", workerCheck: null, tlsSource: "ca",
+  // Authentication, core and Redis: here, or on another server that this one installs over SSH
+  core: "local", coreCheck: null,
 };
 const MODE_TITLE = { containers: "Tout en conteneurs", hybrid: "Hybride", native: "Sans conteneur" };
 
@@ -50,6 +52,7 @@ function busy(button, on, label) {
 
 const annex = () => state.mode !== "containers" && state.web === "annex";
 const remoteWorker = () => state.worker === "remote";
+const coreRemote = () => state.core === "remote";
 // The worker follows the way chosen: Podman in containers and hybrid, Python and systemd without container
 const workerMode = () => (state.mode === "native" ? "native" : "containers");
 const fivesOpen = () => !!state.license?.features.some((f) => f.key === "fives");
@@ -61,7 +64,7 @@ function steps() {
   return [
     ["modules", "Modules", "gouvernance, 5S"],
     ["placement", "Placement", "où tourne chaque composant"],
-    ["prereq", "Prérequis", ["ce serveur", annex() && "l’annexe", remoteWorker() && "le worker"].filter(Boolean).join(", ")],
+    ["prereq", "Prérequis", [coreRemote() ? "le serveur BornToShare" : "ce serveur", annex() && "l’annexe", remoteWorker() && "le worker"].filter(Boolean).join(", ")],
     ["db", "Serveur PostgreSQL", "compte d’installation"],
     ["bases", "Bases et comptes SQL", "moindres droits"],
     ["web", state.mode === "containers" ? "Accès à l’interface" : "Interface web (httpd)", state.mode === "containers" ? "adresse, port" : annex() ? "serveur annexe" : "ce serveur"],
@@ -125,6 +128,11 @@ const LOOPBACK = /^(localhost(\.localdomain)?|ip6-localhost|127(\.\d{1,3}){3}|::
 // The annex is another server: neither localhost nor the name of this one (several components on one server: « Ce serveur »)
 const isThisServer = (host) => LOOPBACK.test(host) || (state.host.addresses || []).includes(host)
   || (!!state.host.host && host.toLowerCase().split(".")[0] === String(state.host.host).toLowerCase().split(".")[0]);
+// The server of BornToShare: this one, or the one given in the placement (the annex and the worker are other ones)
+const sameName = (a, b) => !!a && !!b && a.toLowerCase().split(".")[0] === b.toLowerCase().split(".")[0];
+const isCoreServer = (host) => (coreRemote()
+  ? sameName(host, val("r_host")) || host === val("r_ip") || (state.coreCheck?.addresses || []).includes(host) || sameName(host, state.coreCheck?.hostname)
+  : isThisServer(host));
 // A service of this server, from a container (rootless Podman): neither localhost nor its own address reach it
 const HOST_FROM_CONTAINERS = "host.containers.internal";
 const ident = (id) => IDENT.test(val(id)) && !["root", "postgres", "public", "template0", "template1"].includes(val(id)) && !val(id).startsWith("pg_");
@@ -133,8 +141,8 @@ function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== 
 
 function valid(id) {
   switch (id) {
-    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
-    case "prereq": return prereqs().every((c) => c.level !== "bad") && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
+    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
+    case "prereq": return prereqs().every((c) => c.level !== "bad") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
       const fields = ["a_db", "a_log", "a_user", "a_migrate"].concat(fivesOn() ? ["m_db", "m_user"] : []);
@@ -193,10 +201,34 @@ function resources(add, role, found, suffix = "") {
 
 /* ---------- Prerequisites: what scripts/host-check.sh read, for the way chosen ---------- */
 function major(version) { return Number(String(version || "").split(".")[0]) || 0; }
+// What the prerequisites are read on: this server, or the server of BornToShare when it is another one (the kit,
+// the SSH client and the password directory stay those of this server, which prepares and sends the installation)
+function prereqHost() {
+  if (!coreRemote()) return state.host || {};
+  const c = state.coreCheck;
+  if (!c || !c.reachable) return {};
+  const kit = state.host.offline;
+  return { ...c, secrets_writable: state.host.secrets_writable, ssh: state.host.ssh, internet: state.host.internet,
+    offline: kit ? { ...kit, python_found: (c.pythons || []).find((v) => v.startsWith(`${kit.python}.`) || v === kit.python) || "" } : null };
+}
+function coreFields() {
+  return [mark("r_host", HOST.test(val("r_host")) && !isThisServer(val("r_host")) && IP.test(val("r_ip"))),
+    mark("r_user", SSH_USER.test(val("r_user")) && val("r_user") !== "root")].every(Boolean);
+}
 function prereqs() {
-  const h = state.host || {};
+  const h = prereqHost();
   const out = [];
   const add = (label, why, found, level) => out.push({ label, why, found, level });
+  if (coreRemote()) {
+    const c = state.coreCheck;
+    if (!c) { add("Serveur BornToShare", "renseigner son serveur, puis « Vérifier le serveur BornToShare »", "pas encore vérifié", "bad"); return out; }
+    if (!c.reachable) { add("Connexion SSH au serveur BornToShare", `${c.user}@${c.host}${c.address ? ` (${c.address})` : ""}`, c.error || "impossible", "bad"); return out; }
+    add("Connexion SSH au serveur BornToShare", `${c.user}@${c.host} (${c.address}), avec la clé de BornToShare`, c.hostname || "joint", "ok");
+    add("sudo sans mot de passe (serveur BornToShare)", "le déploiement y installe BornToShare en root", c.sudo === "nopasswd" ? "oui" : "mot de passe demandé", c.sudo === "nopasswd" ? "ok" : "bad");
+    if (state.host.offline && c.el && state.host.offline.el && String(c.el) !== String(state.host.offline.el)) {
+      add("Version d’EL", `le kit de ce poste est pour EL ${state.host.offline.el}`, `EL ${c.el} : un kit pour EL ${c.el} est nécessaire`, "bad");
+    }
+  }
   const sudo = h.sudo === "root" || h.sudo === "nopasswd";
   if (!Object.keys(h).length) {
     add("Prérequis non lus", "Relire pour les lire sur ce serveur", "—", "warn");
@@ -252,7 +284,7 @@ function prereqs() {
   }
   if (remoteWorker()) workerPrereqs(add);
   if (annex()) {
-    if (val("n_host") && isThisServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
+    if (val("n_host") && isCoreServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
     if (state.push === "bundle") {
       add("Serveur annexe", `${kit && kit.node ? "httpd et mod_ssl (Node.js vient dans le paquet)" : "Node.js 26+, httpd et mod_ssl"} : vérifiés par install-web.sh sur l’annexe, avant d’y installer quoi que ce soit`, "à l’installation du paquet", "warn");
@@ -266,7 +298,7 @@ function prereqs() {
 /* The annex, as « Vérifier l’annexe » read it (scripts/web/check-annex.sh, through SSH from this server) */
 const SSH_USER = /^[a-z_][a-z0-9_.-]{0,31}$/;
 function annexFields() {
-  const ok = [mark("n_host", HOST.test(val("n_host")) && !isThisServer(val("n_host"))), mark("n_ip", IP.test(val("n_ip")) && !LOOPBACK.test(val("n_ip")))].every(Boolean);
+  const ok = [mark("n_host", HOST.test(val("n_host")) && !isCoreServer(val("n_host"))), mark("n_ip", IP.test(val("n_ip")) && !LOOPBACK.test(val("n_ip")))].every(Boolean);
   if (state.push === "bundle") return ok;
   return ok && mark("n_user", SSH_USER.test(val("n_user")) && val("n_user") !== "root");
 }
@@ -294,12 +326,12 @@ function annexPrereqs(add) {
 }
 /* The server of the worker, as « Vérifier le serveur du worker » read it (scripts/worker/check-worker.sh) */
 function workerFields() {
-  return [mark("k_host", HOST.test(val("k_host")) && !isThisServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
+  return [mark("k_host", HOST.test(val("k_host")) && !isCoreServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
     mark("k_user", SSH_USER.test(val("k_user")) && val("k_user") !== "root")].every(Boolean);
 }
 function workerPrereqs(add) {
   const w = state.workerCheck;
-  if (val("k_host") && isThisServer(val("k_host"))) add("Serveur du worker", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour le worker", "bad");
+  if (val("k_host") && isCoreServer(val("k_host"))) add("Serveur du worker", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour le worker", "bad");
   if (!w) {
     add("Serveur du worker", "renseigner son serveur, puis « Vérifier le serveur du worker »", "pas encore vérifié", "bad");
     return;
@@ -360,12 +392,32 @@ function renderPlacement() {
   if (state.annexCheck) $("n_check_hint").textContent = `Lue le ${new Date(state.annexCheck.checked_at).toLocaleString(LOCALE())}.`;
   $$("[data-web]").forEach((b) => b.classList.toggle("is-on", b.dataset.web === state.web));
   $("p_fives_row").hidden = !fivesOn();
+  $$("[data-core]").forEach((b) => b.classList.toggle("is-on", b.dataset.core === state.core));
+  $("p_core").hidden = !coreRemote();
+  if (state.coreCheck) $("r_check_hint").textContent = `Lu le ${new Date(state.coreCheck.checked_at).toLocaleString(LOCALE())}.`;
   $$("[data-worker]").forEach((b) => b.classList.toggle("is-on", b.dataset.worker === state.worker));
   $("p_worker").hidden = !remoteWorker();
   $("k_hint").textContent = `Près des contrôleurs de domaine et des serveurs de fichiers. Il suit le type d’installation : ${workerMode() === "native" ? "Python et systemd" : "un conteneur Podman"}. Le mot de passe sert une seule fois, comme pour l’annexe : vide si la clé de BornToShare y est déjà.`;
   if (state.workerCheck) $("k_check_hint").textContent = `Lu le ${new Date(state.workerCheck.checked_at).toLocaleString(LOCALE())}.`;
 }
 $$("[data-worker]").forEach((b) => b.addEventListener("click", () => { state.worker = b.dataset.worker; render(); }));
+$$("[data-core]").forEach((b) => b.addEventListener("click", () => { state.core = b.dataset.core; render(); }));
+$("r_user").addEventListener("input", () => { state.coreCheck = null; render(); });
+$("r_host").addEventListener("input", () => { state.coreCheck = null; });
+$("r_check").addEventListener("click", async () => {
+  if (!HOST.test(val("r_host")) || !SSH_USER.test(val("r_user"))) return toast("Serveur BornToShare et compte SSH requis.");
+  busy($("r_check"), true, "Connexion…");
+  try {
+    state.coreCheck = await api("/api/core/check", { host: val("r_host"), user: val("r_user"), password: $("r_password").value || null });
+    if (state.coreCheck.reachable) $("r_password").value = "";
+    if (state.coreCheck.address) setAddress("r", state.coreCheck.address);
+    // The name the other servers give it: the one of the core server by default
+    if (!val("n_api")) $("n_api").value = state.coreCheck.hostname || val("r_host");
+    render();
+    toast(state.coreCheck.reachable ? "Serveur BornToShare lu." : "Serveur BornToShare injoignable : voir la liste.", state.coreCheck.reachable ? "ok" : "error");
+  } catch (e) { toast(e.message); }
+  finally { busy($("r_check"), false); }
+});
 ["k_host", "k_user"].forEach((id) => $(id).addEventListener("input", () => { state.workerCheck = null; state.workerApiCheck = null; render(); }));
 $("k_ip").addEventListener("input", () => render());
 $("k_check").addEventListener("click", async () => {
@@ -483,7 +535,7 @@ function resolveServer(prefix) {
     } catch (e) { setAddress(prefix, "", e.message); }
   }, 600);
 }
-["n", "k"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
+["n", "k", "r"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -496,7 +548,7 @@ function serverForm() { return { host: val("s_host"), port: Number($("s_port").v
 $("s_test").addEventListener("click", async () => {
   const server = serverForm();
   if (!server.host || !server.user || !server.password) return toast("Serveur, compte et mot de passe requis.");
-  if (state.mode !== "native" && isThisServer(server.host)) {
+  if (state.mode !== "native" && isCoreServer(server.host)) {
     $("s_host").value = HOST_FROM_CONTAINERS;
     return toast(`PostgreSQL sur ce serveur : les services en conteneurs le joignent par ${HOST_FROM_CONTAINERS}, pas par localhost ni par l’adresse de ce serveur. Adresse remplacée : « Tester la connexion » à nouveau.`);
   }
@@ -658,6 +710,9 @@ function rules() {
 }
 
 /* ---------- Plan and summary ---------- */
+function corePlan() {
+  return coreRemote() ? { location: "remote", host: val("r_host"), ip: val("r_ip"), ssh_user: val("r_user") } : { location: "local" };
+}
 function workerPlan() {
   if (!remoteWorker()) return { location: "local" };
   return { location: "remote", host: val("k_host"), ip: val("k_ip"), ssh_user: val("k_user"), api_host: val("n_api"),
@@ -665,10 +720,11 @@ function workerPlan() {
     redis_cert: val("k_redis_cert"), redis_key: val("k_redis_key") };
 }
 function deployPlan() {
-  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan() };
+  if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan(), core: corePlan() };
   return {
     mode: state.mode,
     worker: workerPlan(),
+    core: corePlan(),
     web: { location: state.web, server_name: val("h_name"), https_port: Number($("h_port").value), cert: val("h_cert"), key: val("h_key") },
     network: { web_host: val("n_host"), web_ip: val("n_ip"), api_host: val("n_api"), auth_port: Number($("n_auth").value), core_port: Number($("n_core").value),
       fives_port: Number($("n_fives").value), push: state.push, ssh_user: val("n_user"), ssh_key: state.sshKey || "" },
@@ -712,7 +768,8 @@ function refreshReady() {
   else hereRows.push(["Ports ouverts", `${escape(ports)} (à ${escape(val("n_ip"))} seulement)`]);
   if (remoteWorker()) hereRows.push(["Pour le worker", `core ${escape(val("n_core"))}, Redis ${$("k_tls").checked ? "6380 en TLS" : "6379"} (à ${escape(val("k_ip"))} seulement)`]);
   $("r_cards").innerHTML =
-    card("Ce serveur", state.host.host || "", hereRows)
+    card(coreRemote() ? "Serveur BornToShare" : "Ce serveur", coreRemote() ? val("r_host") : state.host.host || "", hereRows)
+    + (coreRemote() ? card("Ce poste", state.host.host || "", [["Rôle", "prépare l’installation, l’envoie par SSH et suit le déploiement"], ["Garde", ".env et la clé du déploiement"]]) : "")
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
       : card("Accès", "", [["Adresse", escape(originOf())], ["Certificat", state.mode === "containers" ? "celui de votre proxy" : tls() ? escape(val("h_cert")) : "aucun : HTTP, HTTPS à configurer ensuite"]]))
@@ -855,6 +912,10 @@ function followDeploy() {
     $("n_auth").value = net.auth_port || 8101; $("n_core").value = net.core_port || 8102; $("n_fives").value = net.fives_port || 8105;
     $("n_user").value = net.ssh_user || "b2s-deploy";
     state.sshKey = net.ssh_key || "";  // only the path an earlier installation named (kept as it was)
+    const co = dep.core || {};
+    state.core = co.location === "remote" ? "remote" : "local";
+    $("r_host").value = co.host || ""; $("r_ip").value = co.ip || ""; $("r_user").value = co.ssh_user || "b2s-deploy";
+    if (val("r_ip")) $("r_addr").textContent = `→ ${val("r_ip")}`;
     const wk = dep.worker || {};
     state.worker = wk.location === "remote" ? "remote" : "local";
     $("k_host").value = wk.host || ""; $("k_ip").value = wk.ip || ""; $("k_user").value = wk.ssh_user || "b2s-deploy";
@@ -879,7 +940,7 @@ $$("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dat
 
 /* ---------- The draft: the fields typed so far, kept by the server for a reload of the page ---------- */
 // Never a password (no field of type password), never the result of a check (they are done again, with the key)
-const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "tlsSource", "step", "reached"];
+const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "core", "tlsSource", "step", "reached"];
 function draft() {
   const fields = {};
   $$("section input, section select, section textarea").forEach((el) => {

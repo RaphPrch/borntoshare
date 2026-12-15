@@ -40,10 +40,11 @@ SSH=$(has ssh && echo yes)
 NTP=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
 # The offline kit (offline/, installed by the RPM of BornToShare): Python packages, interface and Node.js inside,
 # images loaded by its install.sh. With it nothing is downloaded, and the repositories below are not tried at all
-KIT=""; KIT_VERSION=""; KIT_PYTHON=""; KIT_PYTHON_FOUND=""; KIT_WEB=""; KIT_NODE=""; KIT_IMAGES=""
+KIT=""; KIT_VERSION=""; KIT_EL=""; KIT_PYTHON=""; KIT_PYTHON_FOUND=""; KIT_WEB=""; KIT_NODE=""; KIT_IMAGES=""
 if offline_kit; then
   KIT=yes
   KIT_VERSION=$(cat offline/VERSION 2>/dev/null || true)
+  KIT_EL=$(sed -n 's/^el=//p' offline/MANIFEST 2>/dev/null || true)
   KIT_PYTHON=$(tr -d '[:space:]' < offline/PYTHON 2>/dev/null || true)
   [ -n "$PYTHON_BIN" ] && KIT_PYTHON_FOUND=$(version_of "$PYTHON_BIN" --version)
   [ -f offline/web/build/index.js ] && KIT_WEB=yes
@@ -61,7 +62,7 @@ ADDRESSES=$(hostname -I 2>/dev/null || true)
 
 export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
   PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES \
-  KIT KIT_VERSION KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
+  KIT KIT_VERSION KIT_EL KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
 # The values go through the environment, never pasted into code
 python3 - <<'PY' > secrets/.host-check.json.tmp || { rm -f secrets/.host-check.json.tmp; echo "Lecture des prérequis impossible" >&2; exit 1; }
 import datetime, getpass, json, os, socket
@@ -77,7 +78,7 @@ print(json.dumps({
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",
     "ntp_synchronized": {"yes": True, "no": False}.get(e("NTP")),
     "internet": {"images": e("NET_IMAGES") == "yes", "pypi": e("NET_PYPI") == "yes", "npm": e("NET_NPM") == "yes"},
-    "offline": {"version": e("KIT_VERSION"), "python": e("KIT_PYTHON"), "python_found": e("KIT_PYTHON_FOUND"),
+    "offline": {"version": e("KIT_VERSION"), "el": e("KIT_EL"), "python": e("KIT_PYTHON"), "python_found": e("KIT_PYTHON_FOUND"),
                 "web": e("KIT_WEB") == "yes", "node": e("KIT_NODE"), "images": e("KIT_IMAGES") == "yes"} if e("KIT") == "yes" else None,
 }, indent=1))
 PY

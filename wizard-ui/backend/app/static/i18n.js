@@ -190,7 +190,15 @@ const EN = {
   "httpd et mod_ssl (Node.js vient dans le paquet)": "httpd and mod_ssl (Node.js comes in the package)", "httpd sur ce serveur": "httpd on this server",
   "httpd sur l’annexe": "httpd on the annex", "le worker": "the worker", "l’adresse de l’annexe": "the address of the annex", "l’annexe": "the annex",
   "publiée sur un port, ou par votre reverse proxy": "published on a port, or by your reverse proxy", "un conteneur Podman": "a Podman container",
-  "Python et systemd": "Python and systemd", "Serveur du worker ": "Worker server", "systemd : auth, core, Redis (Redis du système)": "systemd: auth, core, Redis (system Redis)",
+  "Python et systemd": "Python and systemd",
+  "Le serveur BornToShare": "The BornToShare server", "Serveur BornToShare": "BornToShare server", "Vérifier le serveur BornToShare": "Check the BornToShare server",
+  "Ce poste prépare l’installation (bases, comptes, configuration), puis l’envoie à ce serveur par SSH et l’y déploie. Ensuite ce serveur est autonome : sauvegardes et mises à jour s’y font. Le mot de passe sert une seule fois, comme pour les autres serveurs.": "This workstation prepares the installation (databases, accounts, configuration), then sends it to that server over SSH and deploys it there. That server is then autonomous: backups and updates are done there. The password is used once, as for the other servers.",
+  "le serveur BornToShare": "the BornToShare server", "renseigner son serveur, puis « Vérifier le serveur BornToShare »": "fill in its server, then « Check the BornToShare server »",
+  "Connexion SSH au serveur BornToShare": "SSH connection to the BornToShare server", "le déploiement y installe BornToShare en root": "the deployment installs BornToShare there as root",
+  "sudo sans mot de passe (serveur BornToShare)": "sudo without password (BornToShare server)", "Version d’EL": "EL version", "Ce poste": "This workstation", "Rôle": "Role", "Garde": "Keeps",
+  "prépare l’installation, l’envoie par SSH et suit le déploiement": "prepares the installation, sends it over SSH and follows the deployment", ".env et la clé du déploiement": ".env and the key of the deployment",
+  "Serveur BornToShare lu.": "BornToShare server read.", "Serveur BornToShare injoignable : voir la liste.": "BornToShare server unreachable: see the list.",
+  "Serveur BornToShare et compte SSH requis.": "BornToShare server and SSH account required.", "Serveur du worker ": "Worker server", "systemd : auth, core, Redis (Redis du système)": "systemd: auth, core, Redis (system Redis)",
 };
 
 // Texts with values in them: [French pattern, English replacement ($1… the values, translated when they are words)]

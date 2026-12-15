@@ -126,7 +126,7 @@ partager un même serveur.
 
 | Composant | Où | Comment |
 |---|---|---|
-| Authentification, core, Redis | ce serveur | toujours ensemble |
+| Authentification, core, Redis | ce serveur, ou un **autre serveur** que celui du wizard | toujours ensemble ; sur un autre serveur, le wizard (sur un poste de pilotage) prépare l'installation, l'y envoie par SSH et l'y déploie (`scripts/remote/push-install.sh`) : ce serveur est ensuite autonome (sauvegardes, mises à jour), le poste ne garde que `.env` et la clé du déploiement |
 | Worker | ce serveur, ou un **autre serveur** (près des contrôleurs de domaine et des serveurs de fichiers) | installé par SSH dans le même mode (conteneur Podman, ou Python et systemd) ; il joint ici le core (8102) et Redis (6380 en TLS, ou 6379), ouverts à son adresse seulement, avec un compte Redis limité à la file des travaux ; ce serveur joint son agent en HTTPS (8443). Il ne reçoit ni la clé maître, ni les mots de passe des bases |
 | Interface web | ce serveur, ou un **serveur web annexe** (hybride, sans conteneur) | installée par SSH ou par un paquet à copier ; les ports de l'authentification, du core et du 5S (8101, 8102, 8105) sont publiés ici et ouverts à l'adresse de l'annexe seulement |
 | Bases PostgreSQL | un serveur à part, ou ce serveur | un autre serveur par son nom ou son adresse ; ce serveur par `host.containers.internal` en conteneurs et en hybride (ni `localhost` ni son adresse ne le joignent depuis un conteneur Podman sans root) |

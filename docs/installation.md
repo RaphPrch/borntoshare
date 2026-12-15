@@ -224,6 +224,17 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
    offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
    (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
+   **Le serveur BornToShare** (authentification, core, Redis, toujours ensemble) est ce serveur, ou **un autre
+   serveur** : le wizard tourne alors sur un poste de pilotage (une station d'administration, un serveur de
+   rebond), avec la même saisie que pour l'annexe et le worker (serveur, compte, mot de passe une fois, « Vérifier le
+   serveur BornToShare »). Les prérequis lus sont ceux de ce serveur-là. Le poste prépare les bases et la
+   configuration, puis **envoie l'installation** (code, `.env`, secrets, clé du déploiement, kit hors ligne ou images)
+   dans `/opt/borntoshare/install` de ce serveur et y lance `make deploy` (en root sans conteneur ; avec le compte de
+   déploiement et Podman rootless en conteneurs, maintenus après sa déconnexion par `loginctl enable-linger`). Le
+   serveur BornToShare est ensuite autonome : sauvegardes, mises à jour (`make deploy`, `b2s-ctl upgrade`), rapport,
+   s'y font ; il pousse lui-même le worker et l'annexe. Le poste ne garde que `.env` et la clé : les mots de passe
+   des comptes qu'il a préparés y sont effacés après le déploiement. PostgreSQL doit accepter les deux adresses :
+   `prepare-postgres.sh <poste> <serveur BornToShare>` (le poste crée les bases, le serveur les utilise).
    Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
    l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
    passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,

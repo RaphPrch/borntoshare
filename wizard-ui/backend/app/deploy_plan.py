@@ -116,7 +116,7 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
     mode = str(raw.get("mode") or "containers")
     if mode not in MODES:
         raise PlanError("Type d'installation : conteneurs, hybride ou sans conteneur.")
-    out: dict[str, Any] = {"mode": mode, "worker": validate_worker(raw.get("worker"))}
+    out: dict[str, Any] = {"mode": mode, "worker": validate_worker(raw.get("worker")), "core": validate_core(raw.get("core"))}
     web = raw.get("web") or {}
     if mode == "containers":
         out["web"] = {"origin": _origin(web.get("origin")), "published_port": _port(web.get("published_port"), "Port publié", 3000)}
@@ -177,6 +177,22 @@ def _abs_path(value: Any, label: str) -> str:
     if not re.match(r"^/[A-Za-z0-9._/-]{1,250}$", path):
         raise PlanError(f"{label} : un chemin absolu.")
     return path
+
+
+def validate_core(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Authentication, core and Redis on another server than the one of the wizard (None: here). The wizard prepares the
+    installation here, then sends it there and deploys it there (scripts/remote/push-install.sh)."""
+    if not raw or raw.get("location") != "remote":
+        return None
+    host = _host(raw.get("host"), "Serveur BornToShare")
+    if is_loopback(host):
+        raise PlanError("Serveur BornToShare : c'est ce serveur. Choisissez « Ce serveur ».")
+    if not _is_ip(raw.get("ip")):
+        raise PlanError("Serveur BornToShare : son adresse IP (vérifier le serveur).")
+    user = str(raw.get("ssh_user") or "").strip()
+    if not _USER.match(user) or user == "root":
+        raise PlanError("Compte SSH du serveur BornToShare : un compte avec sudo, pas root.")
+    return {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user}
 
 
 def validate_worker(raw: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -269,7 +285,10 @@ def env_lines(deploy: dict[str, Any] | None) -> list[list[str]]:
         return []
     web = deploy["web"]
     lines = [["B2S_DEPLOY_MODE", deploy["mode"]], ["FRONTEND_PUBLIC_ORIGIN", web["origin"]]]
-    worker = worker_env_lines(deploy.get("worker"))
+    core = deploy.get("core")
+    worker = worker_env_lines(deploy.get("worker")) + (
+        [["B2S_CORE_LOCATION", "remote"], ["B2S_CORE_HOST", core["host"]], ["B2S_CORE_IP", core["ip"]], ["B2S_CORE_SSH_USER", core["ssh_user"]]]
+        if core else [["B2S_CORE_LOCATION", "local"]])
     if deploy["mode"] == "containers":
         return lines + [["FRONTEND_PUBLISHED_PORT", str(web["published_port"])]] + worker
     net = deploy["network"]

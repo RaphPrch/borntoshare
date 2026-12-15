@@ -116,6 +116,16 @@ print(h if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", h) else "")' "$DIR/.
     python3 -c 'import json, sys; print(json.dumps({"host": sys.argv[1], "address": sys.argv[2] or None}))' "$name" "$address" \
       > "$DIR/.resolve.json.tmp" && mv "$DIR/.resolve.json.tmp" "$DIR/.resolve.json"
   fi
+  # « Vérifier le serveur BornToShare »: the server of auth, core and Redis, when the wizard runs elsewhere
+  if [ -f "$DIR/.core-check.request" ]; then
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+for k in ("host", "user"):
+    print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.core-check.request" 2>/dev/null)
+    rm -f "$DIR/.core-check.request"
+    (umask 077; scripts/remote/check-core.sh "${request[0]:-}" "${request[1]:-}" > "$DIR/.core-check.json.tmp" 2>/dev/null) &&
+      mv "$DIR/.core-check.json.tmp" "$DIR/.core-check.json" && log_check "vérification du serveur BornToShare" "$DIR/.core-check.json"
+  fi
   # « Vérifier l'accès à l'annuaire »: from this server, and from the worker server over SSH (scripts/ad-check.sh)
   if [ -f "$DIR/.ad-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys
@@ -155,6 +165,8 @@ PY
 
 b2s_log "installation reçue du wizard (bases, comptes, administrateur) : lignes de .env écrites, déploiement"
 status running "Déploiement"
+# The server of BornToShare elsewhere (B2S_CORE_LOCATION=remote): the installation sent there and deployed there
+[ "$(env_value B2S_CORE_LOCATION local)" = remote ] && [ -z "${B2S_DEPLOY_CMD:-}" ] && DEPLOY=scripts/remote/push-install.sh
 "$DEPLOY" 2>&1 | while IFS= read -r line; do
   printf '%s\n' "$line" >> "$DIR/.deploy.log"
   b2s_log "déploiement | $line"
@@ -166,7 +178,14 @@ done
 if [ "${PIPESTATUS[0]}" -eq 0 ]; then
   # The report of the installation: beside the journal, and for the last screen of the wizard (download)
   report="$(dirname "$B2S_LOG")/install-report.md"
-  scripts/install-report.sh "$report" && cp "$report" "$DIR/.install-report.md" && chmod 0600 "$DIR/.install-report.md"
+  if [ "$DEPLOY" = scripts/remote/push-install.sh ]; then
+    # Written by that server, about itself
+    mapfile -t options < <(b2s_ssh_options)
+    ssh "${options[@]}" "$(env_value B2S_CORE_SSH_USER)@$(env_value B2S_CORE_HOST)" 'cd /opt/borntoshare/install && make -s report' > "$report" 2>/dev/null
+  else
+    scripts/install-report.sh "$report"
+  fi
+  [ -s "$report" ] && cp "$report" "$DIR/.install-report.md" && chmod 0600 "$DIR/.install-report.md"
   status done "BornToShare est démarré"; b2s_log "== déploiement terminé : BornToShare est démarré ; rapport : $report"
 else status failed "$(tail -1 "$DIR/.deploy.log")"; b2s_log "== déploiement arrêté : $(tail -1 "$DIR/.deploy.log")"; fi
 

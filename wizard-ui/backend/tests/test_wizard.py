@@ -256,7 +256,7 @@ HYBRID_ANNEX = {"mode": "hybrid", "web": {"location": "annex", "server_name": "b
 def test_containers_writes_the_origin_and_the_port():
     plan = install.validate(_plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local/", "published_port": 3000}}))
     assert deploy_plan.env_lines(plan["deploy"]) == [["B2S_DEPLOY_MODE", "containers"], ["FRONTEND_PUBLIC_ORIGIN", "https://b2s.corp.local"],
-                                                     ["FRONTEND_PUBLISHED_PORT", "3000"], ["B2S_WORKER_LOCATION", "local"]]
+                                                     ["FRONTEND_PUBLISHED_PORT", "3000"], ["B2S_WORKER_LOCATION", "local"], ["B2S_CORE_LOCATION", "local"]]
 
 
 def test_hybrid_on_an_annex_server_writes_the_network_and_no_password():
@@ -698,3 +698,46 @@ def test_the_report_is_given_once_written(monkeypatch, tmp_path) -> None:
     response = client.get("/api/report")
     assert response.status_code == 200 and response.text.startswith("# BornToShare")
     assert "attachment" in response.headers["content-disposition"]
+
+
+# ---- the server of BornToShare elsewhere than the wizard ---------------------------------------------------------------
+
+def test_the_core_on_another_server_writes_its_lines():
+    raw = {"mode": "native", "web": {"location": "local", "server_name": "b2s.corp.local", "https_port": 80, "cert": "", "key": ""},
+           "core": {"location": "remote", "host": "b2s01.corp.local", "ip": "192.0.2.30", "ssh_user": "b2s-deploy"}}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert (env["B2S_CORE_LOCATION"], env["B2S_CORE_HOST"], env["B2S_CORE_IP"], env["B2S_CORE_SSH_USER"]) == \
+        ("remote", "b2s01.corp.local", "192.0.2.30", "b2s-deploy")
+    local = dict(deploy_plan.env_lines(install.validate(_plan(deploy={**raw, "core": {"location": "local"}}))["deploy"]))
+    assert local["B2S_CORE_LOCATION"] == "local" and "B2S_CORE_HOST" not in local
+
+
+@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": ""}, {"ssh_user": "root"}])
+def test_a_core_server_with_odd_values_is_refused(bad):
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_core({"location": "remote", "host": "b2s01", "ip": "192.0.2.30", "ssh_user": "b2s-deploy", **bad})
+
+
+def test_the_core_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:
+        for _ in range(100):
+            request = tmp_path / ".core-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                seen["password"] = (tmp_path / ".ssh-password").read_text()
+                request.unlink()
+                (tmp_path / ".core-check.json").write_text('{"reachable": true, "redis": "8.1.12"}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    response = client.post("/api/core/check", json={"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"})
+    assert response.status_code == 200 and response.json()["redis"] == "8.1.12"
+    assert seen == {"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"}

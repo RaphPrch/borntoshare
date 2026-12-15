@@ -138,7 +138,8 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     # Where it runs
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
-        deploy_plan.check_database_host(out["server"]["host"], out["deploy"], _this_server())
+        core_elsewhere = bool((out["deploy"] or {}).get("core"))
+        deploy_plan.check_database_host(out["server"]["host"], out["deploy"], None if core_elsewhere else _this_server())
     except deploy_plan.PlanError as exc:
         raise InstallError(str(exc)) from exc
     return out

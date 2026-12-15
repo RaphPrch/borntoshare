@@ -113,6 +113,8 @@ def defaults() -> dict[str, Any]:
                         "auth_port": int(_env("B2S_AUTH_PORT", "8101")), "core_port": int(_env("B2S_CORE_PORT", "8102")),
                         "fives_port": int(_env("B2S_FIVES_PORT", "8105")), "push": _env("B2S_WEB_PUSH", "ssh"),
                         "ssh_user": _env("B2S_WEB_SSH_USER", "b2s-deploy"), "ssh_key": _env("B2S_WEB_SSH_KEY", "")},
+            "core": {"location": _env("B2S_CORE_LOCATION", "local"), "host": _env("B2S_CORE_HOST", ""), "ip": _env("B2S_CORE_IP", ""),
+                     "ssh_user": _env("B2S_CORE_SSH_USER", "b2s-deploy")},
             "worker": {"location": _env("B2S_WORKER_LOCATION", "local"), "host": _env("B2S_WORKER_HOST", ""), "ip": _env("B2S_WORKER_IP", ""),
                        "ssh_user": _env("B2S_WORKER_SSH_USER", "b2s-deploy"), "redis_tls": _env("B2S_REDIS_TLS", "1") == "1",
                        "tls_source": _env("B2S_TLS_SOURCE", "ca"), "ca_file": _env("B2S_TLS_CA_FILE", ""),
@@ -283,6 +285,18 @@ class WorkerServer(BaseModel):
     mode: str = Field(pattern=r"^(containers|native)$")
     # This server, as the worker names it (Redis and the core): checked there when given
     api: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
+
+
+class CoreServer(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    password: Optional[str] = Field(default=None, max_length=512)
+
+
+@app.post("/api/core/check")
+def check_core(core: CoreServer) -> dict[str, Any]:
+    """« Vérifier le serveur BornToShare » (the wizard runs elsewhere): scripts/remote/check-core.sh through the host."""
+    return _ask_host("core-check", core.model_dump(exclude_none=True, exclude={"password"}), core.user, core.password)
 
 
 @app.post("/api/worker/check")

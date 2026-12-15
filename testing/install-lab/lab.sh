@@ -19,6 +19,9 @@
 #   offline     lab-db + lab-app WITHOUT Internet: the offline bundle (packaging/offline/build-kit.sh, or
 #               B2S_LAB_BUNDLE=<bundle .tar.gz>) installed by its install.sh, b2s-ctl init, then the wizard and the
 #               checks of native; no Node.js, npm, compiler nor PostgreSQL client on the host
+#   core        lab-db + lab-pilot (the wizard only, without container) + lab-app (the server of BornToShare, without
+#               container, reached over SSH with an account that has a password only): « Vérifier le serveur
+#               BornToShare » with that password, the installation prepared on lab-pilot, sent and deployed on lab-app
 #   worker      lab-db + lab-app (services in Podman) + lab-worker (the worker on another server: systemd, sshd,
 #               Podman; an account with a password only, sudo asking for it): « Vérifier le serveur du worker » with
 #               that password, then the deployment pushes the worker there; Redis in TLS with its own account
@@ -106,9 +109,12 @@ setup_scenario() {
     native) NET_N=34; TOPO=native ;; restore) NET_N=35; TOPO=containers ;; upgrade) NET_N=36; TOPO=containers ;;
     fives) NET_N=37; TOPO=containers ;; offline) NET_N=38; TOPO=offline ;; allinone) NET_N=39; TOPO=offline ;;
     worker) NET_N=40; TOPO=containers ;;
+    core) NET_N=41; TOPO=native ;;
     *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker)" >&2; exit 1 ;; esac
   # WORKER: the worker on its own host, lab-worker
   WORKER=""; [ "$SCEN" = worker ] && WORKER=1
+  # CORE: the wizard on lab-pilot, the server of BornToShare (lab-app) installed from it over SSH
+  CORE=""; [ "$SCEN" = core ] && CORE=1
   # DB_LOCAL: PostgreSQL on lab-app itself (allinone), reached there by localhost; else on its own host, lab-db
   DB_LOCAL=""; DB_HOST_NAME=lab-db
   [ "$SCEN" = allinone ] && { DB_LOCAL=1; DB_HOST_NAME=localhost; }
@@ -119,7 +125,7 @@ setup_scenario() {
   P="b2s-lab-$SCEN"
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
-  IP_DB="10.89.$NET_N.5"; IP_APP="10.89.$NET_N.10"; IP_WEB="10.89.$NET_N.20"; IP_WORKER="10.89.$NET_N.30"
+  IP_DB="10.89.$NET_N.5"; IP_APP="10.89.$NET_N.10"; IP_WEB="10.89.$NET_N.20"; IP_WORKER="10.89.$NET_N.30"; IP_PILOT="10.89.$NET_N.15"
 }
 
 # Appends a step to the steps file of the run: step NAME OK(0|1) SECONDS DETAIL
@@ -204,6 +210,9 @@ db_dba_restore() {
 }
 web() { podman exec "$P-web" "$@"; }
 worker() { podman exec "$P-worker" "$@"; }
+pilot() { podman exec -w /srv/borntoshare "$P-pilot" "$@"; }
+# The host of the wizard: lab-app, or lab-pilot when the server of BornToShare is another one
+wiz() { if [ -n "$CORE" ]; then pilot "$@"; else app "$@"; fi; }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
 
 up() {
@@ -295,6 +304,17 @@ up() {
     app sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
       -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
     check "hôte lab-app (natif) : systemd, Python, Redis, httpd, Node.js" app sh -c 'systemctl is-system-running; python3.12 --version; redis-server --version | cut -c1-40; httpd -v | head -1; node --version'
+    if [ -n "$CORE" ]; then
+      # The pilot: the code (as an administrator unpacks it), the wizard only; lab-app gets the installation over SSH
+      podman run -d --name "$P-pilot" --hostname lab-pilot --network "$NET:ip=$IP_PILOT,alias=lab-pilot" \
+        -v "$RUN/repo:/srv/borntoshare:z" localhost/b2s-lab-native-host >/dev/null
+      for _ in $(seq 1 30); do pilot systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
+      # lab-app: an account with a password only (a test value of this run), sudo asking for it, sshd
+      (umask 077; secret 20 > "$RUN/core.pw")
+      app sh -c 'useradd -m -G wheel labops && printf "PasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/10-lab.conf && systemctl enable --now sshd'
+      { printf 'labops:'; cat "$RUN/core.pw"; printf '\n'; } | podman exec -i "$P-app" chpasswd
+      check "hôte lab-pilot : le wizard seul (Python, SSH)" pilot sh -c 'python3.12 --version && ssh -V 2>&1'
+    fi
   else
     podman run -d --privileged --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
       -v "$RUN/repo:/srv/borntoshare:z" -v "$RUN/storage:/var/lib/containers:z" \
@@ -334,6 +354,8 @@ plan_json() {
     deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 443, "cert": "/etc/pki/lab/web.crt", "key": "/etc/pki/lab/web.key"}}'
     # HTTP, the default of the wizard: no certificate, port 80
     [ "${WEB_URL%%:*}" = http ] && deploy='{"mode": "native", "web": {"location": "local", "server_name": "lab-app", "https_port": 80, "cert": "", "key": ""}}'
+    # The server of BornToShare is lab-app, installed from lab-pilot over SSH
+    [ -n "$CORE" ] && deploy=$(jq -c --arg ip "$IP_APP" '. + {core: {location: "remote", host: "lab-app", ip: $ip, ssh_user: "labops"}}' <<<"$deploy")
   elif [ -n "$WORKER" ]; then
     deploy=$(jq -n --arg ip "$IP_WORKER" '{mode: "containers", web: {origin: "http://lab-app:3000", published_port: 3000},
       worker: {location: "remote", host: "lab-worker", ip: $ip, ssh_user: "labops", api_host: "lab-app", redis_tls: true, tls_source: "ca"}}')
@@ -351,11 +373,11 @@ plan_json() {
   db_password=$(cat "$RUN/db-root.pw")
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
   jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
-     --arg token "$(app cat secrets/.wizard-token 2>/dev/null)" \
+     --arg token "$(wiz cat secrets/.wizard-token 2>/dev/null)" --arg wizard_url "http://$([ -n "$CORE" ] && echo lab-pilot || echo lab-app):8080" \
      --arg drive "$(case "$SCEN" in faults|upgrade|worker) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
-    scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: "http://lab-app:8080", wizard_token: $token,
+    scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: $wizard_url, wizard_token: $token,
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then $web_url else "https://lab-web" end),
     plan: ({server: {host: $db_host, port: 5432, user: $db_user, password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
@@ -378,6 +400,27 @@ worker_server_checked() {
      rm -f /tmp/worker-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and (.podman | length > 0)" >/dev/null'
   check "wizard : le mot de passe n'est resté nulle part (ni fichier, ni programme askpass)" app sh -c \
     'left=$(ls -A secrets | grep -E "^\.(ssh-password|askpass)" || true); [ -z "$left" ] && echo "aucun fichier de mot de passe"'
+}
+
+# What the pilot keeps and what it sent: lab-app runs BornToShare by itself
+checks_core_pilot() {
+  check "serveur distant : installation reçue sur lab-app (/opt/borntoshare/install)" app sh -c 'ls .env Makefile scripts/deploy.sh >/dev/null && grep "^B2S_CORE_LOCATION=" .env'
+  check "serveur distant : lab-pilot ne garde aucun mot de passe des comptes" pilot sh -c 'left=$(ls secrets/b2s_* 2>/dev/null); [ -z "$left" ] && echo "aucun" || { echo "$left"; exit 1; }'
+  check "serveur distant : aucun service BornToShare sur lab-pilot" pilot sh -c '! systemctl list-units "b2s-*" --no-legend | grep -q . && echo "aucun"'
+  check "serveur distant : journal de l'installation sur lab-pilot, déploiement sur lab-app" sh -c \
+    "podman exec $P-pilot grep -c 'déploiement |' /var/log/borntoshare/wizard/install.log && podman exec $P-app test -s /var/log/borntoshare/deploy.log && echo 'deploy.log présent sur lab-app'"
+  check "serveur distant : rapport d'installation écrit par lab-app" pilot sh -c 'grep -m1 "Serveur BornToShare" /var/log/borntoshare/wizard/install-report.md'
+}
+
+# « Vérifier le serveur BornToShare » from lab-pilot: the password of lab-app typed once (a file of the run)
+core_server_checked() {
+  local body
+  body=$(jq -n --rawfile pw "$RUN/core.pw" '{host: "lab-app", user: "labops", password: ($pw | rtrimstr("\n"))}')
+  printf '%s' "$body" | podman exec -i -w /srv/borntoshare "$P-pilot" sh -c 'umask 077; cat > /tmp/core-check.json'
+  check "wizard : à l'écoute (lab-pilot)" pilot sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
+  check "wizard : « Vérifier le serveur BornToShare » avec le mot de passe, une fois" pilot sh -c \
+    'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/core-check.json http://127.0.0.1:8080/api/core/check);
+     rm -f /tmp/core-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\"" >/dev/null'
 }
 
 # The first start (/setup) played by the controller after the first sign-in: not for the scenarios that break or
@@ -790,13 +833,13 @@ offline_bundle() {
 down() {
   setup_scenario "$1"
   RUN="$(cat "$CACHE/current-$SCEN" 2>/dev/null || true)"
-  podman rm -f -t 5 "$P-app" "$P-web" "$P-worker" "$P-db" >/dev/null 2>&1 || true
+  podman rm -f -t 5 "$P-app" "$P-web" "$P-worker" "$P-pilot" "$P-db" >/dev/null 2>&1 || true
   podman network rm -f "$NET" >/dev/null 2>&1 || true
   if [ -n "$RUN" ] && [ -d "$RUN" ]; then
     # The nested storage and the copy of the code are large; the passwords and the key of the run go with them
     # (from inside the user namespace of rootless Podman; as root, directly)
     if [ "$(id -u)" = 0 ]; then rm -rf "$RUN/storage" "$RUN/repo"; else podman unshare rm -rf "$RUN/storage" "$RUN/repo"; fi
-    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/worker.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
+    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/worker.pw" "$RUN/core.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
   fi
 }
 
@@ -821,14 +864,17 @@ run_scenario() {
   local t0=$SECONDS
   up "$SCEN"
   # The wizard, the way the documentation says (make wizard), on the simulated host
-  check "wizard : make wizard sur lab-app" app make wizard
+  check "wizard : make wizard sur $([ -n "$CORE" ] && echo lab-pilot || echo lab-app)" wiz make wizard
   [ "$SCEN" = faults ] && faults_before_install
   [ -n "$WORKER" ] && worker_server_checked
+  [ -n "$CORE" ] && core_server_checked
   (umask 077; plan_json > "$RUN/run.json")
   say "$SCEN : installation par le wizard, déploiement, parcours (contrôleur Playwright)"
   podman run --rm --network "$NET" -v "$LAB:/lab:ro,z" -v "$RUN:/run-dir:z" --entrypoint python3 "$CONTROLLER_IMAGE" \
     /lab/controller.py /run-dir/run.json /run-dir/steps.json || true
   say "$SCEN : contrôles depuis les hôtes"
+  # The server of BornToShare holds the installation sent by lab-pilot (scripts/remote/push-install.sh)
+  [ -n "$CORE" ] && { APP_DIR=/opt/borntoshare/install; checks_core_pilot; }
   first_setup_played && check "premier démarrage : zone enregistrée en base" db_setup_done
   if [ "$TOPO" = offline ]; then
     checks_offline
