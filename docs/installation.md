@@ -224,7 +224,12 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    hybride) ou Python 3.12+ et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
    le type d'installation choisi.
 3. **Prérequis** : ce que ce serveur (et l'annexe, et le serveur du worker) offre pour cette façon d'installer ; un point rouge bloque, un
-   orange se règle pendant le déploiement. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
+   orange se règle pendant le déploiement.
+   Mémoire et processeurs de chaque serveur, comparés à ce qu'il portera. **Vérifier l'accès à l'annuaire**
+   (facultatif) : le contrôleur de domaine (le nom de son certificat LDAPS) et les serveurs de fichiers, vus de ce
+   serveur (la connexion des utilisateurs : nom résolu, LDAPS 636) et du serveur du worker (LDAPS, Kerberos 88, écart
+   d'heure avec le contrôleur, SMB 445 et WinRM 5985 des serveurs de fichiers) ; en orange ce qui manque, sans bloquer :
+   l'annuaire se déclare au premier démarrage. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
    à copier : vérifiée sur l'annexe par `install-web.sh`).
 
    ![Prérequis : ce que le serveur offre](img/wizard-prerequis.png)

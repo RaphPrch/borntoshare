@@ -6,7 +6,7 @@ import hmac
 import logging
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -209,6 +209,20 @@ def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[
                 pass
         time.sleep(0.5)
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
+
+
+class DirectoryCheck(BaseModel):
+    """The directory and the file servers to reach, from this server and from the server of a remote worker."""
+    dc: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    servers: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")]] = Field(default_factory=list, max_length=20)
+    worker_host: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    worker_user: Optional[str] = Field(default=None, pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+
+
+@app.post("/api/directory/check")
+def check_directory(check: DirectoryCheck) -> dict[str, Any]:
+    """« Vérifier l'accès à l'annuaire »: scripts/ad-check.sh here, and on the worker server through SSH (its key)."""
+    return _ask_host("ad-check", check.model_dump(exclude_none=True), check.worker_user or "nobody", None)
 
 
 class WorkerServer(BaseModel):

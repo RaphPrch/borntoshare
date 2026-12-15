@@ -630,3 +630,30 @@ def test_nothing_of_the_wizard_is_kept_by_the_browser():
     assert client.get("/static/app.js").headers["cache-control"] == "no-store"
     assert client.get("/api/defaults").headers["cache-control"] == "no-store"
     assert TestClient(app).get("/").headers["cache-control"] == "no-store"
+
+
+def test_the_directory_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:  # scripts/after-wizard.sh: scripts/ad-check.sh here, and on the worker server
+        for _ in range(100):
+            request = tmp_path / ".ad-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                request.unlink()
+                (tmp_path / ".ad-check.json").write_text('{"here": {"dc": {"name": "ad01", "ldaps": true}}, "worker": null}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    body = {"dc": "AD01.corp.local", "servers": ["FILER01.corp.local"], "worker_host": "worker01", "worker_user": "b2s-deploy"}
+    response = client.post("/api/directory/check", json=body)
+    assert response.status_code == 200 and response.json()["here"]["dc"]["ldaps"] is True
+    assert seen == body and not (tmp_path / ".ssh-password").exists()
+    assert client.post("/api/directory/check", json={"dc": "ad01;id"}).status_code == 422
+    assert client.post("/api/directory/check", json={"dc": "ad01", "servers": ["a b"]}).status_code == 422

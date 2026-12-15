@@ -101,6 +101,15 @@
           <header><h2>Prérequis</h2><p class="lead">Ce que ce serveur offre (<span id="p_when"></span>). Un point rouge bloque la suite ; un orange se règle pendant le déploiement.</p></header>
           <div class="list" id="p_list"></div>
           <div class="inline"><button type="button" class="btn is-sm" id="p_reload">Relire</button><span class="hint" id="p_reload_hint">Après une correction sur le serveur : Relire.</span></div>
+          <div class="panel" id="p_ad">
+            <span class="label">Annuaire et serveurs de fichiers <small>facultatif</small></span>
+            <div class="grid g-2">
+              <label class="fl"><span>Contrôleur de domaine <small>le nom de son certificat LDAPS</small></span><input id="d_dc" placeholder="AD01.corp.local" spellcheck="false" /></label>
+              <label class="fl"><span>Serveurs de fichiers <small>séparés par des virgules</small></span><input id="d_servers" placeholder="FILER01.corp.local, DFS01.corp.local" spellcheck="false" /></label>
+            </div>
+            <div class="inline"><button type="button" class="btn is-sm" id="d_check">Vérifier l’accès à l’annuaire</button><span class="hint" id="d_hint">Depuis ce serveur (connexion des utilisateurs) et depuis le serveur du worker. Rien n’est enregistré : l’annuaire se déclare au premier démarrage.</span></div>
+            <div class="list" id="d_list" hidden></div>
+          </div>
         </section>
 
         <!-- PostgreSQL -->

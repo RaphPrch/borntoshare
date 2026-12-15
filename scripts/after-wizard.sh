@@ -104,6 +104,24 @@ for k in ("host", "user", "mode", "api"):
       > "$DIR/.worker-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.worker-check.json.tmp" "$DIR/.worker-check.json" && log_check "vérification du serveur du worker" "$DIR/.worker-check.json"
   fi
+  # « Vérifier l'accès à l'annuaire »: from this server, and from the worker server over SSH (scripts/ad-check.sh)
+  if [ -f "$DIR/.ad-check.request" ]; then
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+print(r.get("dc", "")); print(" ".join(r.get("servers", []))); print(r.get("worker_host", "")); print(r.get("worker_user", ""))' "$DIR/.ad-check.request" 2>/dev/null)
+    rm -f "$DIR/.ad-check.request"
+    # shellcheck disable=SC2086
+    here=$(scripts/ad-check.sh "${request[0]:-}" ${request[1]:-} 2>/dev/null || echo '{"error": "vérification impossible"}')
+    worker='null'
+    if [ -n "${request[2]:-}" ] && [ -n "${request[3]:-}" ]; then
+      mapfile -t options < <(b2s_ssh_options)
+      # shellcheck disable=SC2086
+      worker=$(ssh "${options[@]}" "${request[3]}@${request[2]}" "bash -s -- ${request[0]:-} ${request[1]:-}" < scripts/ad-check.sh 2>/dev/null) || worker=""
+      [ -n "$worker" ] || worker='{"error": "serveur du worker injoignable par SSH : « Vérifier le serveur du worker » en premier"}'
+    fi
+    printf '{"here": %s, "worker": %s}\n' "$here" "$worker" > "$DIR/.ad-check.json.tmp" && mv "$DIR/.ad-check.json.tmp" "$DIR/.ad-check.json"
+    b2s_log "vérification de l'annuaire (${request[0]:-}) depuis ce serveur${request[2]:+ et depuis ${request[2]}}"
+  fi
   sleep 2
 done
 

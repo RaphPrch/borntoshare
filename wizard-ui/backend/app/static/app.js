@@ -414,6 +414,51 @@ $("n_check").addEventListener("click", async () => {
   } catch (e) { toast(e.message); }
   finally { busy($("n_check"), false); }
 });
+/* ---------- The directory and the file servers, reached from each server (scripts/ad-check.sh) ---------- */
+// Orange when something is missing: the installation may go on (the directory is declared at the first start), the
+// administrator knows what to fix
+function adRows(side, label, worker) {
+  const out = [];
+  const add = (l, why, found, level) => out.push({ label: `${l} (${label})`, why, found, level });
+  if (!side || side.error) { add("Annuaire", "lecture depuis ce serveur", side?.error || "pas de réponse", "warn"); return out; }
+  const dc = side.dc;
+  if (dc) {
+    add("Nom du contrôleur", `${dc.name} résolu sur ${side.host}`, dc.address || "inconnu (DNS ou /etc/hosts) : le certificat LDAPS porte ce nom", dc.address ? "ok" : "warn");
+    if (dc.address) {
+      add("LDAPS (636)", worker ? "lecture et écriture de l’annuaire" : "connexion des utilisateurs de l’annuaire", dc.ldaps ? "ouvert" : "fermé (pare-feu)", dc.ldaps ? "ok" : "warn");
+      if (worker) {
+        add("Kerberos (88)", "WinRM et SMB vers les serveurs Windows", dc.kerberos ? "ouvert" : "fermé (pare-feu)", dc.kerberos ? "ok" : "warn");
+        const skew = dc.skew_seconds;
+        add("Écart d’heure avec le contrôleur", "Kerberos refuse plus de 5 minutes", skew === null ? "non lu (WinRM 5985 du contrôleur fermé)" : `${Math.abs(skew)} s`, skew === null ? "warn" : Math.abs(skew) > 240 ? "warn" : "ok");
+      }
+    }
+  }
+  if (worker) for (const s of side.servers || []) {
+    if (!s.address) { add(`Serveur ${s.name}`, "nom résolu", "inconnu (DNS ou /etc/hosts)", "warn"); continue; }
+    add(`Serveur ${s.name}`, `${s.address} : SMB (445) et WinRM (5985)`, `SMB ${s.smb ? "ouvert" : "fermé"}, WinRM ${s.winrm ? "ouvert" : "fermé"}`, s.smb && s.winrm ? "ok" : "warn");
+  }
+  return out;
+}
+function renderAdCheck() {
+  const r = state.adCheck;
+  $("d_list").hidden = !r;
+  if (!r) return;
+  const rows = adRows(r.here, "ce serveur", !remoteWorker()).concat(remoteWorker() ? adRows(r.worker, "worker", true) : []);
+  $("d_list").innerHTML = rows.map((c) => `<div class="row"><span class="dot is-${c.level}"></span><span class="grow"><b>${escape(c.label)}</b><small>${escape(c.why)}</small></span><span class="mono">${escape(c.found)}</span></div>`).join("");
+}
+["d_dc", "d_servers"].forEach((id) => $(id).addEventListener("input", () => { state.adCheck = null; renderAdCheck(); }));
+$("d_check").addEventListener("click", async () => {
+  if (!HOST.test(val("d_dc"))) return toast("Donner d’abord le nom du contrôleur de domaine.");
+  const servers = val("d_servers").split(/[,\s]+/).filter(Boolean);
+  if (servers.some((s) => !HOST.test(s))) return toast("Serveurs de fichiers : des noms ou des adresses, séparés par des virgules.");
+  busy($("d_check"), true, "Vérification…");
+  try {
+    state.adCheck = await api("/api/directory/check", { dc: val("d_dc"), servers,
+      ...(remoteWorker() && state.workerCheck?.reachable ? { worker_host: val("k_host"), worker_user: val("k_user") } : {}) });
+    renderAdCheck();
+  } catch (e) { toast(e.message); }
+  finally { busy($("d_check"), false); }
+});
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -656,7 +701,7 @@ function refreshReady() {
 
 function refreshStep(id) {
   if (id === "placement") renderPlacement();
-  if (id === "prereq") { renderPlacement(); renderPrereqs(); }
+  if (id === "prereq") { renderPlacement(); renderPrereqs(); renderAdCheck(); }
   if (id === "bases") { refreshBases(); refreshModules(); }
   if (id === "web") refreshWeb();
   if (id === "network") { refreshNetwork(); refreshWorkerNetwork(); }
