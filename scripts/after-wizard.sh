@@ -29,9 +29,13 @@ MAX_AGE="${B2S_WIZARD_MAX_AGE:-$(sed -n 's/^B2S_WIZARD_MAX_AGE=//p' .env 2>/dev/
 MAX_AGE="${MAX_AGE:-86400}"
 [[ "$MAX_AGE" =~ ^[0-9]+$ ]] || MAX_AGE=86400
 
+# The token of the wizard this watcher follows: removed when it stops, and only that one (a make wizard run again in the
+# meantime has written its own, which its own watcher follows)
+OWN_TOKEN=$(cat "$DIR/.wizard-token" 2>/dev/null || true)
+own_token_removed() { [ "$(cat "$DIR/.wizard-token" 2>/dev/null || true)" = "$OWN_TOKEN" ] && rm -f "$DIR/.wizard-token"; return 0; }
 # One watcher at a time (make wizard run twice)
 exec 9> "$DIR/.after-wizard.lock"
-flock -n 9 || exit 0
+flock -w 60 9 || exit 0   # the watcher of a wizard just stopped ends within seconds
 # The journal of this installation: what was checked, received and deployed (never a password)
 b2s_log_open wizard/install
 b2s_log "== installateur démarré sur $(hostname -f 2>/dev/null || hostname), $(if [ -n "${B2S_WIZARD_PID:-}" ]; then echo "sans conteneur, processus $B2S_WIZARD_PID"; else echo "conteneur $CONTAINER"; fi)"
@@ -63,7 +67,8 @@ stop_wizard() {
   wizard_log_saved
   b2s_log "== installateur arrêté"
   scripts/wizard-firewall.sh close
-  rm -f "$DIR/.wizard-token" "$DIR/.ssh-password" "$DIR/.wizard-draft.json"   # its links and its draft go with it; a password never left behind
+  own_token_removed
+  rm -f "$DIR/.ssh-password" "$DIR/.wizard-draft.json"   # its links and its draft go with it; a password never left behind
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
 }
@@ -72,7 +77,7 @@ rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-p
 # Wait for the installation (the wizard may stay open for a long time, MAX_AGE at most)
 STARTED=$SECONDS
 until [ -f "$DIR/.installed" ]; do
-  running || { b2s_log "== installateur arrêté sans installation"; scripts/wizard-firewall.sh close; rm -f "$DIR/.wizard-token"; exit 0; }
+  running || { b2s_log "== installateur arrêté sans installation"; scripts/wizard-firewall.sh close; own_token_removed; exit 0; }
   if [ $((SECONDS - STARTED)) -ge "$MAX_AGE" ]; then
     echo "$(date -Is) wizard arrêté : aucune installation en $((MAX_AGE / 3600)) h ($MAX_AGE s) ; make wizard pour un nouveau lien"
     stop_wizard
