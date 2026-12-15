@@ -222,3 +222,9 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 12px 18px; border-radius: 10px; background: var(--bad); color: #fff; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 10; }
 .toast[data-kind="ok"] { background: var(--dark); }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .mode { transition: none; } }
+
+/* FR | EN */
+.lang { display: inline-flex; gap: 2px; margin-left: auto; }
+.lang button { padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: none; font: 600 12px var(--font); color: inherit; opacity: .65; cursor: pointer; }
+.lang button.is-on { opacity: 1; border-color: currentColor; }
+.win__bar .lang { color: var(--dark-muted); margin-left: 12px; }

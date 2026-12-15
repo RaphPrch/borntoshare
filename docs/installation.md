@@ -288,6 +288,9 @@ test.
 
    ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 
+**Langue** : le wizard est en français ou en anglais (FR | EN dans sa barre, retenu par le navigateur ; par défaut
+la langue du navigateur). Les messages techniques renvoyés par le serveur (PostgreSQL, SSH) restent en français.
+
 **Recharger la page** reprend la saisie là où elle en était : le serveur garde un brouillon des champs
 (`secrets/.wizard-draft.json`, 0600, effacé à l'arrêt du wizard), jamais un mot de passe ; les vérifications
 (annexe, worker, annuaire) se refont, sans mot de passe puisque la clé est déjà posée.
