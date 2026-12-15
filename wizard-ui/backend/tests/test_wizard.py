@@ -758,3 +758,34 @@ def test_the_5s_module_on_another_server_writes_its_lines():
     assert dict(deploy_plan.env_lines(plan))["B2S_FIVES_LOCATION"] == "local"
     with pytest.raises(deploy_plan.PlanError):
         deploy_plan.validate_fives_server({**server, "ssh_user": "root"}, True)
+
+
+def test_the_database_is_reached_without_any_account():
+    import socket
+    import threading
+
+    def serve(answer: bytes):
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+
+        def run():
+            conn, _ = srv.accept()
+            conn.recv(8)
+            conn.sendall(answer)
+            conn.close()
+            srv.close()
+        threading.Thread(target=run, daemon=True).start()
+        return srv.getsockname()[1]
+
+    postgres = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"N")}).json()
+    assert postgres["reachable"] and postgres["postgres"] and postgres["tls"] is False
+    other = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"H")}).json()
+    assert other["reachable"] and not other["postgres"] and "PostgreSQL" in other["error"]
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    port = closed.getsockname()[1]
+    closed.close()
+    refused = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": port}).json()
+    assert not refused["reachable"] and "fermé" in refused["error"]
+    assert client.post("/api/db/reach", json={"host": "db;id", "port": 5432}).status_code == 422

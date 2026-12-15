@@ -228,3 +228,5 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .lang button { padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: none; font: 600 12px var(--font); color: inherit; opacity: .65; cursor: pointer; }
 .lang button.is-on { opacity: 1; border-color: currentColor; }
 .win__bar .lang { color: var(--dark-muted); margin-left: 12px; }
+#s_reach_note.is-ok { color: var(--ok-text); font-weight: 600; }
+#s_reach_note.is-bad { color: var(--bad); font-weight: 600; }

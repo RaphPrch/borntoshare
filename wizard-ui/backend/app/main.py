@@ -259,6 +259,43 @@ class Resolve(BaseModel):
     host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 
 
+class DatabaseReach(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    port: int = Field(default=5432, ge=1, le=65535)
+
+
+@app.post("/api/db/reach")
+def database_reach(target: DatabaseReach) -> dict[str, Any]:
+    """« Tester l'accès » of the placement: the server of PostgreSQL reached from here, without any account. The name
+    resolved, the port open, and a PostgreSQL answering there: its answer to an SSLRequest is one byte, S or N, that no
+    other service gives. Nothing is sent but these 8 bytes."""
+    import socket
+    import struct
+    import time
+
+    try:
+        address = socket.getaddrinfo(target.host, target.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+    except OSError:
+        return {"host": target.host, "address": None, "reachable": False, "postgres": False, "latency_ms": None,
+                "error": "nom inconnu de ce serveur (DNS ou /etc/hosts)"}
+    started = time.monotonic()
+    try:
+        with socket.create_connection((address, target.port), timeout=5) as sock:
+            latency = round((time.monotonic() - started) * 1000)
+            sock.settimeout(5)
+            sock.sendall(struct.pack("!ii", 8, 80877103))
+            answer = sock.recv(1)
+    except socket.timeout:
+        return {"host": target.host, "address": address, "reachable": False, "postgres": False, "latency_ms": None,
+                "error": f"pas de réponse sur {target.port} (pare-feu, ou serveur arrêté)"}
+    except OSError as exc:
+        reason = "port fermé (PostgreSQL arrêté, ou listen_addresses)" if isinstance(exc, ConnectionRefusedError) else str(exc)[:200]
+        return {"host": target.host, "address": address, "reachable": False, "postgres": False, "latency_ms": None, "error": reason}
+    postgres = answer in (b"S", b"N")
+    return {"host": target.host, "address": address, "reachable": True, "postgres": postgres, "latency_ms": latency,
+            "tls": answer == b"S", "error": "" if postgres else f"le port {target.port} répond, mais pas comme PostgreSQL"}
+
+
 @app.post("/api/resolve")
 def resolve(name: Resolve) -> dict[str, Any]:
     """The address of a server as the host finds it (its DNS, its /etc/hosts): the one SSH and the firewall use. The

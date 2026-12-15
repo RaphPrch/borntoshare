@@ -583,6 +583,25 @@ $("p_reload").addEventListener("click", async () => {
   finally { busy($("p_reload"), false); }
 });
 
+/* ---------- PostgreSQL reached from the placement, without any account ---------- */
+$("s_reach").addEventListener("click", async () => {
+  if (!HOST.test(val("s_host")) || !port("s_port")) return toast("Serveur PostgreSQL et port d’abord.");
+  busy($("s_reach"), true, "Test…");
+  const note = $("s_reach_note");
+  try {
+    const r = await api("/api/db/reach", { host: val("s_host"), port: Number($("s_port").value || 5432) });
+    note.className = r.postgres ? "is-ok" : "is-bad";
+    note.textContent = r.postgres
+      ? `PostgreSQL joignable : ${r.address}, ${r.latency_ms} ms${r.tls ? ", TLS proposé" : ""}`
+      : `Injoignable${r.address ? ` (${r.address})` : ""} : ${r.error}`;
+  } catch (e) { note.className = "is-bad"; note.textContent = e.message; }
+  finally { busy($("s_reach"), false); }
+});
+["s_host", "s_port"].forEach((id) => $(id).addEventListener("input", () => {
+  $("s_reach_note").className = "muted";
+  $("s_reach_note").textContent = "nom ou adresse IP ; son compte d’installation : étape Serveur PostgreSQL";
+}));
+
 /* ---------- PostgreSQL ---------- */
 function serverForm() { return { host: val("s_host"), port: Number($("s_port").value || 5432), user: val("s_user"), password: $("s_password").value }; }
 ["s_host", "s_port", "s_user", "s_password"].forEach((id) => $(id).addEventListener("input", () => { state.server = null; render(); }));
