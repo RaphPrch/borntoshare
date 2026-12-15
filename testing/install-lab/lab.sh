@@ -290,6 +290,8 @@ up() {
   # The simulated hosts in Podman get the product images from an archive, never from a build (no Internet there):
   # they are prebuilt images, as with the offline kit (scripts/images.sh is not run by make wizard nor make deploy)
   case "$TOPO" in containers|hybrid) echo "B2S_PREBUILT_IMAGES=1" >> "$RUN/repo/.env" ;; esac
+  # The annex of the lab accepts the key of the run only (no password): the wizard uses it (B2S_WEB_SSH_KEY)
+  [ "$TOPO" = hybrid ] && echo "B2S_WEB_SSH_KEY=/root/.ssh/lab_ed25519" >> "$RUN/repo/.env"
 
   if [ "$TOPO" = offline ]; then
     # Offline: the bundle only, on a host without Internet; installed as its documentation says (docs/hors-ligne.md)
@@ -403,7 +405,7 @@ plan_json() {
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
   jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
      --arg token "$(wiz cat secrets/.wizard-token 2>/dev/null)" --arg wizard_url "http://$([ -n "$CORE" ] && echo lab-pilot || echo lab-app):8080" \
-     --arg drive "$(case "$SCEN" in faults|upgrade|worker) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
+     --arg drive "$(case "$SCEN" in faults|upgrade|worker|worker-native|core|fives-remote) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: $wizard_url, wizard_token: $token,
@@ -420,13 +422,14 @@ plan_json() {
 # never a command line), the key of BornToShare and sudo installed with it, then what the server offers
 worker_server_checked() {
   local body
-  body=$(jq -n --rawfile pw "$RUN/worker.pw" '{host: "lab-worker", user: "labops", password: ($pw | rtrimstr("\n")), mode: "containers"}')
+  body=$(jq -n --rawfile pw "$RUN/worker.pw" --arg mode "$([ "$TOPO" = native ] && echo native || echo containers)" \
+    '{host: "lab-worker", user: "labops", password: ($pw | rtrimstr("\n")), mode: $mode}')
   printf '%s' "$body" | podman exec -i -w "$APP_DIR" "$P-app" sh -c 'umask 077; cat > /tmp/worker-check.json'
   # make wizard returns before the wizard listens: wait for it (401 without its token)
   check "wizard : à l'écoute" app sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
   check "wizard : « Vérifier le serveur du worker » avec le mot de passe, une fois" app sh -c \
     'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/worker-check.json http://127.0.0.1:8080/api/worker/check);
-     rm -f /tmp/worker-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and (.podman | length > 0)" >/dev/null'
+     rm -f /tmp/worker-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and ((.podman | length > 0) or (.python | length > 0))" >/dev/null'
   check "wizard : le mot de passe n'est resté nulle part (ni fichier, ni programme askpass)" app sh -c \
     'left=$(ls -A secrets | grep -E "^\.(ssh-password|askpass)" || true); [ -z "$left" ] && echo "aucun fichier de mot de passe"'
 }
