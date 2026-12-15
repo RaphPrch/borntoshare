@@ -61,6 +61,7 @@ running() {
 stop_wizard() {
   wizard_log_saved
   b2s_log "== installateur arrêté"
+  scripts/wizard-firewall.sh close
   rm -f "$DIR/.wizard-token" "$DIR/.ssh-password"   # its links stop working with it; a password never left behind
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
@@ -70,7 +71,7 @@ rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-p
 # Wait for the installation (the wizard may stay open for a long time, MAX_AGE at most)
 STARTED=$SECONDS
 until [ -f "$DIR/.installed" ]; do
-  running || { b2s_log "== installateur arrêté sans installation"; rm -f "$DIR/.wizard-token"; exit 0; }
+  running || { b2s_log "== installateur arrêté sans installation"; scripts/wizard-firewall.sh close; rm -f "$DIR/.wizard-token"; exit 0; }
   if [ $((SECONDS - STARTED)) -ge "$MAX_AGE" ]; then
     echo "$(date -Is) wizard arrêté : aucune installation en $((MAX_AGE / 3600)) h ($MAX_AGE s) ; make wizard pour un nouveau lien"
     stop_wizard

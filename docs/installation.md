@@ -182,8 +182,11 @@ nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier adminis
 de 24 h, le wizard s'arrête de lui-même et son lien ne sert plus (`B2S_WIZARD_MAX_AGE` en secondes dans `.env`) :
 relancer `make wizard`.
 
-Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Ce port n'est **pas** ouvert par BornToShare : l'ouvrir à la
-main le temps de l'installation, depuis le poste qui l'utilise, puis le refermer :
+Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Avec firewalld, `make wizard` (et donc `b2s-ctl setup`)
+**l'ouvre au seul poste de l'administrateur** : l'adresse d'où vient la session SSH qui le lance, ou celle donnée par
+`WIZARD_FROM=<adresse>`. La règle est temporaire (sans `--permanent`), notée dans `secrets/.wizard-firewall`, et
+retirée à l'arrêt du wizard (installation terminée, 24 h sans installation, `make wizard-down`). Sans adresse connue,
+sans root ni sudo sans mot de passe, rien n'est ouvert et la commande est affichée ; à la main :
 
 ```bash
 sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=<poste>/32 port port=8080 protocol=tcp accept'

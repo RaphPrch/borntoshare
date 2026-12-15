@@ -87,6 +87,7 @@ wizard: .env
 		B2S_WIZARD_PID="$$(cat secrets/.wizard.pid)" setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null; \
 	fi
 	@echo "Wizard started. Once the installation is done, the deployment follows by itself."
+	@scripts/wizard-firewall.sh open
 	@scripts/wizard-token.sh links
 
 # The wizard as a single executable (dist/b2s-wizard: no Python, no Podman to run it); WIZARD=binary make wizard uses it
@@ -101,6 +102,7 @@ wizard-down:
 	@if [ -f secrets/.wizard.pid ]; then kill "$$(cat secrets/.wizard.pid)" 2>/dev/null || true; fi
 	-podman-compose --profile wizard -f podman-compose.yml stop wizard-ui 2>/dev/null
 	@rm -f secrets/.wizard-token
+	@scripts/wizard-firewall.sh close
 
 # Lost password of a local account (ACCOUNT=admin by default): a temporary one, typed on the server, changed at the next sign-in
 reset-admin: .env
