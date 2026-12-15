@@ -211,6 +211,34 @@ def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
 
 
+@app.get("/api/draft")
+def get_draft() -> dict[str, Any]:
+    """The fields typed so far (secrets/.wizard-draft.json, 0600), for a reload of the page: never a password."""
+    import json
+
+    path = install.secrets_dir() / ".wizard-draft.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@app.post("/api/draft")
+def save_draft(draft: dict[str, Any]) -> dict[str, Any]:
+    """Kept by the server, removed when the wizard stops (scripts/after-wizard.sh). Its fields are values typed in
+    the page: never a password field, refused by name too."""
+    import json
+
+    fields = draft.get("fields") or {}
+    state = draft.get("state") or {}
+    if not isinstance(fields, dict) or not isinstance(state, dict) or len(fields) > 300:
+        raise HTTPException(status_code=422, detail="Brouillon invalide.")
+    fields = {str(k)[:40]: v for k, v in fields.items()
+              if isinstance(v, (str, bool)) and "password" not in str(k) and len(str(v)) <= 4000}
+    install._write_secret(".wizard-draft.json", json.dumps({"state": state, "fields": fields}))
+    return {"ok": True}
+
+
 class Resolve(BaseModel):
     host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 

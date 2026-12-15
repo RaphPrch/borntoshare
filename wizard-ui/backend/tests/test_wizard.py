@@ -679,3 +679,13 @@ def test_a_name_is_resolved_by_the_host(monkeypatch, tmp_path) -> None:
     threading.Thread(target=host).start()
     assert client.post("/api/resolve", json={"host": "front01.corp.local"}).json() == {"host": "front01.corp.local", "address": "192.0.2.30"}
     assert client.post("/api/resolve", json={"host": "front01;id"}).status_code == 422
+
+
+def test_the_draft_keeps_the_fields_but_never_a_password(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.get("/api/draft").json() == {}
+    body = {"state": {"mode": "native", "step": 3}, "fields": {"s_host": "pgsql", "k_tls": True, "s_password": "Secret-1", "u_password": "x"}}
+    assert client.post("/api/draft", json=body).status_code == 200
+    saved = tmp_path / ".wizard-draft.json"
+    assert oct(saved.stat().st_mode & 0o777) == "0o600" and "Secret-1" not in saved.read_text()
+    assert client.get("/api/draft").json() == {"state": {"mode": "native", "step": 3}, "fields": {"s_host": "pgsql", "k_tls": True}}

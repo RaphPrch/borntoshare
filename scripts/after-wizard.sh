@@ -63,7 +63,7 @@ stop_wizard() {
   wizard_log_saved
   b2s_log "== installateur arrêté"
   scripts/wizard-firewall.sh close
-  rm -f "$DIR/.wizard-token" "$DIR/.ssh-password"   # its links stop working with it; a password never left behind
+  rm -f "$DIR/.wizard-token" "$DIR/.ssh-password" "$DIR/.wizard-draft.json"   # its links and its draft go with it; a password never left behind
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
 }

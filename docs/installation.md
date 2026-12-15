@@ -288,6 +288,10 @@ test.
 
    ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 
+**Recharger la page** reprend la saisie là où elle en était : le serveur garde un brouillon des champs
+(`secrets/.wizard-draft.json`, 0600, effacé à l'arrêt du wizard), jamais un mot de passe ; les vérifications
+(annexe, worker, annuaire) se refont, sans mot de passe puisque la clé est déjà posée.
+
 **Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules,
 vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
 

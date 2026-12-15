@@ -870,4 +870,48 @@ function followDeploy() {
   } catch {
     /* empty fields: everything is typed */
   }
+  await restoreDraft();
 })();
+
+/* ---------- The draft: the fields typed so far, kept by the server for a reload of the page ---------- */
+// Never a password (no field of type password), never the result of a check (they are done again, with the key)
+const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "tlsSource", "step", "reached"];
+function draft() {
+  const fields = {};
+  $$("section input, section select, section textarea").forEach((el) => {
+    if (!el.id || el.type === "password") return;
+    fields[el.id] = el.type === "checkbox" ? el.checked : el.value;
+  });
+  return { state: Object.fromEntries(DRAFT_STATE.map((k) => [k, state[k]])), fields };
+}
+let draftTimer;
+function saveDraft() {
+  if (state.stage !== "s1" || !state.mode) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => api("/api/draft", draft()).catch(() => {}), 800);
+}
+async function restoreDraft() {
+  let d;
+  try { d = await api("/api/draft"); } catch { return; }
+  if (!d || !d.state || !d.state.mode) return;
+  for (const [id, value] of Object.entries(d.fields || {})) {
+    const el = $(id);
+    if (!el || el.type === "password") continue;
+    if (el.type === "checkbox") el.checked = !!value; else el.value = value;
+  }
+  for (const k of DRAFT_STATE) if (k in d.state) state[k] = d.state[k];
+  if (val("n_ip")) $("n_addr").textContent = `→ ${val("n_ip")}`;
+  if (val("k_ip")) $("k_addr").textContent = `→ ${val("k_ip")}`;
+  $("launcher").hidden = true;
+  $("wizard").hidden = false;
+  refreshAnalytics();
+  // Back where it was, or at the first step that a check must pass again
+  const list = steps();
+  let step = Math.min(state.step || 0, list.length - 1);
+  while (step > 0 && !canReach(step)) step -= 1;
+  state.reached = Math.min(state.reached || 0, list.length - 1);
+  go(step);
+  toast("Saisie reprise là où elle en était (les mots de passe et les vérifications sont à refaire).", "ok");
+}
+document.addEventListener("input", saveDraft);
+document.addEventListener("click", (e) => { if (e.target.closest("button")) saveDraft(); });

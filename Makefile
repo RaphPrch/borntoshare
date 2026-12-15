@@ -101,7 +101,7 @@ wizard-check:
 wizard-down:
 	@if [ -f secrets/.wizard.pid ]; then kill "$$(cat secrets/.wizard.pid)" 2>/dev/null || true; fi
 	-podman-compose --profile wizard -f podman-compose.yml stop wizard-ui 2>/dev/null
-	@rm -f secrets/.wizard-token
+	@rm -f secrets/.wizard-token secrets/.wizard-draft.json
 	@scripts/wizard-firewall.sh close
 
 # Lost password of a local account (ACCOUNT=admin by default): a temporary one, typed on the server, changed at the next sign-in
