@@ -264,6 +264,25 @@ as_root() {
   exit 3
 }
 
+# The journal of the installation on this server: /var/log/borntoshare/<NAME>.log, its directory made by root (sudo
+# without password) and given to the account that installs; else logs/<NAME>.log in the installation directory.
+#   b2s_log_open NAME     sets B2S_LOG (0640)           b2s_log TEXT…    one dated line
+# Nothing secret goes in it: the scripts never print a password, the links of the wizard are masked (b2s_log_masked)
+b2s_log_open() {
+  local file="/var/log/borntoshare/$1.log" dir owner
+  dir=$(dirname "$file"); owner="$(id -un):$(id -gn)"
+  if [ ! -w "$dir" ]; then
+    if [ "$(id -u)" = 0 ]; then install -d -m 0750 "$dir"
+    elif sudo -n true 2>/dev/null; then sudo -n install -d -m 0750 -o "${owner%:*}" -g "${owner#*:}" "$dir"; fi
+  fi
+  if [ -w "$dir" ] || { [ -e "$file" ] && [ -w "$file" ]; }; then B2S_LOG=$file
+  else B2S_LOG="$PWD/logs/$1.log"; install -d -m 0750 "$(dirname "$B2S_LOG")"; fi
+  touch "$B2S_LOG" && chmod 0640 "$B2S_LOG"
+}
+b2s_log() { [ -z "${B2S_LOG:-}" ] || printf '%s %s\n' "$(date -Is)" "$*" >> "$B2S_LOG"; }
+# A text into the journal with the token of a link of the wizard masked (its access log names it once)
+b2s_log_masked() { [ -z "${B2S_LOG:-}" ] || sed -E 's/(token=)[A-Za-z0-9]+/\1***/g' >> "$B2S_LOG"; }
+
 # Installation without container: the secrets are files of /etc/borntoshare/secrets (0400, user b2s)
 NATIVE_SECRETS=/etc/borntoshare/secrets
 

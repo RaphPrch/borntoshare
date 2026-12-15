@@ -29,6 +29,9 @@ SELINUX=$(getenforce 2>/dev/null || echo Disabled)
 HTTPD_NET=$(getsebool httpd_can_network_connect 2>/dev/null | awk '{print $3}')
 SUDO=$( [ "$(id -u)" = 0 ] && echo root || (sudo -n true 2>/dev/null && echo nopasswd) || echo password)
 DISK_GB=$(df -Pk . | awk 'NR==2 {printf "%d", $4/1024/1024}')
+# Memory (MB) and processors: the wizard compares them with what this server will carry
+MEM_MB=$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null)
+CPUS=$(nproc 2>/dev/null)
 port_free() { ! ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
 PORT_3000=$(port_free "$(grep -E '^FRONTEND_PUBLISHED_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 3000)" && echo free || echo used)
 PORT_443=$(port_free 443 && echo free || echo used)
@@ -56,7 +59,7 @@ SECRETS_OK=$( [ -w secrets ] && echo yes)
 # Its addresses: a database or an annex « elsewhere » that is in fact this server is recognised by the wizard
 ADDRESSES=$(hostname -I 2>/dev/null || true)
 
-export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB \
+export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
   PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES \
   KIT KIT_VERSION KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
 # The values go through the environment, never pasted into code
@@ -70,7 +73,7 @@ print(json.dumps({
     "python": e("PYTHON"), "python_bin": e("PYTHON_BIN"), "python_any": e("PYTHON_ANY"),
     "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "pg_client": e("PG_CLIENT"),
     "firewalld": e("FIREWALLD") or "inactive", "selinux": e("SELINUX"), "httpd_can_network_connect": e("HTTPD_NET"),
-    "sudo": e("SUDO"), "disk_free_gb": int(e("DISK_GB") or 0), "port_frontend": e("PORT_3000"), "port_443": e("PORT_443"),
+    "sudo": e("SUDO"), "disk_free_gb": int(e("DISK_GB") or 0), "memory_mb": int(e("MEM_MB") or 0), "cpus": int(e("CPUS") or 0), "port_frontend": e("PORT_3000"), "port_443": e("PORT_443"),
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",
     "ntp_synchronized": {"yes": True, "no": False}.get(e("NTP")),
     "internet": {"images": e("NET_IMAGES") == "yes", "pypi": e("NET_PYPI") == "yes", "npm": e("NET_NPM") == "yes"},

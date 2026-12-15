@@ -20,7 +20,7 @@ out = {"checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%
        # The address the name gives on this server: the one SSH tries, and the one of the firewall rules
        "address": e("ADDRESS")}
 if out["reachable"]:
-    out.update({"hostname": e("R_HOSTNAME"), "podman": e("R_PODMAN"), "python": e("R_PYTHON"), "kinit": e("R_KINIT") == "yes",
+    out.update({"hostname": e("R_HOSTNAME"), "memory_mb": int(e("R_MEM") or 0), "cpus": int(e("R_CPUS") or 0), "podman": e("R_PODMAN"), "python": e("R_PYTHON"), "kinit": e("R_KINIT") == "yes",
                 "sudo": e("R_SUDO"), "ntp_synchronized": e("R_NTP") == "yes", "port_8443": e("R_PORT"),
                 "firewalld": e("R_FIREWALLD") or "inactive", "api": e("R_API"), "addresses": e("R_ADDRESSES")})
 print(json.dumps(out))
@@ -41,6 +41,8 @@ mapfile -t OPTIONS < <(b2s_ssh_options)
 remote=$(ssh "${OPTIONS[@]}" "$USER_NAME@$HOST" "bash -s -- '$API'" 2>&1 <<'REMOTE'
 version_of() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
 echo "R_HOSTNAME=$(hostname -f 2>/dev/null || hostname)"
+echo "R_MEM=$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null)"
+echo "R_CPUS=$(nproc 2>/dev/null)"
 echo "R_PODMAN=$(command -v podman >/dev/null && version_of podman --version)"
 for py in python3.14 python3.13 python3.12 python3; do
   if command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then echo "R_PYTHON=$(version_of "$py" --version)"; break; fi
@@ -60,6 +62,6 @@ if [ $rc -ne 0 ] || ! grep -q '^R_DONE=yes$' <<<"$remote"; then
   fail "Connexion SSH à $USER_NAME@$HOST impossible : $(grep -v '^R_' <<<"$remote" | tail -1 | cut -c1-200)"
 fi
 while IFS='=' read -r name value; do
-  case "$name" in R_HOSTNAME|R_PODMAN|R_PYTHON|R_KINIT|R_SUDO|R_NTP|R_PORT|R_FIREWALLD|R_ADDRESSES|R_API) export "$name=$value" ;; esac
+  case "$name" in R_HOSTNAME|R_MEM|R_CPUS|R_PODMAN|R_PYTHON|R_KINIT|R_SUDO|R_NTP|R_PORT|R_FIREWALLD|R_ADDRESSES|R_API) export "$name=$value" ;; esac
 done < <(grep -E '^R_[A-Z0-9_]+=' <<<"$remote")
 REACHABLE=yes HOST="$HOST" USER_NAME="$USER_NAME" ERROR="" ADDRESS="$ADDRESS" answer

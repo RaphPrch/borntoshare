@@ -25,7 +25,7 @@ out = {"checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%
        # The address the name gives on this server: the one SSH tries, and the one of the firewall rules
        "address": e("ADDRESS")}
 if out["reachable"]:
-    out.update({"hostname": e("R_HOSTNAME"), "node": e("R_NODE"), "httpd": e("R_HTTPD"), "mod_ssl": e("R_MOD_SSL") == "yes",
+    out.update({"hostname": e("R_HOSTNAME"), "memory_mb": int(e("R_MEM") or 0), "cpus": int(e("R_CPUS") or 0), "node": e("R_NODE"), "httpd": e("R_HTTPD"), "mod_ssl": e("R_MOD_SSL") == "yes",
                 "sudo": e("R_SUDO"), "selinux": e("R_SELINUX") or "Disabled", "httpd_can_network_connect": e("R_HTTPD_NET"),
                 "firewalld": e("R_FIREWALLD") or "inactive", "port_443": e("R_PORT_443")})
     if e("NAME"):
@@ -63,6 +63,8 @@ remote=$(ssh "${OPTIONS[@]}" "$USER_NAME@$HOST" \
 version_of() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
 has() { command -v "$1" >/dev/null 2>&1; }
 echo "R_HOSTNAME=$(hostname -f 2>/dev/null || hostname)"
+echo "R_MEM=$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null)"
+echo "R_CPUS=$(nproc 2>/dev/null)"
 echo "R_NODE=$(has node && version_of node --version)"
 echo "R_HTTPD=$( (has httpd && version_of httpd -v) || ( [ -x /usr/sbin/httpd ] && version_of /usr/sbin/httpd -v) )"
 echo "R_MOD_SSL=$( [ -e /etc/httpd/conf.modules.d/00-ssl.conf ] && echo yes)"
@@ -100,7 +102,7 @@ if [ $rc -ne 0 ] || ! grep -q '^R_DONE=yes$' <<<"$remote"; then
   fail "Connexion SSH à $USER_NAME@$HOST impossible : $(grep -v '^R_' <<<"$remote" | tail -1 | cut -c1-200)"
 fi
 while IFS='=' read -r name value; do
-  case "$name" in R_HOSTNAME|R_NODE|R_HTTPD|R_MOD_SSL|R_SUDO|R_SELINUX|R_HTTPD_NET|R_FIREWALLD|R_PORT_443|R_CERT|R_KEY|R_PAIR|R_CERT_NAME|R_CERT_VALID|R_CERT_END|R_ADDRESSES|R_IP|R_API)
+  case "$name" in R_HOSTNAME|R_MEM|R_CPUS|R_NODE|R_HTTPD|R_MOD_SSL|R_SUDO|R_SELINUX|R_HTTPD_NET|R_FIREWALLD|R_PORT_443|R_CERT|R_KEY|R_PAIR|R_CERT_NAME|R_CERT_VALID|R_CERT_END|R_ADDRESSES|R_IP|R_API)
     export "$name=$value" ;; esac
 done < <(grep -E '^R_[A-Z0-9_]+=' <<<"$remote")
 REACHABLE=yes HOST="$HOST" USER_NAME="$USER_NAME" ERROR="" NAME="$NAME" ADDRESS="$ADDRESS" answer

@@ -31,6 +31,22 @@ MAX_AGE="${MAX_AGE:-86400}"
 # One watcher at a time (make wizard run twice)
 exec 9> "$DIR/.after-wizard.lock"
 flock -n 9 || exit 0
+# The journal of this installation: what was checked, received and deployed (never a password)
+b2s_log_open wizard/install
+b2s_log "== installateur démarré sur $(hostname -f 2>/dev/null || hostname), $(if [ -n "${B2S_WIZARD_PID:-}" ]; then echo "sans conteneur, processus $B2S_WIZARD_PID"; else echo "conteneur $CONTAINER"; fi)"
+# One line for the answer of a check: the server, the account, reachable or why not
+log_check() {  # label json
+  b2s_log "$1 : $(python3 -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+print("%s@%s%s : %s" % (d.get("user", "?"), d.get("host", "?"), " (" + d["address"] + ")" if d.get("address") else "",
+      "joint" if d.get("reachable") else "refusé, " + str(d.get("error", ""))[:200]))' "$2" 2>/dev/null || echo "réponse illisible")"
+}
+# The own journal of the wizard (requests, errors), its tokens masked, when it stops
+wizard_log_saved() {
+  b2s_log "== journal du wizard"
+  if [ -n "${B2S_WIZARD_PID:-}" ]; then b2s_log_masked < "$DIR/.wizard.log" 2>/dev/null || true
+  else podman logs "$CONTAINER" 2>&1 | b2s_log_masked || true; fi
+}
 
 # The status as JSON (python3: the texts of deploy.sh may hold quotes)
 status() {
@@ -43,6 +59,8 @@ running() {
   [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]
 }
 stop_wizard() {
+  wizard_log_saved
+  b2s_log "== installateur arrêté"
   rm -f "$DIR/.wizard-token" "$DIR/.ssh-password"   # its links stop working with it; a password never left behind
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
@@ -52,7 +70,7 @@ rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-p
 # Wait for the installation (the wizard may stay open for a long time, MAX_AGE at most)
 STARTED=$SECONDS
 until [ -f "$DIR/.installed" ]; do
-  running || { rm -f "$DIR/.wizard-token"; exit 0; }
+  running || { b2s_log "== installateur arrêté sans installation"; rm -f "$DIR/.wizard-token"; exit 0; }
   if [ $((SECONDS - STARTED)) -ge "$MAX_AGE" ]; then
     echo "$(date -Is) wizard arrêté : aucune installation en $((MAX_AGE / 3600)) h ($MAX_AGE s) ; make wizard pour un nouveau lien"
     stop_wizard
@@ -62,6 +80,7 @@ until [ -f "$DIR/.installed" ]; do
   if [ -f "$DIR/.host-check.request" ]; then
     rm -f "$DIR/.host-check.request"
     scripts/host-check.sh >/dev/null 2>&1 || true
+    b2s_log "prérequis de ce serveur relus"
   fi
   # « Vérifier l'annexe »: the key of the deployment is on this host, not in the container of the wizard
   if [ -f "$DIR/.annex-check.request" ]; then
@@ -72,7 +91,7 @@ for k in ("host", "user", "name", "cert", "cert_key", "ip", "api"):
     rm -f "$DIR/.annex-check.request"
     (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" "${request[4]:-}" \
       "${request[5]:-}" "${request[6]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
-      mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json"
+      mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json" && log_check "vérification de l'annexe" "$DIR/.annex-check.json"
   fi
   # « Vérifier le serveur du worker »: the same, for a worker on another server (scripts/worker/check-worker.sh)
   if [ -f "$DIR/.worker-check.request" ]; then
@@ -83,7 +102,7 @@ for k in ("host", "user", "mode", "api"):
     rm -f "$DIR/.worker-check.request"
     (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" \
       > "$DIR/.worker-check.json.tmp" 2>/dev/null) &&
-      mv "$DIR/.worker-check.json.tmp" "$DIR/.worker-check.json"
+      mv "$DIR/.worker-check.json.tmp" "$DIR/.worker-check.json" && log_check "vérification du serveur du worker" "$DIR/.worker-check.json"
   fi
   sleep 2
 done
@@ -104,15 +123,18 @@ for name, value in lines:
 open(".env", "w").write(env)
 PY
 
+b2s_log "installation reçue du wizard (bases, comptes, administrateur) : lignes de .env écrites, déploiement"
 status running "Déploiement"
 "$DEPLOY" 2>&1 | while IFS= read -r line; do
   printf '%s\n' "$line" >> "$DIR/.deploy.log"
+  b2s_log "déploiement | $line"
   case "$line" in
     PHASES:*) printf '%s' "${line#PHASES: }" > "$DIR/.deploy-phases"; status running "Déploiement" ;;
     [0-9]/[0-9]*|[0-9][0-9]/[0-9]*) status running "$line" ;;
   esac
 done
-if [ "${PIPESTATUS[0]}" -eq 0 ]; then status done "BornToShare est démarré"; else status failed "$(tail -1 "$DIR/.deploy.log")"; fi
+if [ "${PIPESTATUS[0]}" -eq 0 ]; then status done "BornToShare est démarré"; b2s_log "== déploiement terminé : BornToShare est démarré"
+else status failed "$(tail -1 "$DIR/.deploy.log")"; b2s_log "== déploiement arrêté : $(tail -1 "$DIR/.deploy.log")"; fi
 
 sleep "$STOP_AFTER"
 stop_wizard

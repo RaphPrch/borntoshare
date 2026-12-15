@@ -168,6 +168,27 @@ function valid(id) {
   }
 }
 
+/* ---------- Memory and processors of a server, for what it carries ---------- */
+// MB of memory and processors: [minimum, advised]. This server: auth, core, Redis (and the interface, the worker, the
+// 5S module when they stay here); the annex: httpd and Node.js; the worker server: the worker alone
+function sizing(role) {
+  if (role === "annex") return { mem: [512, 1024], cpus: [1, 1] };
+  if (role === "worker") return { mem: [1024, 2048], cpus: [1, 2] };
+  let mem = [2048, 4096];
+  if (!remoteWorker()) mem = [mem[0] + 512, mem[1] + 1024];
+  if (fivesOn()) mem = [mem[0] + 1024, mem[1] + 4096];
+  return { mem, cpus: [2, fivesOn() ? 4 : 2] };
+}
+const gb = (mb) => `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0).replace(".0", "")} Go`;
+function resources(add, role, found, suffix = "") {
+  if (!found || !found.memory_mb) return;
+  const need = sizing(role);
+  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
+  const m = found.memory_mb, c = found.cpus;
+  add(`Mémoire${suffix}`, `${what} : ${gb(need.mem[0])} au moins, ${gb(need.mem[1])} conseillés`, gb(m), m < need.mem[0] ? "bad" : m < need.mem[1] ? "warn" : "ok");
+  add(`Processeurs${suffix}`, `${need.cpus[0]} au moins, ${need.cpus[1]} conseillés`, String(c), c < need.cpus[0] ? "bad" : c < need.cpus[1] ? "warn" : "ok");
+}
+
 /* ---------- Prerequisites: what scripts/host-check.sh read, for the way chosen ---------- */
 function major(version) { return Number(String(version || "").split(".")[0]) || 0; }
 function prereqs() {
@@ -180,6 +201,7 @@ function prereqs() {
     return out;
   }
   add("Dossier des mots de passe", "les mots de passe générés y attendent le déploiement, lisibles par root seulement", h.secrets_writable ? "oui" : "non", h.secrets_writable ? "ok" : "bad");
+  resources(add, "main", h);
   if (h.ntp_synchronized !== undefined && h.ntp_synchronized !== null) {
     add("Heure synchronisée (NTP)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", h.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", h.ntp_synchronized ? "ok" : "warn");
   }
@@ -259,6 +281,7 @@ function annexPrereqs(add) {
   add("Connexion SSH à l’annexe", `${a.user}@${a.host} (${a.address}), avec la clé de BornToShare`, a.hostname || "joint", "ok");
   if (val("n_ip") && a.address && val("n_ip") !== a.address) add("Adresse de l’annexe", `${a.host} donne ${a.address} sur ce serveur`, `différente de ${val("n_ip")} : vérifier le nom ou l’adresse`, "warn");
   add("sudo sans mot de passe (annexe)", "le déploiement installe l’interface en root sur l’annexe", a.sudo === "nopasswd" ? "oui" : "mot de passe demandé", a.sudo === "nopasswd" ? "ok" : "bad");
+  resources(add, "annex", a, " (annexe)");
   const kitNode = state.host.offline && state.host.offline.node;
   if (kitNode) add("Node.js (annexe)", "celui du kit, envoyé avec l’interface", kitNode, "ok");
   else add("Node.js 26 ou plus (annexe)", "l’interface, en service systemd", a.node || "absent : dnf module install nodejs:26", major(a.node) >= 26 ? "ok" : "bad");
@@ -286,6 +309,7 @@ function workerPrereqs(add) {
   add("Connexion SSH au worker", `${w.user}@${w.host} (${w.address}), avec la clé de BornToShare`, w.hostname || "joint", "ok");
   if (val("k_ip") && w.address && val("k_ip") !== w.address) add("Adresse du worker", `${w.host} donne ${w.address} sur ce serveur`, `différente de ${val("k_ip")} : vérifier le nom ou l’adresse`, "warn");
   add("sudo sans mot de passe (worker)", "le déploiement y installe le worker en root", w.sudo === "nopasswd" ? "oui" : "mot de passe demandé", w.sudo === "nopasswd" ? "ok" : "bad");
+  resources(add, "worker", w, " (worker)");
   if (workerMode() === "containers") {
     add("Podman (worker)", "le conteneur du worker", w.podman || "absent : dnf install podman", w.podman ? "ok" : "bad");
   } else {

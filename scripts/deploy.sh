@@ -11,6 +11,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 TS=$(date +%Y%m%d-%H%M%S)
+# Its output in the journal of the deployments of this server too (/var/log/borntoshare/deploy.log)
+b2s_log_open deploy
+b2s_log "== make deploy ($(id -un))"
+exec > >(tee -a "$B2S_LOG") 2>&1
 MODE=$(deploy_mode)
 case "$MODE" in containers|hybrid|native) ;; *) echo "B2S_DEPLOY_MODE inconnu : $MODE (containers, hybrid, native)" >&2; exit 1 ;; esac
 WEB=""

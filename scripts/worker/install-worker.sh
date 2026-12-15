@@ -12,6 +12,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)" >&2; exit 1; }
+# What this script does here, in the journal of this server too (never a password: it prints none)
+install -d -m 0750 /var/log/borntoshare
+exec > >(tee -a /var/log/borntoshare/install-worker.log) 2>&1
+echo "== $(date -Is) install-worker ${*:-}"
 
 ETC=/etc/borntoshare-worker
 APP=/opt/borntoshare-worker
