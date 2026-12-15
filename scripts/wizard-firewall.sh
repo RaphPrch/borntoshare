@@ -19,12 +19,13 @@ case "${1:-}" in
   open)
     firewalld || exit 0
     from="${WIZARD_FROM:-${SSH_CONNECTION%% *}}"
-    if ! [[ "$from" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+    if ! [[ "$from" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ ]]; then
       echo "  (le port $PORT n'est pas ouvert : adresse de votre poste inconnue ; WIZARD_FROM=<adresse> make wizard, ou :"
       echo "   sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=<poste>/32 port port=$PORT protocol=tcp accept')"
       exit 0
     fi
-    rule="rule family=ipv4 source address=$from/32 port port=$PORT protocol=tcp accept"
+    [[ "$from" == */* ]] || from="$from/32"
+    rule="rule family=ipv4 source address=$from port port=$PORT protocol=tcp accept"
     root_ok || { echo "  (port $PORT à ouvrir en root : sudo firewall-cmd --add-rich-rule='$rule')"; exit 0; }
     as_root firewall-cmd -q --add-rich-rule="$rule" && printf '%s\n' "$rule" > "$STATE"
     echo "  port $PORT du wizard ouvert à $from seulement, jusqu'à son arrêt"
