@@ -657,3 +657,25 @@ def test_the_directory_check_goes_through_the_host(monkeypatch, tmp_path) -> Non
     assert seen == body and not (tmp_path / ".ssh-password").exists()
     assert client.post("/api/directory/check", json={"dc": "ad01;id"}).status_code == 422
     assert client.post("/api/directory/check", json={"dc": "ad01", "servers": ["a b"]}).status_code == 422
+
+
+def test_a_name_is_resolved_by_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+
+    def host() -> None:  # scripts/after-wizard.sh: getent on the host, not in the container of the wizard
+        for _ in range(100):
+            request = tmp_path / ".resolve.request"
+            if request.exists():
+                name = _json.loads(request.read_text())["host"]
+                request.unlink()
+                (tmp_path / ".resolve.json").write_text(_json.dumps({"host": name, "address": "192.0.2.30"}))
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    assert client.post("/api/resolve", json={"host": "front01.corp.local"}).json() == {"host": "front01.corp.local", "address": "192.0.2.30"}
+    assert client.post("/api/resolve", json={"host": "front01;id"}).status_code == 422

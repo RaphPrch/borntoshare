@@ -18,6 +18,7 @@
 #                        installs the key of the deployment with it, then removes it
 set -uo pipefail
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
 DIR=secrets
 CONTAINER="${B2S_WIZARD_CONTAINER:-wizard-ui}"   # tests: another container
 DEPLOY="${B2S_DEPLOY_CMD:-scripts/deploy.sh}"   # tests: another command
@@ -104,6 +105,16 @@ for k in ("host", "user", "mode", "api"):
     (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" \
       > "$DIR/.worker-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.worker-check.json.tmp" "$DIR/.worker-check.json" && log_check "vérification du serveur du worker" "$DIR/.worker-check.json"
+  fi
+  # The address of a server typed in the wizard, as this host resolves it
+  if [ -f "$DIR/.resolve.request" ]; then
+    name=$(python3 -c 'import json, re, sys
+h = str(json.load(open(sys.argv[1])).get("host", ""))
+print(h if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", h) else "")' "$DIR/.resolve.request" 2>/dev/null)
+    rm -f "$DIR/.resolve.request"
+    address=$( [ -n "$name" ] && getent ahostsv4 "$name" 2>/dev/null | awk 'NR == 1 {print $1}')
+    python3 -c 'import json, sys; print(json.dumps({"host": sys.argv[1], "address": sys.argv[2] or None}))' "$name" "$address" \
+      > "$DIR/.resolve.json.tmp" && mv "$DIR/.resolve.json.tmp" "$DIR/.resolve.json"
   fi
   # « Vérifier l'accès à l'annuaire »: from this server, and from the worker server over SSH (scripts/ad-check.sh)
   if [ -f "$DIR/.ad-check.request" ]; then

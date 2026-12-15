@@ -214,7 +214,9 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
 2. **Placement** : **où tourne chaque composant** (authentification, core et Redis, worker, interface web, bases
    PostgreSQL, et le module 5S quand la licence l'ouvre) ; ce serveur par défaut, plusieurs composants peuvent
    partager un même serveur. En hybride et sans conteneur, l'interface est publiée ici ou sur un **serveur annexe** :
-   son nom, son adresse IP, un compte SSH qui peut utiliser sudo et **son mot de passe, saisi une seule fois**.
+   **un seul champ « Serveur »** (son nom ou son adresse IP : un nom est résolu par ce serveur, et l'adresse trouvée,
+   celle des règles du pare-feu, s'affiche dessous), un compte SSH qui peut utiliser sudo et **son mot de passe, saisi
+   une seule fois**.
    « Vérifier l'annexe » s'y connecte avec ce mot de passe, y dépose la clé de BornToShare (faite sur ce serveur,
    `secrets/ssh/b2s_deploy_ed25519`) et, si ce compte doit taper son mot de passe pour sudo, ajoute
    `/etc/sudoers.d/b2s-deploy` (sudo sans mot de passe pour ce compte, contrôlé par `visudo`). Le mot de passe passe
@@ -222,7 +224,8 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
    offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
    (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
-   Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (nom, adresse IP, compte et mot de
+   Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
+   l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
    passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,
    hybride) ou Python 3.12+ et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
    le type d'installation choisi.

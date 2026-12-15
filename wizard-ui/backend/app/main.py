@@ -211,6 +211,17 @@ def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[
     raise HTTPException(status_code=504, detail="Le serveur n'a pas répondu : relancer l'installateur sur le serveur.")
 
 
+class Resolve(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+
+
+@app.post("/api/resolve")
+def resolve(name: Resolve) -> dict[str, Any]:
+    """The address of a server as the host finds it (its DNS, its /etc/hosts): the one SSH and the firewall use. The
+    wizard itself, in its container, could resolve it otherwise."""
+    return _ask_host("resolve", name.model_dump(), "nobody", None)
+
+
 class DirectoryCheck(BaseModel):
     """The directory and the file servers to reach, from this server and from the server of a remote worker."""
     dc: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")

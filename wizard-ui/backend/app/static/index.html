@@ -64,14 +64,13 @@
               <div class="tr"><span>Authentification, core, Redis</span><span>Ce serveur</span><span class="muted">toujours ensemble</span></div>
               <div class="tr"><span>Worker</span><span id="p_worker_seg" class="seg" role="group" aria-label="Serveur du worker"><button type="button" data-worker="local" class="is-on">Ce serveur</button><button type="button" data-worker="remote">Autre serveur</button></span><span class="muted">annuaire et serveurs de fichiers</span></div>
               <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
-              <div class="tr"><span>Bases PostgreSQL</span><span>Serveur PostgreSQL</span><span class="muted">ce serveur ou un autre : étape Serveur PostgreSQL</span></div>
+              <div class="tr"><span>Bases PostgreSQL</span><span class="where"><input id="s_host" placeholder="pgsql.corp.local" aria-label="Serveur PostgreSQL" spellcheck="false" /><input id="s_port" type="number" min="1" max="65535" value="5432" aria-label="Port" class="w-port" /></span><span class="muted">nom ou adresse IP ; son compte d’installation : étape Serveur PostgreSQL</span></div>
               <div class="tr" id="p_fives_row" hidden><span>Module 5S</span><span>Ce serveur</span><span class="muted">son inventaire peut aller sur le serveur de la base : étape Bases et comptes</span></div>
             </div></div>
           <div class="panel" id="p_annex" hidden>
             <span class="label">Le serveur web annexe</span>
             <div class="grid g-2">
-              <label class="fl"><span>Serveur annexe</span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /></label>
-              <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="n_ip" placeholder="10.0.0.21" spellcheck="false" /></label>
+              <label class="fl"><span>Serveur annexe <small>nom ou adresse IP</small></span><input id="n_host" placeholder="web01.corp.local" spellcheck="false" /><small class="hint" id="n_addr"></small><input id="n_ip" type="hidden" /></label>
             </div>
             <span class="label">Installer l’interface sur le serveur annexe</span>
             <span class="seg" role="group" aria-label="Méthode"><button type="button" data-push="ssh" class="is-on">Pousser par SSH</button><button type="button" data-push="bundle">Paquet à copier</button></span>
@@ -86,8 +85,7 @@
           <div class="panel" id="p_worker" hidden>
             <span class="label">Le serveur du worker</span>
             <div class="grid g-2">
-              <label class="fl"><span>Serveur du worker</span><input id="k_host" placeholder="worker01.corp.local" spellcheck="false" /></label>
-              <label class="fl"><span>Son adresse IP <small>pare-feu</small></span><input id="k_ip" placeholder="10.0.0.31" spellcheck="false" /></label>
+              <label class="fl"><span>Serveur du worker <small>nom ou adresse IP</small></span><input id="k_host" placeholder="worker01.corp.local" spellcheck="false" /><small class="hint" id="k_addr"></small><input id="k_ip" type="hidden" /></label>
               <label class="fl"><span>Compte SSH (qui peut utiliser sudo)</span><input id="k_user" value="b2s-deploy" spellcheck="false" /></label>
               <label class="fl"><span>Son mot de passe <small>une fois</small></span><span class="pw"><input id="k_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label>
             </div>
@@ -114,9 +112,7 @@
 
         <!-- PostgreSQL -->
         <section data-id="db" hidden>
-          <header><h2>Serveur PostgreSQL</h2><p class="lead">Un compte qui peut créer des bases et des comptes (postgres, ou un rôle CREATEDB CREATEROLE). Il sert à cette installation seulement, jamais écrit.</p></header>
-          <div class="grid g-host"><label class="fl"><span>Serveur</span><input id="s_host" placeholder="pgsql.corp.local" spellcheck="false" /></label>
-            <label class="fl"><span>Port</span><input id="s_port" type="number" min="1" max="65535" value="5432" /></label></div>
+          <header><h2>Serveur PostgreSQL</h2><p class="lead">Le serveur donné au placement (<span class="mono" id="s_where"></span>). Un compte qui peut créer des bases et des comptes (postgres, ou un rôle CREATEDB CREATEROLE). Il sert à cette installation seulement, jamais écrit.</p></header>
           <div class="grid g-2"><label class="fl">Compte administrateur<input id="s_user" value="postgres" spellcheck="false" /></label>
             <label class="fl">Mot de passe<span class="pw"><input id="s_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label></div>
           <div class="inline"><button type="button" class="btn" id="s_test">Tester la connexion</button><span class="hint">Obligatoire pour continuer.</span></div>

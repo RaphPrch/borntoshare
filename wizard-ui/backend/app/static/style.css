@@ -138,14 +138,17 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .g-host { grid-template-columns: 3fr 1fr; }
 .fl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
 .fl small { font: 500 11px var(--mono); color: var(--muted); }
-.fl input, .fl select, .fl textarea { min-height: 40px; width: 100%; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font: 400 14px var(--font); color: var(--ink); }
+.fl input, .fl select, .fl textarea, .tr .where input { min-height: 40px; width: 100%; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font: 400 14px var(--font); color: var(--ink); }
 .fl textarea { padding: 10px 12px; font: 400 13px var(--mono); resize: vertical; }
-.fl input:focus, .fl select:focus, .fl textarea:focus { outline: none; border-color: var(--accent-vivid); box-shadow: var(--ring); }
-.fl input.is-invalid { border-color: var(--bad); }
+.fl input:focus, .fl select:focus, .fl textarea:focus, .tr .where input:focus { outline: none; border-color: var(--accent-vivid); box-shadow: var(--ring); }
+.fl input.is-invalid, .tr .where input.is-invalid { border-color: var(--bad); }
 .pw { position: relative; display: block; }
 .pw input { padding-right: 40px; }
 .eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 6px; }
 .eye svg { width: 16px; height: 16px; }
+.tr .where { display: flex; gap: 8px; align-items: center; }
+.tr .where input { min-width: 0; flex: 1; }
+.tr .where .w-port { width: 96px; flex: none; }
 .cb { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
 
 /* Blocks */

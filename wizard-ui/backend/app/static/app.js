@@ -131,7 +131,7 @@ function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== 
 
 function valid(id) {
   switch (id) {
-    case "placement": return (!annex() || annexFields()) && (!remoteWorker() || workerFields());
+    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "prereq": return prereqs().every((c) => c.level !== "bad") && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
@@ -279,7 +279,7 @@ function annexPrereqs(add) {
     return;
   }
   add("Connexion SSH à l’annexe", `${a.user}@${a.host} (${a.address}), avec la clé de BornToShare`, a.hostname || "joint", "ok");
-  if (val("n_ip") && a.address && val("n_ip") !== a.address) add("Adresse de l’annexe", `${a.host} donne ${a.address} sur ce serveur`, `différente de ${val("n_ip")} : vérifier le nom ou l’adresse`, "warn");
+
   add("sudo sans mot de passe (annexe)", "le déploiement installe l’interface en root sur l’annexe", a.sudo === "nopasswd" ? "oui" : "mot de passe demandé", a.sudo === "nopasswd" ? "ok" : "bad");
   resources(add, "annex", a, " (annexe)");
   const kitNode = state.host.offline && state.host.offline.node;
@@ -307,7 +307,7 @@ function workerPrereqs(add) {
     return;
   }
   add("Connexion SSH au worker", `${w.user}@${w.host} (${w.address}), avec la clé de BornToShare`, w.hostname || "joint", "ok");
-  if (val("k_ip") && w.address && val("k_ip") !== w.address) add("Adresse du worker", `${w.host} donne ${w.address} sur ce serveur`, `différente de ${val("k_ip")} : vérifier le nom ou l’adresse`, "warn");
+
   add("sudo sans mot de passe (worker)", "le déploiement y installe le worker en root", w.sudo === "nopasswd" ? "oui" : "mot de passe demandé", w.sudo === "nopasswd" ? "ok" : "bad");
   resources(add, "worker", w, " (worker)");
   if (workerMode() === "containers") {
@@ -372,7 +372,7 @@ $("k_check").addEventListener("click", async () => {
   try {
     state.workerCheck = await api("/api/worker/check", { host: val("k_host"), user: val("k_user"), password: $("k_password").value || null, mode: workerMode() });
     if (state.workerCheck.reachable) $("k_password").value = "";
-    if (state.workerCheck.address && !val("k_ip")) $("k_ip").value = state.workerCheck.address;
+    if (state.workerCheck.address) setAddress("k", state.workerCheck.address);
     render();
     toast(state.workerCheck.reachable ? "Serveur du worker lu." : "Serveur du worker injoignable : voir la liste.", state.workerCheck.reachable ? "ok" : "error");
   } catch (e) { toast(e.message); }
@@ -408,7 +408,7 @@ $("n_check").addEventListener("click", async () => {
     // The password goes once, then leaves the page: the key of BornToShare does the rest
     state.annexCheck = await api("/api/annex/check", { host: val("n_host"), user: val("n_user"), password: $("n_password").value || null });
     if (state.annexCheck.reachable) $("n_password").value = "";
-    if (state.annexCheck.address && !val("n_ip")) $("n_ip").value = state.annexCheck.address;
+    if (state.annexCheck.address) setAddress("n", state.annexCheck.address);
     render();
     toast(state.annexCheck.reachable ? "Annexe lue." : "Annexe injoignable : voir la liste.", state.annexCheck.reachable ? "ok" : "error");
   } catch (e) { toast(e.message); }
@@ -459,6 +459,29 @@ $("d_check").addEventListener("click", async () => {
   } catch (e) { toast(e.message); }
   finally { busy($("d_check"), false); }
 });
+/* ---------- One field for a server: a name or an address; the address (firewall rules) found by this server ---------- */
+function setAddress(prefix, address, note) {
+  $(`${prefix}_ip`).value = address || "";
+  $(`${prefix}_addr`).textContent = address ? (note || `→ ${address}, vu de ce serveur`) : (note || "");
+  render();
+}
+let resolving = {};
+function resolveServer(prefix) {
+  const host = val(`${prefix}_host`);
+  clearTimeout(resolving[prefix]);
+  if (!host) return setAddress(prefix, "");
+  if (IP.test(host)) return setAddress(prefix, host, "adresse IP");
+  if (!HOST.test(host)) return setAddress(prefix, "", "un nom ou une adresse IP");
+  $(`${prefix}_addr`).textContent = "résolution…";
+  resolving[prefix] = setTimeout(async () => {
+    try {
+      const r = await api("/api/resolve", { host });
+      if (val(`${prefix}_host`) !== host) return;
+      setAddress(prefix, r.address, r.address ? undefined : "nom inconnu de ce serveur (DNS ou /etc/hosts) : donner son adresse IP");
+    } catch (e) { setAddress(prefix, "", e.message); }
+  }, 600);
+}
+["n", "k"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -703,6 +726,7 @@ function refreshStep(id) {
   if (id === "placement") renderPlacement();
   if (id === "prereq") { renderPlacement(); renderPrereqs(); renderAdCheck(); }
   if (id === "bases") { refreshBases(); refreshModules(); }
+  if (id === "db") $("s_where").textContent = `${val("s_host")}:${val("s_port") || 5432}`;
   if (id === "web") refreshWeb();
   if (id === "network") { refreshNetwork(); refreshWorkerNetwork(); }
   if (id === "modules") refreshModules();
@@ -832,6 +856,9 @@ function followDeploy() {
     const wk = dep.worker || {};
     state.worker = wk.location === "remote" ? "remote" : "local";
     $("k_host").value = wk.host || ""; $("k_ip").value = wk.ip || ""; $("k_user").value = wk.ssh_user || "b2s-deploy";
+    // The addresses of an earlier installation, shown under their field
+    if (val("n_ip")) $("n_addr").textContent = `→ ${val("n_ip")}`;
+    if (val("k_ip")) $("k_addr").textContent = `→ ${val("k_ip")}`;
     $("k_tls").checked = wk.redis_tls !== false; state.tlsSource = wk.tls_source === "pki" ? "pki" : "ca";
     $("k_ca").value = wk.ca_file || ""; $("k_agent_cert").value = wk.agent_cert || ""; $("k_agent_key").value = wk.agent_key || "";
     $("k_redis_cert").value = wk.redis_cert || ""; $("k_redis_key").value = wk.redis_key || "";
