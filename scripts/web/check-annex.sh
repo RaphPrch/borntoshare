@@ -1,16 +1,19 @@
 #!/bin/bash
 # The annex web server read from this server, as scripts/host-check.sh reads this one: what it offers to publish the
 # interface (Node.js 26+, httpd, mod_ssl, sudo without password for the SSH account, SELinux, firewalld, port 443).
-#   scripts/web/check-annex.sh <annex host> <SSH account> <key on this server>   → JSON on stdout
+#   scripts/web/check-annex.sh <annex host> <SSH account>   → JSON on stdout
 #     [<published name> <certificate> <its key> <IP of the annex> <this server, seen from the annex>]
 #   the second part (screen « Réseau entre serveurs »): certificate and key there, together, valid for the published
 #   name and not expired; the IP given is one of the annex; the annex resolves the name of this server.
-# SSH with the key of the deployment only (never a password), the same options as scripts/web/push-web.sh. Reads
-# only: installs nothing, changes nothing on the annex.
+# SSH with the key of the deployment (b2s_ssh_key), the same options as scripts/web/push-web.sh. With a password typed
+# in the wizard (secrets/.ssh-password), scripts/remote/ssh-setup.sh first installs that key on the account (and sudo
+# without password when needed); otherwise this script only reads: it changes nothing on the annex.
 set -uo pipefail
-HOST="${1:-}" USER_NAME="${2:-}" KEY="${3:-}"
-NAME="${4:-}" CERT="${5:-}" CERT_KEY="${6:-}" IP="${7:-}" API="${8:-}"
-KEY="${KEY/#\~/$HOME}"
+cd "$(dirname "$0")/../.."
+. scripts/lib.sh
+HOST="${1:-}" USER_NAME="${2:-}"
+NAME="${3:-}" CERT="${4:-}" CERT_KEY="${5:-}" IP="${6:-}" API="${7:-}"
+KEY="$(b2s_ssh_key)"
 
 # The answer, as JSON: the values go through the environment, never pasted into code
 answer() {
@@ -35,6 +38,9 @@ fail() { ERROR="$1" REACHABLE=no HOST="$HOST" USER_NAME="$USER_NAME" answer; exi
 [[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || fail "Nom ou adresse du serveur annexe invalide"
 [[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] && [ "$USER_NAME" != root ] || fail "Compte SSH invalide (root refusé)"
 command -v ssh >/dev/null || fail "Client SSH absent sur ce serveur (dnf install openssh-clients)"
+# The access, from the password typed once (then removed), or the key already there
+setup=$(scripts/remote/ssh-setup.sh "$HOST" "$USER_NAME")
+[[ "$setup" == ok* ]] || fail "${setup#error }"
 [ -f "$KEY" ] || fail "Clé SSH $KEY introuvable sur ce serveur"
 # The second part: only checked values reach the command line of the annex
 if [ -n "$NAME" ]; then
@@ -47,7 +53,8 @@ if [ -n "$NAME" ]; then
 fi
 
 # On the annex: KEY=VALUE lines only
-remote=$(ssh -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$USER_NAME@$HOST" \
+mapfile -t OPTIONS < <(b2s_ssh_options)
+remote=$(ssh "${OPTIONS[@]}" "$USER_NAME@$HOST" \
   "bash -s -- '$NAME' '$CERT' '$CERT_KEY' '$IP' '$API'" 2>&1 <<'REMOTE'
 version_of() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
 has() { command -v "$1" >/dev/null 2>&1; }

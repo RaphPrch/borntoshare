@@ -7,6 +7,16 @@ env_value() {
   printf '%s' "${value:-${2:-}}"
 }
 
+# The SSH key of the deployment to the other servers (the annex web server): made on this server and installed there by
+# scripts/remote/ssh-setup.sh, from a password typed once in the wizard. B2S_WEB_SSH_KEY (an earlier .env) still wins.
+b2s_ssh_key() {
+  local key
+  key="$(env_value B2S_WEB_SSH_KEY "$PWD/secrets/ssh/b2s_deploy_ed25519")"
+  printf '%s' "${key/#\~/$HOME}"
+}
+# The options of every SSH connection of the deployment: the key only, never a password prompt
+b2s_ssh_options() { printf '%s\n' -i "$(b2s_ssh_key)" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10; }
+
 # Writes NAME=value in .env (or another file): the line replaced, or added. Values of the scripts only (no « | »)
 #   set_env NAME VALUE [FILE]
 set_env() {

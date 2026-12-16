@@ -162,10 +162,14 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
             user = str(net.get("ssh_user") or "").strip()
             if not _USER.match(user) or user == "root":
                 raise PlanError("Compte SSH : un compte avec sudo, pas root.")
+            network["ssh_user"] = user
+            # The key of the deployment is made and installed by the wizard (scripts/remote/ssh-setup.sh): a path is
+            # only kept from an earlier installation that named its own
             key = str(net.get("ssh_key") or "").strip()
-            if not re.match(r"^(~/|/)[A-Za-z0-9._/-]{1,250}$", key):
-                raise PlanError("Clé SSH : un chemin sur ce serveur (~/.ssh/id_ed25519).")
-            network.update({"ssh_user": user, "ssh_key": key})
+            if key:
+                if not re.match(r"^(~/|/)[A-Za-z0-9._/-]{1,250}$", key):
+                    raise PlanError("Clé SSH : un chemin sur ce serveur (~/.ssh/id_ed25519).")
+                network["ssh_key"] = key
     if location == "annex" and (is_loopback(network["web_host"]) or is_loopback(network["web_ip"])):
         raise PlanError("Serveur annexe : c'est ce serveur. Choisissez « Ce serveur » pour l'interface.")
     out["network"] = network
@@ -230,7 +234,7 @@ def env_lines(deploy: dict[str, Any] | None) -> list[list[str]]:
     if web["location"] == "annex":
         lines += [["B2S_WEB_HOST", net["web_host"]], ["B2S_WEB_IP", net["web_ip"]], ["B2S_API_HOST", net["api_host"]], ["B2S_WEB_PUSH", net["push"]]]
         if net["push"] == "ssh":
-            lines += [["B2S_WEB_SSH_USER", net["ssh_user"]], ["B2S_WEB_SSH_KEY", net["ssh_key"]]]
+            lines += [["B2S_WEB_SSH_USER", net["ssh_user"]]] + ([["B2S_WEB_SSH_KEY", net["ssh_key"]]] if net.get("ssh_key") else [])
     return lines
 
 

@@ -57,11 +57,10 @@ elif [ "$WEB" = annex ]; then
   HOST=$(env_value B2S_WEB_HOST)
   if [ "$(env_value B2S_WEB_PUSH ssh)" = ssh ]; then
     USER_NAME=$(env_value B2S_WEB_SSH_USER)
-    KEY=$(env_value B2S_WEB_SSH_KEY "$HOME/.ssh/id_ed25519")
-    KEY="${KEY/#\~/$HOME}"
+    mapfile -t OPTIONS < <(b2s_ssh_options)
     say "- interface web du serveur annexe $HOST (par SSH, $USER_NAME)"
     if [ "$DO" = 1 ]; then
-      ssh -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$USER_NAME@$HOST" \
+      ssh "${OPTIONS[@]}" "$USER_NAME@$HOST" \
         "sudo -n env PURGE=$PURGE bash -s" < scripts/web/uninstall-web.sh ||
         echo "  l'annexe $HOST n'a pas pu être nettoyée : y lancer scripts/web/uninstall-web.sh en root" >&2
     else

@@ -4,14 +4,17 @@
 #   1. writes into .env the lines the wizard gives (the server, and the names that differ from the defaults);
 #   2. runs scripts/deploy.sh (secrets, SQL packs, images, services), its progress shown by the last step of the wizard;
 #   3. stops the wizard (it must not stay exposed).
-# It exits when the wizard is stopped without an installation. Its files are in secrets/ (never a password there):
+# It exits when the wizard is stopped without an installation. Its files are in secrets/ (no password there, but
+# .ssh-password for the few seconds of « Vérifier l'annexe »):
 #   .installed       written by the wizard: the .env lines (JSON)
 #   .deploy-status   written here: {"state": "running|done|failed", "phase": "<last phase of deploy.sh>"}
 #   .deploy.log      the output of deploy.sh (it never prints a password)
 #   .deploy-phases   the phases deploy.sh announces (« PHASES: … »), shown by the wizard
 #   .host-check.request  written by the wizard (« Relire » of the prerequisites): the server is read again here
-#   .annex-check.request written by the wizard (« Vérifier l'annexe »): {"host", "user", "key"}; the annex is read
-#                        through SSH by scripts/web/check-annex.sh, its answer in .annex-check.json
+#   .annex-check.request written by the wizard (« Vérifier l'annexe »): {"host", "user", …}; the annex is read
+#                        through SSH by scripts/web/check-annex.sh, its answer in .annex-check.json; with
+#   .ssh-password        written by the wizard just before (the password typed once): scripts/remote/ssh-setup.sh
+#                        installs the key of the deployment with it, then removes it
 # (.smtp-password, written by the wizard when an SMTP password is given, is read by scripts/post-install.sh only)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -40,7 +43,7 @@ running() {
   [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]
 }
 stop_wizard() {
-  rm -f "$DIR/.wizard-token"   # its links stop working with it
+  rm -f "$DIR/.wizard-token" "$DIR/.ssh-password"   # its links stop working with it; a password never left behind
   if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
   podman stop "$CONTAINER" >/dev/null 2>&1 || true
 }
@@ -64,11 +67,11 @@ until [ -f "$DIR/.installed" ]; do
   if [ -f "$DIR/.annex-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys
 r = json.load(open(sys.argv[1]))
-for k in ("host", "user", "key", "name", "cert", "cert_key", "ip", "api"):
+for k in ("host", "user", "name", "cert", "cert_key", "ip", "api"):
     print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.annex-check.request" 2>/dev/null)
     rm -f "$DIR/.annex-check.request"
     (umask 077; scripts/web/check-annex.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" "${request[3]:-}" "${request[4]:-}" \
-      "${request[5]:-}" "${request[6]:-}" "${request[7]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
+      "${request[5]:-}" "${request[6]:-}" > "$DIR/.annex-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.annex-check.json.tmp" "$DIR/.annex-check.json"
   fi
   sleep 2

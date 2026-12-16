@@ -53,7 +53,6 @@ button { font: inherit; }
 /* The launcher and the window take the page, with a small margin (very wide screens: capped for reading) */
 .ln { min-height: 100vh; padding: 40px clamp(20px, 4vw, 64px); display: flex; flex-direction: column; gap: 32px; color: var(--heading); max-width: 1920px; margin: 0 auto; }
 .ln__top { display: flex; align-items: center; gap: 12px; font-size: 17px; }
-.ln__host { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
 .ln__head { display: flex; flex-direction: column; gap: 10px; }
 .ln__head h1 { margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
 .ln__head p { margin: 0; max-width: 720px; color: var(--text-2); font-size: 16px; line-height: 1.55; }
