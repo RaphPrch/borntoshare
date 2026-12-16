@@ -74,13 +74,12 @@ restore:
 wizard: .env
 	install -d -m 700 secrets
 	@scripts/host-check.sh
-	@scripts/wizard-token.sh new
 	@way="$(WIZARD)"; [ -n "$$way" ] || way=$$(sed -n 's/^B2S_WIZARD=//p' .env | tail -1); \
 	B2S_WIZARD_BINARY=$$([ "$$way" = binary ] && echo 1) scripts/wizard-native.sh && \
 	B2S_WIZARD_PID="$$(cat secrets/.wizard.pid)" setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null
 	@echo "Wizard started. Once the installation is done, the deployment follows by itself."
 	@scripts/wizard-firewall.sh open
-	@scripts/wizard-token.sh links
+	@scripts/wizard-links.sh
 
 # The wizard as a single executable (dist/b2s-wizard: no Python, no Podman to run it); WIZARD=binary make wizard uses it
 wizard-binary:
@@ -96,7 +95,7 @@ report: .env
 
 wizard-down:
 	@if [ -f secrets/.wizard.pid ]; then kill "$$(cat secrets/.wizard.pid)" 2>/dev/null || true; fi
-	@rm -f secrets/.wizard-token secrets/.wizard-draft.json
+	@rm -f secrets/.wizard-draft.json
 	@scripts/wizard-firewall.sh close
 
 # Lost password of a local account (ACCOUNT=admin by default): a temporary one, typed on the server, changed at the next sign-in

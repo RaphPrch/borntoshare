@@ -20,7 +20,7 @@ Puis il déploie de lui-même et s'arrête : les mises à jour passent par `make
 ## Utilisation
 
 ```bash
-make wizard          # lit les prérequis du serveur, affiche le lien http://<hôte>:8080/?token=…
+make wizard          # lit les prérequis du serveur, affiche le lien http://<hôte>:8080/
 # … les étapes du wizard : .env, make deploy et l'arrêt du wizard suivent d'eux-mêmes
 ```
 
@@ -107,9 +107,8 @@ SQL qui existe déjà reçoit un nouveau mot de passe généré.
   les journaux.
 - Les mots de passe des comptes ne quittent pas le serveur : générés, écrits dans `secrets/` (0600), jamais affichés.
 - Le wizard n'écrit pas `.env` lui-même : `scripts/after-wizard.sh`, sur l'hôte, y ajoute ses lignes (des noms seulement).
-- Il ne répond qu'à qui a son lien (jeton de `secrets/.wizard-token`, puis un cookie HttpOnly) : sans lui, rien
-  d'autre que `/health`.
-- Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`), son jeton retiré.
+- Pas de jeton : son port n'est ouvert qu'au poste de l'administrateur (`scripts/wizard-firewall.sh`, `WIZARD_FROM`).
+- Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`), son port refermé.
 
 ## Outil de base de données des scripts
 

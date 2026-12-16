@@ -1,6 +1,5 @@
 import base64
 import json
-import os
 import struct
 from pathlib import Path
 from unittest.mock import patch
@@ -15,8 +14,7 @@ from backend.app.license import LicenseError, decode
 from backend.app.main import app
 from backend.app.migrations_runner import split_statements
 
-os.environ["WIZARD_TOKEN"] = "test-wizard-token"
-client = TestClient(app, headers={"X-Wizard-Token": "test-wizard-token"})
+client = TestClient(app)
 PASSWORD = "Str0ng!Password"
 
 
@@ -509,23 +507,11 @@ def test_the_annex_check_refuses_odd_values(monkeypatch, tmp_path) -> None:
     assert not (tmp_path / ".annex-check.request").exists() and not (tmp_path / ".ssh-password").exists()
 
 
-def test_without_the_link_of_make_wizard_nothing_answers_but_health() -> None:
-    stranger = TestClient(app)
-    assert stranger.get("/health").status_code == 200
-    assert stranger.get("/").status_code == 401
-    assert stranger.get("/api/defaults").status_code == 401
-    assert stranger.post("/api/server/check", json={"host": "db", "user": "postgres", "password": "x"}).status_code == 401
-    assert stranger.get("/?token=wrong").status_code == 401
-    assert TestClient(app, headers={"X-Wizard-Token": "wrong"}).get("/api/defaults").status_code == 401
-
-
-def test_the_link_sets_a_cookie_and_leaves_the_address_bar() -> None:
+def test_the_wizard_answers_without_a_token() -> None:
     visitor = TestClient(app)
-    first = visitor.get("/?token=test-wizard-token", follow_redirects=False)
-    assert first.status_code == 303 and first.headers["location"] == "/"
-    cookie = first.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert visitor.get("/health").status_code == 200
     assert visitor.get("/").status_code == 200 and visitor.get("/api/defaults").status_code == 200
+    assert visitor.get("/").headers["cache-control"] == "no-store"
 
 
 def test_the_second_reading_of_the_annex_takes_all_its_values_or_none(monkeypatch, tmp_path) -> None:
