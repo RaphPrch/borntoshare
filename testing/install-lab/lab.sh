@@ -806,8 +806,13 @@ checks_offline() {
 
 # ---- native with the 5S module: units, fives-analytics on 127.0.0.1, inventory read and written, backup ----
 checks_fives_native() {
-  check "natif 5S : unités b2s-analytics, b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-analytics b2s-fives b2s-scanner'
-  check "natif 5S : fives-analytics sur 127.0.0.1 seulement" app sh -c 'curl -sf http://127.0.0.1:8460/health && ! ss -ltn | grep -E "0.0.0.0:8460|\*:8460"'
+  if [ -n "$STORAGE" ]; then
+    # The inventory is on lab-duck (checks_fives_storage): the module alone here
+    check "natif 5S : unités b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-fives b2s-scanner'
+  else
+    check "natif 5S : unités b2s-analytics, b2s-fives, b2s-scanner actives" app sh -c 'systemctl is-active b2s-analytics b2s-fives b2s-scanner'
+    check "natif 5S : fives-analytics sur 127.0.0.1 seulement" app sh -c 'curl -sf http://127.0.0.1:8460/health && ! ss -ltn | grep -E "0.0.0.0:8460|\*:8460"'
+  fi
   check "natif 5S : aucune base ni table d'inventaire dans PostgreSQL" db_no_inventory
   check "natif 5S : l'inventaire écrit puis relu (scripts/analytics/client.sh)" app scripts/analytics/client.sh python -c "
 from datetime import datetime
