@@ -33,7 +33,7 @@ if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; then REMOTE_WORKER=1; 
 REDIS_TLS=$(env_value B2S_REDIS_TLS 0)
 REDIS_PORT=$(redis_port)
 API_BIND=127.0.0.1
-if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ] || fives_remote; then API_BIND=0.0.0.0; fi
+if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ] || fives_remote || lake_remote; then API_BIND=0.0.0.0; fi
 
 run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 owner() { [ -n "$STAGE" ] || chown "$@"; }
@@ -251,9 +251,9 @@ FIVES_DB_USER=$(env_value FIVES_DB_USER b2s_fives)
 FIVES_DB_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_db_fives
 FIVES_DB_NAME=$(env_value FIVES_DB_NAME b2s_fives)
 FIVES_INVENTORY_DB_NAME=$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)
-ANALYTICS_URL=$(env_value B2S_ANALYTICS_URL "http://127.0.0.1:$ANALYTICS_PORT")
+ANALYTICS_URL=$(if analytics_remote; then echo "https://$(env_value B2S_ANALYTICS_HOST):$ANALYTICS_PORT"; else echo "http://127.0.0.1:$ANALYTICS_PORT"; fi)
 ANALYTICS_TOKEN_FILE=/etc/borntoshare/secrets/b2s_analytics_token
-ANALYTICS_CA=$(env_value B2S_ANALYTICS_CA)"
+ANALYTICS_CA=$(analytics_remote && echo /etc/borntoshare/secrets/b2s_analytics_ca)"
     env_file fives-service <<ENV
 $common
 B2S_CORE_URL=http://127.0.0.1:$CORE_PORT
@@ -267,7 +267,7 @@ SCANNER_ID=$(env_value FIVES_SCANNER_ID scanner-1)
 B2S_SERVICE_TOKEN=$(env_value B2S_TOKEN_FIVES)
 $fives_env
 ENV
-    # The inventory in DuckDB on this host when no database server is named for it (B2S_ANALYTICS_HOST)
+    # The inventory in DuckDB on this host when it has no server of its own (B2S_ANALYTICS_HOST)
     if [ -z "$(env_value B2S_ANALYTICS_HOST)" ]; then
       install -d -m 0750 "$VAR/analytics"
       owner "$USER_NAME:$USER_NAME" "$VAR/analytics"

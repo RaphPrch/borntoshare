@@ -125,6 +125,18 @@ for k in ("host", "user", "mode"):
     (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" "${request[2]:-}" > "$DIR/.fives-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.fives-check.json.tmp" "$DIR/.fives-check.json" && log_check "vérification du serveur du module 5S" "$DIR/.fives-check.json"
   fi
+  # « Vérifier le serveur » of the storage of the 5S module (its inventory, its lake): without container, the free space
+  # of its folder read there
+  for role in analytics lake; do
+    [ -f "$DIR/.$role-check.request" ] || continue
+    mapfile -t request < <(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+for k in ("host", "user", "dir"):
+    print(str(r.get(k) or "").replace("\n", " "))' "$DIR/.$role-check.request" 2>/dev/null)
+    rm -f "$DIR/.$role-check.request"
+    (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" native "" "${request[2]:-}" > "$DIR/.$role-check.json.tmp" 2>/dev/null) &&
+      mv "$DIR/.$role-check.json.tmp" "$DIR/.$role-check.json" && log_check "vérification du serveur $([ "$role" = lake ] && echo "du lac Parquet" || echo "de l'inventaire") 5S" "$DIR/.$role-check.json"
+  done
   # « Vérifier le serveur BornToShare »: the server of auth, core and Redis, when the wizard runs elsewhere
   if [ -f "$DIR/.core-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys

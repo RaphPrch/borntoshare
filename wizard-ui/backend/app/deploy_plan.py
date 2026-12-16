@@ -267,34 +267,71 @@ def worker_env_lines(worker: dict[str, Any] | None) -> list[list[str]]:
     return lines
 
 
-# The inventory of the 5S module in DuckDB (fives-analytics): on this server, or on the server of the database
-# (scripts/analytics/push.sh over SSH, account prepared by scripts/analytics/prepare-host.sh)
-ANALYTICS_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", HOST_FROM_CONTAINERS}
+# The storage of the 5S module: its inventory in DuckDB (fives-analytics) with the module, or on a server of its own;
+# its Parquet lake (the daily export) off, or in a local folder of a server of its own. On their own servers both run
+# without container (scripts/fives/, roles analytics and lake), installed over SSH with the key of the deployment.
+STORAGE_DEFAULT_DIRS = {"analytics": "/var/lib/borntoshare-fives/analytics", "lake": "/var/lib/borntoshare-fives/lake"}
+_DIR = re.compile(r"^/[A-Za-z0-9._/-]{1,200}$")
+_SYSTEM_DIR = re.compile(r"^/(tmp|proc|sys|dev|run)(/|$)")
 
 
-def validate_analytics(raw: dict[str, Any] | None, db_host: str) -> dict[str, Any]:
+def _storage_server(raw: dict[str, Any], role: str, label: str) -> dict[str, Any]:
+    host = _host(raw.get("host"), label)
+    if is_loopback(host):
+        raise PlanError(f"{label} : c'est ce serveur. Choisissez un autre serveur.")
+    if not _is_ip(raw.get("ip")):
+        raise PlanError(f"{label} : son adresse IP (vérifier le serveur).")
+    user = str(raw.get("ssh_user") or "").strip()
+    if not _USER.match(user):
+        raise PlanError(f"Compte SSH ({label}) : un nom de compte (root, ou un compte avec sudo).")
+    folder = str(raw.get("dir") or STORAGE_DEFAULT_DIRS[role]).strip().rstrip("/")
+    if not _DIR.match(folder) or ".." in folder or folder.count("/") < 2 or _SYSTEM_DIR.match(folder):
+        raise PlanError(f"{label} : son dossier, un chemin absolu à au moins deux niveaux (/data/b2s-lake), hors /tmp, /proc, /sys, /dev, /run.")
+    return {"location": "remote", "host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user, "dir": folder}
+
+
+def validate_analytics(raw: dict[str, Any] | None, db_host: str = "") -> dict[str, Any]:
+    """The inventory of the 5S module: with the module (podman-compose.yml, profile fives-analytics-local; native: the
+    unit b2s-analytics), or on a server of its own."""
     raw = raw or {}
-    where = str(raw.get("where") or "here")
-    if where not in ("here", "database"):
-        raise PlanError("Inventaire 5S : sur ce serveur ou sur le serveur de la base.")
-    # The database on this very server: « here » is the same place
-    if where == "here" or str(db_host or "").strip().lower() in ANALYTICS_LOCAL_HOSTS:
-        return {"where": "here"}
-    user = str(raw.get("ssh_user") or "b2s-deploy").strip()
-    if not re.match(r"^[a-z_][a-z0-9_-]{0,31}$", user):
-        raise PlanError("Inventaire 5S : compte SSH (lettres, chiffres, - et _).")
-    key = str(raw.get("ssh_key") or "~/.ssh/b2s_analytics_ed25519").strip()
-    if not re.match(r"^(~/|/)[A-Za-z0-9._/-]{1,250}$", key):
-        raise PlanError("Inventaire 5S : clé SSH, un chemin sur ce serveur (~/.ssh/b2s_analytics_ed25519).")
-    return {"where": "database", "ssh_user": user, "ssh_key": key}
+    location = str(raw.get("location") or "local")
+    if location not in ("local", "remote"):
+        raise PlanError("Inventaire 5S : avec le module ou sur un autre serveur.")
+    if location == "local":
+        return {"location": "local"}
+    return _storage_server(raw, "analytics", "Serveur de l'inventaire 5S")
 
 
-def analytics_env_lines(analytics: dict[str, Any], db_host: str) -> list[list[str]]:
-    """The .env lines of fives-analytics: none when it runs here (podman-compose.yml, profile fives-analytics-local)."""
-    if analytics.get("where") != "database":
-        return []
-    return [["B2S_ANALYTICS_HOST", str(db_host)], ["B2S_ANALYTICS_SSH_USER", analytics["ssh_user"]],
-            ["B2S_ANALYTICS_SSH_KEY", analytics["ssh_key"]]]
+def validate_lake(raw: dict[str, Any] | None, analytics: dict[str, Any], db_host: str) -> dict[str, Any]:
+    """The Parquet lake of the 5S module: off, or on a server of its own. It reads the inventory (on its server, then),
+    the database of the module and the core."""
+    raw = raw or {}
+    location = str(raw.get("location") or "off")
+    if location not in ("off", "remote"):
+        raise PlanError("Lac Parquet 5S : aucun, ou sur un autre serveur.")
+    if location == "off":
+        return {"location": "off"}
+    lake = _storage_server(raw, "lake", "Serveur du lac Parquet 5S")
+    if analytics.get("location") != "remote":
+        raise PlanError("Lac Parquet 5S : il lit l'inventaire du 5S, à placer alors sur un serveur à lui.")
+    if analytics.get("host") == lake["host"] or analytics.get("ip") == lake["ip"]:
+        raise PlanError("Lac Parquet 5S : un autre serveur que celui de l'inventaire.")
+    if is_loopback(db_host) or str(db_host or "").strip().lower() == HOST_FROM_CONTAINERS:
+        raise PlanError("Lac Parquet 5S : il joint PostgreSQL depuis son serveur ; donnez au serveur PostgreSQL un nom ou une adresse joignable du réseau.")
+    lake["api_host"] = _host(raw.get("api_host"), "Ce serveur, vu du serveur du lac")
+    return lake
+
+
+def analytics_env_lines(analytics: dict[str, Any], db_host: str = "", lake: dict[str, Any] | None = None) -> list[list[str]]:
+    """The .env lines of the storage of the module: none for an inventory with the module and no lake."""
+    lines: list[list[str]] = []
+    if analytics.get("location") == "remote":
+        lines += [["B2S_ANALYTICS_HOST", analytics["host"]], ["B2S_ANALYTICS_IP", analytics["ip"]],
+                  ["B2S_ANALYTICS_SSH_USER", analytics["ssh_user"]], ["B2S_ANALYTICS_DIR", analytics["dir"]]]
+    if lake and lake.get("location") == "remote":
+        lines += [["B2S_LAKE_LOCATION", "remote"], ["B2S_LAKE_HOST", lake["host"]], ["B2S_LAKE_IP", lake["ip"]],
+                  ["B2S_LAKE_SSH_USER", lake["ssh_user"]], ["B2S_LAKE_DIR", lake["dir"]], ["B2S_API_HOST", lake["api_host"]]]
+    return lines
 
 
 def _is_ip(value: Any) -> bool:

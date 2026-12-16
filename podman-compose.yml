@@ -232,7 +232,7 @@ services:
 
   # The inventory of the 5S module in DuckDB: the only process of its file (python -m app.analytics serve, image of
   # fives-service). On this server when B2S_ANALYTICS_HOST is empty (profile fives-analytics-local, chosen by make
-  # deploy); otherwise on the database server, pushed over SSH by scripts/analytics/push.sh.
+  # deploy); otherwise on a server of its own, without container (scripts/fives/push-fives.sh analytics).
   fives-analytics:
     <<: *hardening
     container_name: fives-analytics

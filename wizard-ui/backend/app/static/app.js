@@ -18,6 +18,8 @@ const state = {
   core: "local", coreCheck: null,
   // The 5S module: with the core, or on another server
   fivesServer: "local", fivesCheck: null,
+  // Its storage: the inventory (DuckDB) with the module or on a server of its own; the Parquet lake off or on its own
+  duck: "local", duckCheck: null, lake: "off", lakeCheck: null,
 };
 const MODE_TITLE = { containers: "Tout en conteneurs", hybrid: "Hybride", native: "Sans conteneur" };
 
@@ -56,6 +58,8 @@ const annex = () => state.mode !== "containers" && state.web === "annex";
 const remoteWorker = () => state.worker === "remote";
 const coreRemote = () => state.core === "remote";
 const fivesRemote = () => fivesOn() && state.fivesServer === "remote";
+const duckRemote = () => fivesOn() && state.duck === "remote";
+const lakeRemote = () => duckRemote() && state.lake === "remote";
 // The worker follows the way chosen: Podman in containers and hybrid, Python and systemd without container
 const workerMode = () => (state.mode === "native" ? "native" : "containers");
 const fivesOpen = () => !!state.license?.features.some((f) => f.key === "fives");
@@ -71,7 +75,7 @@ function steps() {
     ["db", "Serveur PostgreSQL", "compte d’installation"],
     ["bases", "Bases et comptes SQL", "moindres droits"],
     ["web", state.mode === "containers" ? "Accès à l’interface" : "Interface web (httpd)", state.mode === "containers" ? "adresse, port" : annex() ? "serveur annexe" : "ce serveur"],
-    annex() || remoteWorker() || fivesRemote() ? ["network", "Réseau entre serveurs", remoteWorker() ? "ports, pare-feu, certificats" : "ports, pare-feu"] : null,
+    annex() || remoteWorker() || fivesRemote() || lakeRemote() ? ["network", "Réseau entre serveurs", remoteWorker() ? "ports, pare-feu, certificats" : "ports, pare-feu"] : null,
     ["admin", "Administrateur", "premier compte"],
     ["ready", "Ce qui va être installé", "récapitulatif"],
   ].filter(Boolean);
@@ -144,7 +148,7 @@ function mark(id, ok) { $(id).classList.toggle("is-invalid", !ok && val(id) !== 
 
 function valid(id) {
   switch (id) {
-    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields()) && (!fivesRemote() || fivesFields());
+    case "placement": return mark("s_host", HOST.test(val("s_host"))) && port("s_port") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields()) && (!fivesRemote() || fivesFields()) && (!duckRemote() || storageFields("y")) && (!lakeRemote() || storageFields("q"));
     case "prereq": return prereqs().every((c) => c.level !== "bad") && (!coreRemote() || coreFields()) && (!annex() || annexFields()) && (!remoteWorker() || workerFields());
     case "db": return !!state.server && !!state.serverInfo?.ready;
     case "bases": {
@@ -188,6 +192,8 @@ function sizing(role) {
   if (role === "annex") return { mem: [512, 1024], cpus: [1, 1] };
   if (role === "worker") return { mem: [1024, 2048], cpus: [1, 2] };
   if (role === "fives") return { mem: [2048, 6144], cpus: [2, 4] };
+  if (role === "analytics") return { mem: [2048, 4096], cpus: [2, 4] };
+  if (role === "lake") return { mem: [1024, 2048], cpus: [1, 2] };
   let mem = [2048, 4096];
   if (!remoteWorker()) mem = [mem[0] + 512, mem[1] + 1024];
   if (fivesOn() && !fivesRemote()) mem = [mem[0] + 1024, mem[1] + 4096];
@@ -216,7 +222,7 @@ function podmanPrereqs(add, h) {
 function resources(add, role, found, suffix = "") {
   if (!found || !found.memory_mb) return;
   const need = sizing(role);
-  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : role === "fives" ? "API, scanner et inventaire du 5S" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
+  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : role === "fives" ? (duckRemote() ? "API et scanner du 5S" : "API, scanner et inventaire du 5S") : role === "analytics" ? "l’inventaire DuckDB du 5S" : role === "lake" ? "l’export Parquet du 5S" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
   const m = found.memory_mb, c = found.cpus;
   add(`Mémoire${suffix}`, `${what} : ${gb(need.mem[0])} au moins, ${gb(need.mem[1])} conseillés`, gb(m), m < need.mem[0] ? "bad" : m < need.mem[1] ? "warn" : "ok");
   add(`Processeurs${suffix}`, `${need.cpus[0]} au moins, ${need.cpus[1]} conseillés`, String(c), c < need.cpus[0] ? "bad" : c < need.cpus[1] ? "warn" : "ok");
@@ -303,6 +309,8 @@ function prereqs() {
   }
   if (remoteWorker()) workerPrereqs(add);
   if (fivesRemote()) fivesPrereqs(add);
+  if (duckRemote()) storagePrereqs(add, "y");
+  if (lakeRemote()) storagePrereqs(add, "q");
   if (annex()) {
     if (val("n_host") && isCoreServer(val("n_host"))) add("Serveur annexe", "un autre serveur que celui-ci", "c’est ce serveur : choisir « Ce serveur » pour l’interface", "bad");
     add("firewalld", "ouvre les ports des services à l’annexe seulement", h.firewalld, h.firewalld === "active" ? "ok" : "warn");
@@ -362,6 +370,32 @@ function fivesPrereqs(add) {
     add("kinit (module 5S)", "Kerberos vers les serveurs Windows (scanner)", f.kinit ? "présent" : "absent : dnf install krb5-workstation", f.kinit ? "ok" : "bad");
   }
   add("Heure synchronisée (module 5S)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", f.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", f.ntp_synchronized ? "ok" : "warn");
+}
+/* The servers of the storage of the 5S module (prefix y: its inventory; q: its Parquet lake), without container */
+const STORAGE = {
+  y: { role: "analytics", name: "l’inventaire 5S", suffix: " (inventaire 5S)", minGb: 10, goodGb: 50, check: () => state.duckCheck, set: (c) => { state.duckCheck = c; } },
+  q: { role: "lake", name: "le lac Parquet 5S", suffix: " (lac Parquet)", minGb: 20, goodGb: 200, check: () => state.lakeCheck, set: (c) => { state.lakeCheck = c; } },
+};
+const FOLDER = /^\/(?!tmp(\/|$)|proc(\/|$)|sys(\/|$)|dev(\/|$)|run(\/|$))[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)+$/;
+function storageFields(prefix) {
+  const other = prefix === "q" ? val("y_host") : "";
+  return [mark(`${prefix}_host`, HOST.test(val(`${prefix}_host`)) && !isCoreServer(val(`${prefix}_host`)) && IP.test(val(`${prefix}_ip`)) && !sameName(val(`${prefix}_host`), other)),
+    mark(`${prefix}_user`, SSH_USER.test(val(`${prefix}_user`))), mark(`${prefix}_dir`, FOLDER.test(val(`${prefix}_dir`)) && !val(`${prefix}_dir`).includes(".."))].every(Boolean);
+}
+function storagePrereqs(add, prefix) {
+  const s = STORAGE[prefix], c = s.check();
+  if (!c) { add(`Serveur de ${s.name}`, "renseigner son serveur, puis le vérifier", "pas encore vérifié", "bad"); return; }
+  if (!c.reachable) { add(`Connexion SSH${s.suffix}`, `${c.user}@${c.host}${c.address ? ` (${c.address})` : ""}`, c.error || "impossible", "bad"); return; }
+  add(`Connexion SSH${s.suffix}`, `${c.user}@${c.host} (${c.address}), avec la clé de BornToShare`, c.hostname || "joint", "ok");
+  add(`sudo sans mot de passe${s.suffix}`, "le déploiement y installe en root", c.sudo === "nopasswd" ? "oui" : "mot de passe demandé", c.sudo === "nopasswd" ? "ok" : "bad");
+  resources(add, s.role, c, s.suffix);
+  add(`Python 3.12 ou plus${s.suffix}`, "l’environnement du module, sans conteneur", c.python || "absent : dnf install python3.12", c.python ? "ok" : "bad");
+  const f = c.folder || {};
+  add(`Espace libre${s.suffix}`, `${f.path || val(`${prefix}_dir`)} (${f.exists ? "existe" : "créé par le déploiement"}, sur ${f.on || "?"}) : ${s.minGb} Go au moins, ${s.goodGb} Go conseillés`,
+    `${f.free_gb || 0} Go libres`, (f.free_gb || 0) < s.minGb ? "bad" : (f.free_gb || 0) < s.goodGb ? "warn" : "ok");
+  if (c.selinux && c.selinux !== "Disabled" && !String(f.path || "").startsWith("/var/lib/")) {
+    add(`SELinux${s.suffix}`, "hors de /var/lib : étiquette var_lib_t posée par le déploiement (semanage)", c.selinux, "warn");
+  }
 }
 function workerFields() {
   return [mark("k_host", HOST.test(val("k_host")) && !isCoreServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
@@ -433,6 +467,17 @@ function renderPlacement() {
   $$("[data-core]").forEach((b) => b.classList.toggle("is-on", b.dataset.core === state.core));
   $$("[data-fives-at]").forEach((b) => b.classList.toggle("is-on", b.dataset.fivesAt === state.fivesServer));
   $("p_fives_server").hidden = !fivesRemote();
+  $("p_duck_row").hidden = !fivesOn();
+  $("p_lake_row").hidden = !fivesOn();
+  $$("[data-duck-at]").forEach((b) => b.classList.toggle("is-on", b.dataset.duckAt === state.duck));
+  $$("[data-lake-at]").forEach((b) => { b.classList.toggle("is-on", b.dataset.lakeAt === state.lake); if (b.dataset.lakeAt === "remote") b.disabled = !duckRemote(); });
+  $("p_lake_note").textContent = duckRemote() ? "export quotidien, dossier local de son serveur" : "il lit l’inventaire : placer d’abord l’inventaire sur un autre serveur";
+  $("p_y").hidden = !duckRemote();
+  $("p_q").hidden = !lakeRemote();
+  for (const prefix of ["y", "q"]) {
+    const c = STORAGE[prefix].check();
+    if (c) $(`${prefix}_check_hint`).textContent = `Lu le ${new Date(c.checked_at).toLocaleString(LOCALE())}.`;
+  }
   if (state.fivesCheck) $("v_check_hint").textContent = `Lu le ${new Date(state.fivesCheck.checked_at).toLocaleString(LOCALE())}.`;
   $("p_core").hidden = !coreRemote();
   if (state.coreCheck) $("r_check_hint").textContent = `Lu le ${new Date(state.coreCheck.checked_at).toLocaleString(LOCALE())}.`;
@@ -444,6 +489,25 @@ function renderPlacement() {
 $$("[data-worker]").forEach((b) => b.addEventListener("click", () => { state.worker = b.dataset.worker; render(); }));
 $$("[data-core]").forEach((b) => b.addEventListener("click", () => { state.core = b.dataset.core; render(); }));
 $$("[data-fives-at]").forEach((b) => b.addEventListener("click", () => { state.fivesServer = b.dataset.fivesAt; render(); }));
+$$("[data-duck-at]").forEach((b) => b.addEventListener("click", () => { state.duck = b.dataset.duckAt; if (state.duck !== "remote") state.lake = "off"; render(); }));
+$$("[data-lake-at]").forEach((b) => b.addEventListener("click", () => { if (!b.disabled) { state.lake = b.dataset.lakeAt; render(); } }));
+for (const prefix of ["y", "q"]) {
+  const s = STORAGE[prefix];
+  [`${prefix}_host`, `${prefix}_user`, `${prefix}_dir`].forEach((id) => $(id).addEventListener("input", () => { s.set(null); render(); }));
+  $(`${prefix}_check`).addEventListener("click", async () => {
+    if (!storageFields(prefix) && !(HOST.test(val(`${prefix}_host`)) && SSH_USER.test(val(`${prefix}_user`)) && FOLDER.test(val(`${prefix}_dir`)))) return toast("Serveur, compte SSH et dossier requis.");
+    busy($(`${prefix}_check`), true, "Connexion…");
+    try {
+      const c = await api(`/api/storage/${s.role}/check`, { host: val(`${prefix}_host`), user: val(`${prefix}_user`), password: $(`${prefix}_password`).value || null, dir: val(`${prefix}_dir`) });
+      s.set(c);
+      if (c.reachable) $(`${prefix}_password`).value = "";
+      if (c.address) setAddress(prefix, c.address);
+      render();
+      toast(c.reachable ? `Serveur de ${s.name} lu.` : `Serveur de ${s.name} injoignable : voir la liste.`, c.reachable ? "ok" : "error");
+    } catch (e) { toast(e.message); }
+    finally { busy($(`${prefix}_check`), false); }
+  });
+}
 $("v_user").addEventListener("input", () => { state.fivesCheck = null; render(); });
 $("v_host").addEventListener("input", () => { state.fivesCheck = null; });
 $("v_check").addEventListener("click", async () => {
@@ -591,7 +655,7 @@ function resolveServer(prefix) {
     } catch (e) { setAddress(prefix, "", e.message); }
   }, 600);
 }
-["n", "k", "r", "v"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
+["n", "k", "r", "v", "y", "q"].forEach((prefix) => $(`${prefix}_host`).addEventListener("input", () => resolveServer(prefix)));
 $("p_reload").addEventListener("click", async () => {
   busy($("p_reload"), true, "Lecture…");
   try { state.host = await api("/api/host-check/refresh", {}); render(); toast("Prérequis relus.", "ok"); } catch (e) { toast(e.message); }
@@ -680,12 +744,6 @@ function refreshWeb() {
 }
 $$("[data-web]").forEach((b) => b.addEventListener("click", () => { state.web = b.dataset.web; render(); }));
 
-/* ---------- 5S inventory (DuckDB): here, or on the server of the database ---------- */
-function refreshAnalytics() {
-  $$("[data-if-analytics-remote]").forEach((el) => (el.hidden = $("m_where").value !== "database"));
-}
-$("m_where").addEventListener("input", refreshAnalytics);
-
 /* ---------- Network (annex) ---------- */
 function refreshNetwork() {
   const ports = [["auth", val("n_auth")], ["core", val("n_core")]].concat(fivesOn() || state.mods.fives ? [["5S", val("n_fives")]] : []);
@@ -742,8 +800,6 @@ $("n_check2").addEventListener("click", async () => {
 
 /* ---------- Modules ---------- */
 function refreshModules() {
-  $("m_where").closest("label").hidden = fivesRemote();
-  if (fivesRemote()) { $("m_where").value = "here"; refreshAnalytics(); }
   $$("[data-mod]").forEach((card) => card.classList.toggle("is-on", state.mods[card.dataset.mod]));
   $("m_none").hidden = state.mods.gov || state.mods.fives;
   $("m_only").hidden = state.mods.gov || !state.mods.fives;
@@ -819,7 +875,8 @@ function plan() {
     modules: { governance: state.mods.gov, fives: fivesOn() },
     license: fivesOn() ? $("l_key").value : null,
     fives: fivesOn() ? { db_name: val("m_db"), user: val("m_user"),
-      analytics: { where: $("m_where").value, ssh_user: val("m_ssh_user"), ssh_key: val("m_ssh_key") } } : null,
+      analytics: duckRemote() ? { location: "remote", host: val("y_host"), ip: val("y_ip"), ssh_user: val("y_user"), dir: val("y_dir") } : { location: "local" },
+      lake: lakeRemote() ? { location: "remote", host: val("q_host"), ip: val("q_ip"), ssh_user: val("q_user"), dir: val("q_dir"), api_host: val("n_api") } : { location: "off" } } : null,
     deploy: deployPlan(),
   };
 }
@@ -852,6 +909,10 @@ function refreshReady() {
     card(coreRemote() ? "Serveur BornToShare" : "Ce serveur", coreRemote() ? val("r_host") : state.host.host || "", hereRows)
     + (fivesRemote() ? card("Serveur du module 5S", val("v_host"), [["Module 5S", workerMode() === "native" ? "services b2s-fives, -scanner, -analytics" : "Podman : fives-service, fives-scanner, fives-analytics"],
       ["Installé par", `SSH, compte ${escape(val("v_user"))}`]]) : "")
+    + (duckRemote() ? card("Serveur de l’inventaire 5S", val("y_host"), [["Inventaire", "DuckDB, service b2s-fives-analytics (HTTPS :8460)"],
+      ["Données", escape(val("y_dir"))], ["Installé par", `SSH, compte ${escape(val("y_user"))}`]]) : "")
+    + (lakeRemote() ? card("Serveur du lac Parquet 5S", val("q_host"), [["Lac", "export Parquet quotidien, service b2s-lake"],
+      ["Données", escape(val("q_dir"))], ["Installé par", `SSH, compte ${escape(val("q_user"))}`]]) : "")
     + (coreRemote() ? card("Ce poste", state.host.host || "", [["Rôle", "prépare l’installation, l’envoie par SSH et suit le déploiement"], ["Garde", ".env et la clé du déploiement"]]) : "")
     + (annex() ? card("Serveur annexe", val("n_host"), [["Interface", "Node.js, service b2s-web"], ["Publication", `httpd :${escape($("h_port").value)}, ${escape(val("h_name"))}`],
       ["Installée par", state.push === "ssh" ? `SSH, compte ${escape(val("n_user"))}` : "paquet à copier"]])
@@ -984,8 +1045,11 @@ function followDeploy() {
     $("s_port").value = d.server.port;
     $("a_db").value = d.app.db_name; $("a_log").value = d.app.logging_db_name; $("a_user").value = d.app.user; $("a_migrate").value = d.app.migrate_user;
     $("m_db").value = d.fives.db_name; $("m_user").value = d.fives.user;
-    $("m_where").value = d.fives.analytics.where; $("m_ssh_user").value = d.fives.analytics.ssh_user; $("m_ssh_key").value = d.fives.analytics.ssh_key;
-    refreshAnalytics();
+    const duck = d.fives.analytics || {}, lake = d.fives.lake || {};
+    state.duck = duck.location === "remote" ? "remote" : "local";
+    $("y_host").value = duck.host || ""; $("y_ip").value = duck.ip || ""; $("y_user").value = duck.ssh_user || "b2s-deploy"; $("y_dir").value = duck.dir || $("y_dir").value;
+    state.lake = lake.location === "remote" ? "remote" : "off";
+    $("q_host").value = lake.host || ""; $("q_ip").value = lake.ip || ""; $("q_user").value = lake.ssh_user || "b2s-deploy"; $("q_dir").value = lake.dir || $("q_dir").value;
     const dep = d.deploy || {};
     const web = dep.web || {};
     const net = dep.network || {};
@@ -1027,7 +1091,7 @@ $$("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dat
 
 /* ---------- The draft: the fields typed so far, kept by the server for a reload of the page ---------- */
 // Never a password (no field of type password), never the result of a check (they are done again, with the key)
-const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "core", "fivesServer", "tlsSource", "step", "reached"];
+const DRAFT_STATE = ["mode", "mods", "web", "push", "worker", "core", "fivesServer", "duck", "lake", "tlsSource", "step", "reached"];
 function draft() {
   const fields = {};
   $$("section input, section select, section textarea").forEach((el) => {
@@ -1054,9 +1118,9 @@ async function restoreDraft() {
   for (const k of DRAFT_STATE) if (k in d.state) state[k] = d.state[k];
   if (val("n_ip")) $("n_addr").textContent = `→ ${val("n_ip")}`;
   if (val("k_ip")) $("k_addr").textContent = `→ ${val("k_ip")}`;
+  for (const prefix of ["y", "q"]) if (val(`${prefix}_ip`)) $(`${prefix}_addr`).textContent = `→ ${val(`${prefix}_ip`)}`;
   $("launcher").hidden = true;
   $("wizard").hidden = false;
-  refreshAnalytics();
   // Back where it was, or at the first step that a check must pass again
   const list = steps();
   let step = Math.min(state.step || 0, list.length - 1);

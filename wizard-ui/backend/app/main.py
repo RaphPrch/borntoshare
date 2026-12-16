@@ -97,10 +97,15 @@ def defaults() -> dict[str, Any]:
         "app": {"db_name": _env("DB_NAME", "borntoshare"), "logging_db_name": _env("LOGGING_DB_NAME", "borntoshare_logging"),
                 "user": _env("DB_USER", "b2s_core"), "migrate_user": _env("DB_MIGRATE_USER", "b2s_migrate")},
         "fives": {"db_name": _env("FIVES_DB_NAME", "b2s_fives"), "user": _env("FIVES_DB_USER", "b2s_fives"),
-                  # The inventory in DuckDB (fives-analytics): here, or on the server of the database (over SSH)
-                  "analytics": {"where": "database" if _env("B2S_ANALYTICS_HOST", "") else "here",
+                  # Its storage: the inventory in DuckDB with the module or on a server of its own, the Parquet lake
+                  # off or on a server of its own (both without container there)
+                  "analytics": {"location": "remote" if _env("B2S_ANALYTICS_HOST", "") else "local",
+                                "host": _env("B2S_ANALYTICS_HOST", ""), "ip": _env("B2S_ANALYTICS_IP", ""),
                                 "ssh_user": _env("B2S_ANALYTICS_SSH_USER", "b2s-deploy"),
-                                "ssh_key": _env("B2S_ANALYTICS_SSH_KEY", "~/.ssh/b2s_analytics_ed25519")}},
+                                "dir": _env("B2S_ANALYTICS_DIR", "/var/lib/borntoshare-fives/analytics")},
+                  "lake": {"location": _env("B2S_LAKE_LOCATION", "off"), "host": _env("B2S_LAKE_HOST", ""), "ip": _env("B2S_LAKE_IP", ""),
+                           "ssh_user": _env("B2S_LAKE_SSH_USER", "b2s-deploy"),
+                           "dir": _env("B2S_LAKE_DIR", "/var/lib/borntoshare-fives/lake")}},
         # Where it runs: an installation run again starts from what .env says
         "deploy": {
             "mode": _env("B2S_DEPLOY_MODE", ""),
@@ -348,6 +353,25 @@ def check_core(core: CoreServer) -> dict[str, Any]:
 def check_fives_server(server: WorkerServer) -> dict[str, Any]:
     """« Vérifier le serveur du module 5S »: its scanner needs what the worker needs (Podman, or Python and kinit)."""
     return _ask_host("fives-check", server.model_dump(exclude_none=True, exclude={"password"}), server.user, server.password)
+
+
+class StorageServer(BaseModel):
+    host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    password: Optional[str] = Field(default=None, max_length=512)
+    # Where its data go there: the free space of that file system is read
+    dir: str = Field(pattern=r"^/[A-Za-z0-9._/-]{1,200}$")
+
+
+@app.post("/api/storage/{role}/check")
+def check_storage_server(role: str, server: StorageServer) -> dict[str, Any]:
+    """« Vérifier le serveur » of the inventory (role analytics) or of the Parquet lake (role lake) of the 5S module:
+    Python, sudo, and the free space where its folder goes (scripts/worker/check-worker.sh, without container)."""
+    if role not in ("analytics", "lake"):
+        raise HTTPException(status_code=404, detail="Rôle inconnu.")
+    if ".." in server.dir:
+        raise HTTPException(status_code=422, detail="Dossier : un chemin absolu, sans « .. ».")
+    return _ask_host(f"{role}-check", server.model_dump(exclude_none=True, exclude={"password"}), server.user, server.password)
 
 
 @app.post("/api/worker/check")

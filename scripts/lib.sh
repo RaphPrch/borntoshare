@@ -236,6 +236,10 @@ deploy_mode() { env_value B2S_DEPLOY_MODE containers; }
 worker_remote() { [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; }
 # The 5S module on another server (B2S_FIVES_LOCATION=remote): installed there by SSH, not here
 fives_remote() { [ "$(env_value B2S_FIVES_LOCATION local)" = remote ]; }
+# The storage of the 5S module on servers of their own, without container (scripts/fives/, role analytics or lake):
+# the inventory in DuckDB (B2S_ANALYTICS_HOST) and the Parquet lake in a local folder (B2S_LAKE_LOCATION=remote)
+analytics_remote() { [ -n "$(env_value B2S_ANALYTICS_HOST)" ]; }
+lake_remote() { [ "$(env_value B2S_LAKE_LOCATION off)" = remote ]; }
 redis_port() { if [ "$(env_value B2S_REDIS_TLS 0)" = 1 ]; then env_value B2S_REDIS_PORT 6380; else echo 6379; fi; }
 # Where the web interface runs, hybrid and native: local | annex
 web_location() { env_value B2S_WEB_LOCATION local; }

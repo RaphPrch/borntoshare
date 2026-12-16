@@ -24,7 +24,17 @@ REMOTE_WORKER=""
 worker_remote && REMOTE_WORKER=1
 # The 5S module on another server (B2S_FIVES_LOCATION=remote): its packs played from here, its services there
 REMOTE_FIVES=""
-fives_remote && has_secret b2s_db_fives 2>/dev/null && REMOTE_FIVES=1
+# The module is installed when its SQL account has a password: a secret already imported, or the file the wizard just
+# wrote in secrets/ (a first deployment: the step « secrets » imports it below)
+fives_installed() { has_secret b2s_db_fives 2>/dev/null || [ -f secrets/b2s_db_fives ]; }
+fives_remote && fives_installed && REMOTE_FIVES=1
+# The storage of the module on servers of their own, without container (scripts/fives/, roles analytics and lake): its
+# inventory in DuckDB (B2S_ANALYTICS_HOST), its Parquet lake in a local folder (B2S_LAKE_LOCATION=remote)
+REMOTE_ANALYTICS=""; REMOTE_LAKE=""
+if fives_installed; then
+  analytics_remote && REMOTE_ANALYTICS=1
+  lake_remote && REMOTE_LAKE=1
+fi
 # The date of this deployment, shown on Advanced Settings › Installation (given to core-service with .env)
 set_env B2S_DEPLOYED_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)" .env
 # httpd publishes the interface: its public address follows .env (HTTP by default, HTTPS once B2S_WEB_CERT and
@@ -37,14 +47,17 @@ if [ -n "$WEB" ]; then
   fi
 fi
 
-PHASES=(secrets database rollback services)
+PHASES=(secrets database rollback)
+[ -n "$REMOTE_ANALYTICS" ] && PHASES+=("analytics")
+PHASES+=("services")
 [ -n "$REMOTE_WORKER" ] && PHASES+=("worker")
 [ -n "$REMOTE_FIVES" ] && PHASES+=("fives")
+[ -n "$REMOTE_LAKE" ] && PHASES+=("lake")
 [ -n "$WEB" ] && PHASES+=("web")
-{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; } && PHASES+=("firewall")
+{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && PHASES+=("firewall")
 PHASES+=("check")
 LABEL_secrets="Secrets"; LABEL_database="Paquets SQL"; LABEL_rollback="Point de retour"; LABEL_services="Services"
-LABEL_worker="Worker"; LABEL_fives="Module 5S"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
+LABEL_worker="Worker"; LABEL_fives="Module 5S"; LABEL_analytics="Inventaire 5S"; LABEL_lake="Lac Parquet 5S"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
 labels=(); for p in "${PHASES[@]}"; do v="LABEL_$p"; labels+=("${!v}"); done
 (IFS='|'; echo "PHASES: ${labels[*]}")
 phase() {  # phase key detail
@@ -84,11 +97,13 @@ if [ -n "$REMOTE_FIVES" ]; then
   export B2S_FIVES_URL="http://$(env_value B2S_FIVES_HOST):$(env_value B2S_FIVES_PORT 8105)"
   [ "$MODE" = containers ] && [ -z "$REMOTE_WORKER" ] && COMPOSE="$COMPOSE -f podman-compose.worker-core.yml"
 elif has_secret b2s_db_fives; then
+  # The lake on its own server calls the core: the core published for it (filtered by scripts/web/firewall.sh)
+  [ -n "$REMOTE_LAKE" ] && [ "$MODE" = containers ] && [ -z "$REMOTE_WORKER" ] && COMPOSE="$COMPOSE -f podman-compose.worker-core.yml"
   FIVES=1
   SERVICES="$SERVICES fives-service fives-scanner"
   COMPOSE="${COMPOSE/podman-compose /podman-compose --profile fives }"
-  # The inventory of the module in DuckDB (fives-analytics): on this server, or on the database server
-  # (B2S_ANALYTICS_HOST, pushed over SSH by scripts/analytics/push.sh)
+  # The inventory of the module in DuckDB (fives-analytics): on this server, or on a server of its own
+  # (B2S_ANALYTICS_HOST, installed over SSH by scripts/fives/push-fives.sh analytics, without container)
   ANALYTICS_HOST="$(env_value B2S_ANALYTICS_HOST)"
   if [ -n "$ANALYTICS_HOST" ]; then
     # Read by podman-compose.yml and scripts/analytics/ready.sh: HTTPS, checked with the authority of this installation
@@ -139,11 +154,21 @@ else
   done
 fi
 
+# ---- the inventory of the 5S module on a server of its own (before the module starts: it reads it) ----------------
+if [ -n "$REMOTE_ANALYTICS" ]; then
+  phase analytics "$(env_value B2S_ANALYTICS_HOST)"
+  scripts/fives/build-fives.sh analytics
+  scripts/fives/push-fives.sh analytics
+  # The containers of the module here check its certificate with the authority of this installation
+  if [ "$MODE" = native ]; then as_root install -m 0400 -o b2s -g b2s "$B2S_CA_DIR/ca.pem" /etc/borntoshare/secrets/b2s_analytics_ca
+  else podman secret create --replace b2s_analytics_ca - < "$B2S_CA_DIR/ca.pem" >/dev/null; fi
+  # The package holds the secrets of the inventory
+  rm -rf dist/borntoshare-analytics
+fi
+
 # ---- services -----------------------------------------------------------------------------------------------------
 if [ "$MODE" = native ]; then
   phase services "unités systemd"
-  # fives-analytics on the database server, pushed before the units start (here: the unit b2s-analytics)
-  if [ -n "$FIVES" ] && [ -n "$ANALYTICS_HOST" ]; then scripts/analytics/push.sh; fi
   as_root scripts/native/install-services.sh services
   # fives-analytics ready, its inventory given back by make restore (the module waits for it at its start)
   if [ -n "$FIVES" ]; then scripts/analytics/ready.sh; fi
@@ -160,18 +185,14 @@ else
   fi
   # The ports of the services: on this host only, or open to the annex web server (then filtered by the firewall)
   export B2S_API_BIND=127.0.0.1
-  { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; } && export B2S_API_BIND=0.0.0.0
+  { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && export B2S_API_BIND=0.0.0.0
   # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
   prebuilt_images || scripts/images.sh build $SERVICES
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
   # fives-analytics before the module (it reads and writes its inventory there)
   if [ -n "$FIVES" ]; then
-    if [ -z "$ANALYTICS_HOST" ]; then
-      $COMPOSE up -d --force-recreate --no-deps fives-analytics
-    else
-      scripts/analytics/push.sh
-    fi
+    [ -n "$ANALYTICS_HOST" ] || $COMPOSE up -d --force-recreate --no-deps fives-analytics
     scripts/analytics/ready.sh "$COMPOSE"
   fi
   $COMPOSE up -d --force-recreate --no-deps $SERVICES
@@ -206,6 +227,14 @@ if [ -n "$REMOTE_FIVES" ]; then
   rm -rf dist/borntoshare-fives
 fi
 
+# ---- the Parquet lake of the 5S module on a server of its own (after the module: its tables and the core) ----------
+if [ -n "$REMOTE_LAKE" ]; then
+  phase lake "$(env_value B2S_LAKE_HOST) : $(env_value B2S_LAKE_DIR /var/lib/borntoshare-fives/lake)"
+  scripts/fives/build-fives.sh lake
+  scripts/fives/push-fives.sh lake
+  rm -rf dist/borntoshare-lake
+fi
+
 # ---- web interface (hybrid, native) -------------------------------------------------------------------------------
 if [ -n "$WEB" ]; then
   phase web "$([ "$WEB" = annex ] && echo "serveur annexe $(env_value B2S_WEB_HOST)" || echo "ce serveur")"
@@ -220,8 +249,8 @@ if [ -n "$WEB" ]; then
   # The package holds the token of the services: kept only when it must be copied by hand
   if [ "$WEB" = local ] || [ "$(env_value B2S_WEB_PUSH ssh)" = ssh ]; then rm -rf dist/borntoshare-web; fi
 fi
-if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ]; then
-  phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; } | xargs)"
+if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; then
+  phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; [ -n "$REMOTE_FIVES" ] && echo " $(env_value B2S_FIVES_IP)"; [ -n "$REMOTE_LAKE" ] && echo " $(env_value B2S_LAKE_IP)"; } | xargs)"
   as_root scripts/web/firewall.sh
 fi
 

@@ -66,7 +66,9 @@
               <div class="tr"><span>Worker</span><span id="p_worker_seg" class="seg" role="group" aria-label="Serveur du worker"><button type="button" data-worker="local" class="is-on">Ce serveur</button><button type="button" data-worker="remote">Autre serveur</button></span><span class="muted">annuaire et serveurs de fichiers</span></div>
               <div class="tr"><span>Interface web</span><span id="p_web_fixed">Ce serveur</span><span id="p_web_seg" class="seg" role="group" aria-label="Serveur de l'interface"><button type="button" data-web="local" class="is-on">Ce serveur</button><button type="button" data-web="annex">Serveur annexe</button></span><span class="muted" id="p_web_note"></span></div>
               <div class="tr"><span>Bases PostgreSQL</span><span class="where"><input id="s_host" placeholder="pgsql.corp.local" aria-label="Serveur PostgreSQL" spellcheck="false" /><input id="s_port" type="number" min="1" max="65535" value="5432" aria-label="Port" class="w-port" /><button type="button" class="btn is-sm" id="s_reach">Tester l’accès</button></span><span class="muted" id="s_reach_note">nom ou adresse IP ; son compte d’installation : étape Serveur PostgreSQL</span></div>
-              <div class="tr" id="p_fives_row" hidden><span>Module 5S</span><span class="seg" role="group" aria-label="Serveur du module 5S"><button type="button" data-fives-at="local" class="is-on">Avec le core</button><button type="button" data-fives-at="remote">Autre serveur</button></span><span class="muted">API, scanner et inventaire, toujours ensemble</span></div>
+              <div class="tr" id="p_fives_row" hidden><span>Module 5S</span><span class="seg" role="group" aria-label="Serveur du module 5S"><button type="button" data-fives-at="local" class="is-on">Avec le core</button><button type="button" data-fives-at="remote">Autre serveur</button></span><span class="muted">API et scanner, toujours ensemble</span></div>
+              <div class="tr" id="p_duck_row" hidden><span>Inventaire 5S (DuckDB)</span><span class="seg" role="group" aria-label="Serveur de l'inventaire 5S"><button type="button" data-duck-at="local" class="is-on">Avec le module</button><button type="button" data-duck-at="remote">Autre serveur</button></span><span class="muted">sans conteneur sur son serveur</span></div>
+              <div class="tr" id="p_lake_row" hidden><span>Lac Parquet 5S</span><span class="seg" role="group" aria-label="Serveur du lac Parquet 5S"><button type="button" data-lake-at="off" class="is-on">Aucun</button><button type="button" data-lake-at="remote">Autre serveur</button></span><span class="muted" id="p_lake_note">export quotidien, dossier local de son serveur</span></div>
             </div></div>
           <div class="panel" id="p_core" hidden>
             <span class="label">Le serveur BornToShare</span>
@@ -89,6 +91,28 @@
             </div>
             <span class="hint">L’API du module, son scanner (il parcourt les serveurs de fichiers : près d’eux) et son inventaire, ensemble sur ce serveur. Il suit le type d’installation. Le mot de passe sert une seule fois.</span>
             <div class="inline"><button type="button" class="btn is-sm" id="v_check">Vérifier le serveur du module 5S</button><span class="hint" id="v_check_hint">Se connecte, installe la clé de BornToShare, puis lit ce que ce serveur offre.</span></div>
+          </div>
+          <div class="panel" id="p_y" hidden>
+            <span class="label">Le serveur de l’inventaire 5S (DuckDB)</span>
+            <div class="grid g-2">
+              <label class="fl"><span>Serveur de l’inventaire <small>nom ou adresse IP</small></span><input id="y_host" placeholder="duck01.corp.local" spellcheck="false" /><small class="hint" id="y_addr"></small><input id="y_ip" type="hidden" /></label>
+              <label class="fl"><span>Dossier des données <small>sur son serveur</small></span><input id="y_dir" value="/var/lib/borntoshare-fives/analytics" spellcheck="false" /></label>
+              <label class="fl"><span>Compte SSH (root, ou qui peut utiliser sudo)</span><input id="y_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Son mot de passe <small>une fois</small></span><span class="pw"><input id="y_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label>
+            </div>
+            <span class="hint">L’inventaire des fichiers mesurés par le 5S, dans DuckDB, sans conteneur (Python et systemd). En HTTPS sur le port 8460, ouvert au module et au lac seulement. Le mot de passe sert une seule fois.</span>
+            <div class="inline"><button type="button" class="btn is-sm" id="y_check">Vérifier le serveur de l’inventaire</button><span class="hint" id="y_check_hint">Se connecte, installe la clé de BornToShare, puis lit Python, sudo et l’espace libre du dossier.</span></div>
+          </div>
+          <div class="panel" id="p_q" hidden>
+            <span class="label">Le serveur du lac Parquet 5S</span>
+            <div class="grid g-2">
+              <label class="fl"><span>Serveur du lac <small>nom ou adresse IP</small></span><input id="q_host" placeholder="lake01.corp.local" spellcheck="false" /><small class="hint" id="q_addr"></small><input id="q_ip" type="hidden" /></label>
+              <label class="fl"><span>Dossier des données <small>sur son serveur</small></span><input id="q_dir" value="/var/lib/borntoshare-fives/lake" spellcheck="false" /></label>
+              <label class="fl"><span>Compte SSH (root, ou qui peut utiliser sudo)</span><input id="q_user" value="b2s-deploy" spellcheck="false" /></label>
+              <label class="fl"><span>Son mot de passe <small>une fois</small></span><span class="pw"><input id="q_password" type="password" autocomplete="off" /><button type="button" class="eye" aria-label="Afficher le mot de passe"></button></span></label>
+            </div>
+            <span class="hint">Chaque jour, l’inventaire et l’historique exportés en fichiers Parquet dans ce dossier local (un disque à lui de préférence), sans conteneur. Il lit l’inventaire, la base du module et le core. Le mot de passe sert une seule fois.</span>
+            <div class="inline"><button type="button" class="btn is-sm" id="q_check">Vérifier le serveur du lac</button><span class="hint" id="q_check_hint">Se connecte, installe la clé de BornToShare, puis lit Python, sudo et l’espace libre du dossier.</span></div>
           </div>
           <div class="panel" id="p_annex" hidden>
             <span class="label">Le serveur web annexe</span>
@@ -162,11 +186,7 @@
             <div class="grid g-3">
               <label class="fl"><span>Base</span><input id="m_db" spellcheck="false" /></label>
               <label class="fl"><span>Compte</span><input id="m_user" spellcheck="false" /></label>
-              <label class="fl"><span>Inventaire (DuckDB)</span><select id="m_where"><option value="here">Sur ce serveur</option><option value="database">Sur le serveur de la base</option></select></label>
-              <label class="fl" data-if-analytics-remote hidden><span>Compte SSH sur ce serveur</span><input id="m_ssh_user" spellcheck="false" /></label>
-              <label class="fl" data-if-analytics-remote hidden><span>Clé SSH (sur ce serveur-ci)</span><input id="m_ssh_key" spellcheck="false" /></label>
             </div>
-            <p class="hint" data-if-analytics-remote hidden>Une fois, en root sur le serveur de la base : <code>scripts/analytics/prepare-host.sh "&lt;clé publique&gt;" &lt;adresse de ce serveur&gt;</code> (compte sans sudo, Podman, port 8460 ouvert à ce serveur seulement).</p>
           </div>
           <p class="hint">Une base déjà présente est conservée ; un compte qui existe reçoit un nouveau mot de passe et exactement ces droits.</p>
         </section>

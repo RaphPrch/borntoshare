@@ -344,7 +344,11 @@ def test_postgresql_on_this_server_by_host_containers_internal_is_accepted(tmp_p
     plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
     plan["server"]["host"] = "host.containers.internal"
     assert install.validate(plan)["server"]["host"] == "host.containers.internal"
-    assert deploy_plan.validate_analytics({"where": "database"}, "host.containers.internal") == {"where": "here"}
+    # The lake joins PostgreSQL from its own server: not by the name of this host seen from its containers
+    analytics = {"location": "remote", "host": "duck01.corp.local", "ip": "192.0.2.51", "ssh_user": "b2s-deploy"}
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_lake({"location": "remote", "host": "lake01.corp.local", "ip": "192.0.2.52", "ssh_user": "root",
+                                   "api_host": "b2s01.corp.local"}, deploy_plan.validate_analytics(analytics), "host.containers.internal")
 
 
 def test_postgresql_on_this_server_is_fine_without_containers():
@@ -398,32 +402,53 @@ def test_relire_asks_the_host_and_returns_what_it_read(tmp_path, monkeypatch):
     assert response.status_code == 200 and response.json()["node"] == "26.0.1"
 
 
-# ---- where the inventory of the 5S module is kept (fives-analytics, DuckDB) ----
+# ---- the storage of the 5S module: its inventory (DuckDB) and its Parquet lake, each on a server of its own ----
 
-def test_the_5s_inventory_stays_here_unless_the_database_server_is_chosen() -> None:
+DUCK = {"location": "remote", "host": "duck01.corp.local", "ip": "192.0.2.51", "ssh_user": "b2s-deploy"}
+LAKE = {"location": "remote", "host": "lake01.corp.local", "ip": "192.0.2.52", "ssh_user": "root", "dir": "/data/b2s-lake",
+        "api_host": "b2s01.corp.local"}
+
+
+def test_the_5s_storage_stays_with_the_module_unless_servers_are_chosen() -> None:
     from backend.app import deploy_plan
 
-    assert deploy_plan.validate_analytics(None, "db.corp.local") == {"where": "here"}
-    assert deploy_plan.analytics_env_lines({"where": "here"}, "db.corp.local") == []
-    chosen = deploy_plan.validate_analytics({"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}, "198.51.100.12")
-    assert chosen == {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}
-    assert deploy_plan.analytics_env_lines(chosen, "198.51.100.12") == [
-        ["B2S_ANALYTICS_HOST", "198.51.100.12"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"], ["B2S_ANALYTICS_SSH_KEY", "~/.ssh/b2s_analytics_ed25519"]]
-    # The database on this very server: the same place as « here »
-    assert deploy_plan.validate_analytics({"where": "database"}, "localhost") == {"where": "here"}
+    assert deploy_plan.validate_analytics(None) == {"location": "local"}
+    assert deploy_plan.validate_lake(None, {"location": "local"}, "db.corp.local") == {"location": "off"}
+    assert deploy_plan.analytics_env_lines({"location": "local"}, "db.corp.local", {"location": "off"}) == []
+    duck = deploy_plan.validate_analytics(DUCK)
+    assert duck["dir"] == "/var/lib/borntoshare-fives/analytics"
+    lake = deploy_plan.validate_lake(LAKE, duck, "pg01.corp.local")
+    assert deploy_plan.analytics_env_lines(duck, "pg01.corp.local", lake) == [
+        ["B2S_ANALYTICS_HOST", "duck01.corp.local"], ["B2S_ANALYTICS_IP", "192.0.2.51"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"],
+        ["B2S_ANALYTICS_DIR", "/var/lib/borntoshare-fives/analytics"],
+        ["B2S_LAKE_LOCATION", "remote"], ["B2S_LAKE_HOST", "lake01.corp.local"], ["B2S_LAKE_IP", "192.0.2.52"],
+        ["B2S_LAKE_SSH_USER", "root"], ["B2S_LAKE_DIR", "/data/b2s-lake"], ["B2S_API_HOST", "b2s01.corp.local"]]
 
 
 @pytest.mark.parametrize("raw", [
-    {"where": "elsewhere"},
-    {"where": "database", "ssh_user": "root; rm -rf", "ssh_key": "~/.ssh/k"},
-    {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "../../etc/shadow"},
-    {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/k $(id)"},
+    {"location": "elsewhere"},
+    {**DUCK, "host": "localhost"},
+    {**DUCK, "ip": "not-an-ip"},
+    {**DUCK, "ssh_user": "root; rm -rf"},
+    {**DUCK, "dir": "../../etc"},
+    {**DUCK, "dir": "/tmp/duck"},
+    {**DUCK, "dir": "/data"},
+    {**DUCK, "dir": "/data/b2s $(id)"},
 ])
 def test_a_wrong_choice_for_the_5s_inventory_is_refused(raw) -> None:
     from backend.app import deploy_plan
 
     with pytest.raises(deploy_plan.PlanError):
-        deploy_plan.validate_analytics(raw, "198.51.100.12")
+        deploy_plan.validate_analytics(raw)
+
+
+def test_the_lake_needs_the_inventory_on_another_server_of_its_own() -> None:
+    from backend.app import deploy_plan
+
+    with pytest.raises(deploy_plan.PlanError):   # the inventory with the module: the lake cannot read it
+        deploy_plan.validate_lake(LAKE, {"location": "local"}, "pg01.corp.local")
+    with pytest.raises(deploy_plan.PlanError):   # the same server as the inventory
+        deploy_plan.validate_lake({**LAKE, "host": "duck01.corp.local", "ip": "192.0.2.51"}, deploy_plan.validate_analytics(DUCK), "pg01.corp.local")
 
 
 def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_path) -> None:

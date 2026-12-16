@@ -70,7 +70,7 @@ if has_secret b2s_db_fives && ! has_secret b2s_analytics_token; then
   random_token 48 | put b2s_analytics_token
   echo "secret b2s_analytics_token: generated"
 fi
-# The authority of fives-analytics on the database server (scripts/analytics/push.sh); a neutral value when it runs here
+# The authority of fives-analytics on its own server (replaced by make deploy then); a neutral value when it runs here
 if has_secret b2s_db_fives && ! has_secret b2s_analytics_ca; then
   if [ -s analytics-certs/ca.pem ]; then cat analytics-certs/ca.pem | put b2s_analytics_ca; else printf 'local' | put b2s_analytics_ca; fi
 fi

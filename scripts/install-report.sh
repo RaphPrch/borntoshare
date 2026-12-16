@@ -39,7 +39,9 @@ report() {
 | Interface web | $( [ "$WEB" = annex ] && v B2S_WEB_HOST || echo "$HERE") | $( [ "$WEB" = containers ] && echo "conteneur frontend-service, port $(v FRONTEND_PUBLISHED_PORT 3000)" || echo "service b2s-web derrière httpd ($(v B2S_WEB_SERVER_NAME))$( [ "$WEB" = annex ] && echo ", installé par SSH (compte $(v B2S_WEB_SSH_USER))")") |
 | Bases PostgreSQL | $(v DB_HOST):$(v DB_PORT 5432) | $(v DB_NAME borntoshare), $(v LOGGING_DB_NAME borntoshare_logging)$( [ -n "$FIVES" ] && echo ", $(v FIVES_DB_NAME b2s_fives)") |
 EOF
-  [ -n "$FIVES" ] && echo "| Module 5S | $HERE | $( [ "$MODE" = native ] && echo "services b2s-fives, b2s-scanner" || echo "conteneurs fives-service, fives-scanner") ; inventaire $( [ -n "$(v B2S_ANALYTICS_HOST)" ] && echo "sur $(v B2S_ANALYTICS_HOST)" || echo "sur ce serveur") |"
+  [ -n "$FIVES" ] && echo "| Module 5S | $HERE | $( [ "$MODE" = native ] && echo "services b2s-fives, b2s-scanner" || echo "conteneurs fives-service, fives-scanner") ; inventaire $( [ -n "$(v B2S_ANALYTICS_HOST)" ] && echo "sur son serveur" || echo "avec le module") |"
+  [ -n "$FIVES" ] && [ -n "$(v B2S_ANALYTICS_HOST)" ] && echo "| Inventaire 5S (DuckDB) | $(v B2S_ANALYTICS_HOST) | service b2s-fives-analytics sans conteneur, HTTPS :$(v B2S_ANALYTICS_PORT 8460), données $(v B2S_ANALYTICS_DIR /var/lib/borntoshare-fives/analytics), installé par SSH (compte $(v B2S_ANALYTICS_SSH_USER)) |"
+  [ -n "$FIVES" ] && [ "$(v B2S_LAKE_LOCATION off)" = remote ] && echo "| Lac Parquet 5S | $(v B2S_LAKE_HOST) | service b2s-lake sans conteneur, export quotidien dans $(v B2S_LAKE_DIR /var/lib/borntoshare-fives/lake), installé par SSH (compte $(v B2S_LAKE_SSH_USER)) |"
 
   cat <<EOF
 
@@ -55,6 +57,12 @@ EOF
     echo "| $HERE | $(v B2S_CORE_PORT 8102) | $(v B2S_WORKER_IP) (worker) | le worker appelle le core |"
     echo "| $HERE | $(redis_port) | $(v B2S_WORKER_IP) (worker) | la file des travaux$( [ "$(v B2S_REDIS_TLS 0)" = 1 ] && echo " (TLS)"), compte Redis b2s_worker |"
     echo "| $(v B2S_WORKER_HOST) | 8443 | $HERE | l'agent du worker (HTTPS), surveillé par le core |"
+  fi
+  if [ -n "$FIVES" ] && [ -n "$(v B2S_ANALYTICS_HOST)" ]; then
+    echo "| $(v B2S_ANALYTICS_HOST) | $(v B2S_ANALYTICS_PORT 8460) | le module 5S$( [ "$(v B2S_LAKE_LOCATION off)" = remote ] && echo ", $(v B2S_LAKE_IP) (lac)") | l'inventaire 5S (HTTPS, autorité de l'installation) |"
+  fi
+  if [ -n "$FIVES" ] && [ "$(v B2S_LAKE_LOCATION off)" = remote ]; then
+    echo "| $HERE | $(v B2S_CORE_PORT 8102) | $(v B2S_LAKE_IP) (lac) | le lac lit les sites du core |"
   fi
   [ "$WEB" = containers ] || echo "| $( [ "$WEB" = annex ] && v B2S_WEB_HOST || echo "$HERE") | $( [ -n "$(v B2S_WEB_CERT)" ] && echo "443 (et 80, redirigé)" || echo "$(v B2S_WEB_HTTPS_PORT 80)") | les navigateurs | l'interface |"
   echo "| $(v DB_HOST) | $(v DB_PORT 5432) | $HERE | les bases (à ouvrir sur le serveur PostgreSQL : prepare-postgres.sh) |"

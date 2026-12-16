@@ -22,6 +22,8 @@
 #   worker-native  as « worker », without container: lab-app and lab-worker run systemd services (Python, kinit)
 #   fives-remote   lab-db + lab-app (services in Podman) + lab-fives (the 5S module on its server: Podman, sshd, an
 #               account with a password only); the module and its license as for « fives »
+#   fives-storage  as « native » with the 5S module, its inventory on lab-duck and its Parquet lake on lab-lake (each
+#               without container, reached over SSH with an account that has a password only; data folders of their own)
 #   core        lab-db + lab-pilot (the wizard only, without container) + lab-app (the server of BornToShare, without
 #               container, reached over SSH with an account that has a password only): « Vérifier le serveur
 #               BornToShare » with that password, the installation prepared on lab-pilot, sent and deployed on lab-app
@@ -127,13 +129,16 @@ setup_scenario() {
     core) NET_N=41; TOPO=native ;;
     worker-native) NET_N=42; TOPO=native ;;
     fives-remote) NET_N=43; TOPO=containers ;;
-    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker, worker-native, fives-remote, core)" >&2; exit 1 ;; esac
+    fives-storage) NET_N=44; TOPO=native ;;
+    *) echo "scénario inconnu : $SCEN (containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker, worker-native, fives-remote, fives-storage, core)" >&2; exit 1 ;; esac
   # WORKER: the worker on its own host, lab-worker
   WORKER=""; case "$SCEN" in worker|worker-native) WORKER=1 ;; esac
   # The image of the worker server: Podman for the worker in a container, the native host (Python, kinit) without
   WORKER_IMAGE=localhost/b2s-lab-worker-host; [ "$SCEN" = worker-native ] && WORKER_IMAGE=localhost/b2s-lab-native-host
   # FIVES_REMOTE: the 5S module on its own host, lab-fives (an image with Podman and sshd, as a worker server)
   FIVES_REMOTE=""; [ "$SCEN" = fives-remote ] && FIVES_REMOTE=1
+  # STORAGE: the inventory of the module on lab-duck, its Parquet lake on lab-lake (native hosts: Python, sshd)
+  STORAGE=""; [ "$SCEN" = fives-storage ] && STORAGE=1
   # CORE: the wizard on lab-pilot, the server of BornToShare (lab-app) installed from it over SSH
   CORE=""; [ "$SCEN" = core ] && CORE=1
   # DB_LOCAL: PostgreSQL on lab-app itself (allinone), reached there by localhost; else on its own host, lab-db
@@ -147,6 +152,7 @@ setup_scenario() {
   NET="$P"
   SUBNET="10.89.$NET_N.0/24"
   IP_DB="10.89.$NET_N.5"; IP_APP="10.89.$NET_N.10"; IP_WEB="10.89.$NET_N.20"; IP_WORKER="10.89.$NET_N.30"; IP_PILOT="10.89.$NET_N.15"; IP_FIVES="10.89.$NET_N.40"
+  IP_DUCK="10.89.$NET_N.50"; IP_LAKE="10.89.$NET_N.52"
 }
 
 # Appends a step to the steps file of the run: step NAME OK(0|1) SECONDS DETAIL
@@ -233,6 +239,8 @@ web() { podman exec "$P-web" "$@"; }
 worker() { podman exec "$P-worker" "$@"; }
 pilot() { podman exec -w /srv/borntoshare "$P-pilot" "$@"; }
 fives_host() { podman exec "$P-fives" "$@"; }
+duck() { podman exec "$P-duck" "$@"; }
+lake() { podman exec "$P-lake" "$@"; }
 # A host that the wizard reaches over SSH: an account labops with a password only (a test value of the run, in the
 # file given), sudo asking for it (group wheel), sshd accepting passwords
 password_account() {  # container password-file
@@ -304,6 +312,8 @@ up() {
   case "$TOPO" in containers|hybrid) echo "B2S_PREBUILT_IMAGES=1" >> "$RUN/repo/.env" ;; esac
   # The annex of the lab accepts the key of the run only (no password): the wizard uses it (B2S_WEB_SSH_KEY)
   [ "$TOPO" = hybrid ] && echo "B2S_WEB_SSH_KEY=/root/.ssh/lab_ed25519" >> "$RUN/repo/.env"
+  # The simulated servers share the disk of this machine: the free space asked of the storage of the 5S, lowered
+  [ -n "$STORAGE" ] && printf 'B2S_ANALYTICS_MIN_FREE_GB=1\nB2S_LAKE_MIN_FREE_GB=1\n' >> "$RUN/repo/.env"
 
   if [ "$TOPO" = offline ]; then
     # Offline: the bundle only, on a host without Internet; installed as its documentation says (docs/hors-ligne.md)
@@ -364,6 +374,18 @@ up() {
     password_account "$P-worker" "$RUN/worker.pw"
     check "hôte lab-worker : systemd, sshd, sudo avec mot de passe" worker sh -c 'systemctl is-active sshd && sudo -l -U labops | tail -1; podman --version 2>/dev/null || python3.12 --version'
   fi
+  if [ -n "$STORAGE" ]; then
+    # Two servers for the storage of the module: an account with a password only (a test value of this run), sudo asking for it
+    local h ip
+    for h in duck lake; do
+      ip=$([ "$h" = duck ] && echo "$IP_DUCK" || echo "$IP_LAKE")
+      (umask 077; secret 20 > "$RUN/$h.pw")
+      podman run -d --name "$P-$h" --hostname "lab-$h" --network "$NET:ip=$ip,alias=lab-$h" localhost/b2s-lab-native-host >/dev/null
+      for _ in $(seq 1 30); do podman exec "$P-$h" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
+      password_account "$P-$h" "$RUN/$h.pw"
+    done
+    check "hôtes lab-duck et lab-lake : systemd, sshd, Python 3.12, sudo avec mot de passe" duck sh -c 'systemctl is-active sshd && python3.12 --version && sudo -l -U labops | tail -1'
+  fi
   if [ -n "$FIVES_REMOTE" ]; then
     (umask 077; secret 20 > "$RUN/fives.pw")
     podman run -d --privileged --name "$P-fives" --hostname lab-fives --network "$NET:ip=$IP_FIVES,alias=lab-fives" localhost/b2s-lab-worker-host >/dev/null
@@ -397,6 +419,8 @@ plan_json() {
     [ -n "$WORKER" ] && deploy=$(jq -c --arg ip "$IP_WORKER" '. + {worker: {location: "remote", host: "lab-worker", ip: $ip, ssh_user: "labops", api_host: "lab-app", redis_tls: true, tls_source: "ca"}}' <<<"$deploy")
     # The server of BornToShare is lab-app, installed from lab-pilot over SSH
     [ -n "$CORE" ] && deploy=$(jq -c --arg ip "$IP_APP" '. + {core: {location: "remote", host: "lab-app", ip: $ip, ssh_user: "labops"}}' <<<"$deploy")
+    # The lake calls the core: the name of lab-app seen from the other servers
+    [ -n "$STORAGE" ] && deploy=$(jq -c '. + {network: {api_host: "lab-app", core_port: 8102, auth_port: 8101, fives_port: 8105}}' <<<"$deploy")
   elif [ -n "$FIVES_REMOTE" ]; then
     deploy=$(jq -n --arg ip "$IP_FIVES" '{mode: "containers", web: {origin: "http://lab-app:3000", published_port: 3000},
       fives_server: {location: "remote", host: "lab-fives", ip: $ip, ssh_user: "labops", api_host: "lab-app"}}')
@@ -418,7 +442,10 @@ plan_json() {
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
   jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
      --arg token "$(wiz cat secrets/.wizard-token 2>/dev/null)" --arg wizard_url "http://$([ -n "$CORE" ] && echo lab-pilot || echo lab-app):8080" \
-     --arg drive "$(case "$SCEN" in faults|upgrade|worker|worker-native|core|fives-remote) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
+     --arg drive "$(case "$SCEN" in faults|upgrade|worker|worker-native|core|fives-remote|fives-storage) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
+     --argjson storage "$(if [ -n "$STORAGE" ]; then jq -nc --arg duck "$IP_DUCK" --arg lake "$IP_LAKE" '{
+        analytics: {location: "remote", host: "lab-duck", ip: $duck, ssh_user: "labops", dir: "/srv/b2s-duck"},
+        lake: {location: "remote", host: "lab-lake", ip: $lake, ssh_user: "labops", dir: "/srv/b2s-lake", api_host: "lab-app"}}'; else echo '{"analytics": {"location": "local"}}'; fi)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
     scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: $wizard_url, wizard_token: $token,
@@ -428,7 +455,7 @@ plan_json() {
            admin: {username: "admin", email: "admin@lab.test", password: ("Lab-" + $admin + "-9a")},
            modules: {governance: true}, deploy: $deploy}
           + (if $license != "" then {modules: {governance: true, fives: true}, license: $license,
-                                     fives: {db_name: "b2s_fives", user: "b2s_fives", analytics: {where: "here"}}} else {} end))}'
+                                     fives: ({db_name: "b2s_fives", user: "b2s_fives"} + $storage)} else {} end))}'
 }
 
 # « Vérifier le serveur du worker », as the wizard does it: the password of the account typed once (a file of the run,
@@ -475,6 +502,36 @@ checks_worker_native() {
   check "worker distant (natif) : clé de BornToShare et sudo installés depuis le mot de passe" worker sh -c 'grep -c b2s-deploy@ /home/labops/.ssh/authorized_keys && cat /etc/sudoers.d/b2s-deploy'
   check "worker distant (natif) : agent sain, file des travaux en TLS joignable" worker sh -c 'curl -sk https://127.0.0.1:8443/health | grep -q "\"job_queue\":\"ok\"" && echo "agent et file : ok"'
   check "worker distant (natif) : agent HTTPS joint depuis lab-app" app sh -c 'curl -sk -o /dev/null -w "%{http_code}\n" https://lab-worker:8443/health | grep 200'
+}
+
+# « Vérifier le serveur » of the inventory and of the lake, as the wizard does it: the password typed once (a file of
+# the run, never a command line), then Python, sudo and the free space of the folder
+storage_servers_checked() {
+  local h role dir body
+  check "wizard : à l'écoute" app sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
+  for h in duck lake; do
+    role=$([ "$h" = duck ] && echo analytics || echo lake); dir="/srv/b2s-$h"
+    body=$(jq -n --rawfile pw "$RUN/$h.pw" --arg host "lab-$h" --arg dir "$dir" '{host: $host, user: "labops", password: ($pw | rtrimstr("\n")), dir: $dir}')
+    printf '%s' "$body" | podman exec -i -w "$APP_DIR" "$P-app" sh -c "umask 077; cat > /tmp/$role-check.json"
+    check "wizard : « Vérifier le serveur » ($role) avec le mot de passe, une fois : Python, sudo, espace libre de $dir" app sh -c \
+      "out=\$(curl -s --max-time 90 -H \"X-Wizard-Token: \$(cat secrets/.wizard-token)\" -H 'Content-Type: application/json' --data @/tmp/$role-check.json http://127.0.0.1:8080/api/storage/$role/check);
+       rm -f /tmp/$role-check.json; echo \"\$out\"; echo \"\$out\" | jq -e '.reachable and .sudo == \"nopasswd\" and (.python | length > 0) and .folder.free_gb > 0' >/dev/null"
+  done
+}
+
+# The inventory on lab-duck and the lake on lab-lake, without container: their units, their folders, the module
+# reaching its inventory in HTTPS, an export of the lake written in its folder
+checks_fives_storage() {
+  check "inventaire 5S distant : aucune unité b2s-analytics sur lab-app" app sh -c '! systemctl list-unit-files b2s-analytics.service --no-legend | grep -q . && echo "aucune"'
+  check "inventaire 5S distant : service actif sur lab-duck, fichier DuckDB dans son dossier" duck sh -c 'systemctl is-active b2s-fives-analytics && ls -l /srv/b2s-duck/fives.duckdb && stat -c "%U" /srv/b2s-duck'
+  check "inventaire 5S distant : HTTPS, certificat de l'autorité de l'installation vérifié depuis lab-app" app sh -c 'curl -s -o /dev/null -w "%{http_code}\n" --cacert analytics-certs/ca.pem https://lab-duck:8460/health | grep 200'
+  check "inventaire 5S distant : le module le nomme (ANALYTICS_URL)" app sh -c 'grep -E "^ANALYTICS_(URL|CA)=" /etc/borntoshare/env/fives-service.env'
+  check "lac Parquet distant : service actif sur lab-lake, dossier au compte du module" lake sh -c 'systemctl is-active b2s-lake && stat -c "%U %a" /srv/b2s-lake && grep -E "^B2S_LAKE_URI=" /etc/borntoshare-fives/fives-lake.env'
+  check "lac Parquet distant : un export lancé à la main (inventaire, base du module, core joints)" lake sh -c \
+    'cd /opt/borntoshare-fives/fives-service && set -a && . /etc/borntoshare-fives/fives-lake.env && set +a && runuser -u b2s-fives -- venv/bin/python -m app.lake export | tail -c 600'
+  check "lac Parquet distant : l'usage du lac lu" lake sh -c \
+    'cd /opt/borntoshare-fives/fives-service && set -a && . /etc/borntoshare-fives/fives-lake.env && set +a && runuser -u b2s-fives -- venv/bin/python -m app.lake usage | tail -c 400'
+  check "stockage 5S : journaux de l'installation sur lab-duck et lab-lake" duck sh -c 'grep -c "prêt" /var/log/borntoshare/install-fives.log'
 }
 
 # The module on lab-fives: its three services there, nothing of it on lab-app, reached by the core and the interface
@@ -909,19 +966,19 @@ offline_bundle() {
 down() {
   setup_scenario "$1"
   RUN="$(cat "$CACHE/current-$SCEN" 2>/dev/null || true)"
-  podman rm -f -t 5 "$P-app" "$P-web" "$P-worker" "$P-pilot" "$P-fives" "$P-db" >/dev/null 2>&1 || true
+  podman rm -f -t 5 "$P-app" "$P-web" "$P-worker" "$P-pilot" "$P-fives" "$P-duck" "$P-lake" "$P-db" >/dev/null 2>&1 || true
   podman network rm -f "$NET" >/dev/null 2>&1 || true
   if [ -n "$RUN" ] && [ -d "$RUN" ]; then
     # The nested storage and the copy of the code are large; the passwords and the key of the run go with them
     # (from inside the user namespace of rootless Podman; as root, directly)
     if [ "$(id -u)" = 0 ]; then rm -rf "$RUN/storage" "$RUN/repo"; else podman unshare rm -rf "$RUN/storage" "$RUN/repo"; fi
-    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/worker.pw" "$RUN/core.pw" "$RUN/fives.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
+    rm -f "$RUN/db-root.pw" "$RUN/admin.pw" "$RUN/worker.pw" "$RUN/core.pw" "$RUN/fives.pw" "$RUN/duck.pw" "$RUN/lake.pw" "$RUN/lab_ed25519" "$RUN/lab_ed25519.pub" "$RUN/run.json"
   fi
 }
 
 run_scenario() {
   [ "$1" = upgrade ] && images_from
-  if [ "$1" = fives ] || [ "$1" = fives-remote ] || [ "${B2S_LAB_WITH_FIVES:-}" = 1 ]; then
+  if [ "$1" = fives ] || [ "$1" = fives-remote ] || [ "$1" = fives-storage ] || [ "${B2S_LAB_WITH_FIVES:-}" = 1 ]; then
     LAB_FIVES=1
     [ -d "$REPO/fives-service" ] && [ -d "$REPO/fives-scanner" ] || { echo "module 5S absent de $REPO (copier fives-service, fives-scanner)" >&2; exit 1; }
     [ -s "$LAB_LICENSE" ] || { echo "licence de labo introuvable : $LAB_LICENSE (B2S_LAB_LICENSE)" >&2; exit 1; }
@@ -945,6 +1002,7 @@ run_scenario() {
   [ -n "$WORKER" ] && worker_server_checked
   [ -n "$CORE" ] && core_server_checked
   [ -n "$FIVES_REMOTE" ] && fives_server_checked
+  [ -n "$STORAGE" ] && storage_servers_checked
   (umask 077; plan_json > "$RUN/run.json")
   say "$SCEN : installation par le wizard, déploiement, parcours (contrôleur Playwright)"
   podman run --rm --network "$NET" -v "$LAB:/lab:ro,z" -v "$RUN:/run-dir:z" --entrypoint python3 "$CONTROLLER_IMAGE" \
@@ -958,6 +1016,7 @@ run_scenario() {
     checks_native
   elif [ "$TOPO" = native ]; then
     [ -n "$WORKER" ] && checks_worker_native
+    [ -n "$STORAGE" ] && checks_fives_storage
     checks_native
   else
     checks_after_install
@@ -984,7 +1043,7 @@ run_scenario() {
 
 case "${1:-}" in
   images) images ;;
-  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker, worker-native, fives-remote ou core}" ;;
+  run) run_scenario "${2:?scénario : containers, hybrid, faults, native, restore, upgrade, fives, offline, allinone, worker, worker-native, fives-remote, fives-storage ou core}" ;;
   down) down "${2:?scénario}" ;;
   report) python3 "$LAB/report.py" "$CACHE" ;;
   *) sed -n '2,/^set -Eeuo/p' "$0" | sed '$d'; exit 1 ;;

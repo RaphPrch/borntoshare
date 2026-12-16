@@ -119,9 +119,14 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     if fives:
         if not out["license"] or "fives" not in out["license"].features:
             raise InstallError("Module 5S : la clé de licence ne l'ouvre pas.")
+        try:
+            analytics = deploy_plan.validate_analytics(fives.get("analytics"))
+            lake = deploy_plan.validate_lake(fives.get("lake"), analytics, out["server"]["host"])
+        except deploy_plan.PlanError as exc:
+            raise InstallError(str(exc)) from exc
         out["fives"] = {"db_name": check_identifier(fives.get("db_name"), "Base du module 5S"),
                         "user": check_identifier(fives.get("user"), "Compte du module 5S"),
-                        "analytics": deploy_plan.validate_analytics(fives.get("analytics"), out["server"]["host"])}
+                        "analytics": analytics, "lake": lake}
     else:
         out["fives"] = None
     # An installation for the 5S only: the governance stays off (no access request, nothing created in the directory)
@@ -419,7 +424,7 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     env += [[name, value] for name, value in chosen if value != ENV_DEFAULTS[name]]
     env += deploy_plan.env_lines(plan.get("deploy"))
     if fives:
-        env += deploy_plan.analytics_env_lines(fives["analytics"], server["host"])
+        env += deploy_plan.analytics_env_lines(fives["analytics"], server["host"], fives.get("lake"))
     if ok:
         signal_installed(env)
     return {"ok": ok, "steps": steps, "env": env, "secrets": [SECRET_NAMES[key] for key in passwords]}
