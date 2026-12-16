@@ -185,7 +185,7 @@ relancer `make wizard`.
 
 Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Avec firewalld, `make wizard` (et donc `b2s-ctl setup`)
 **l'ouvre au seul poste de l'administrateur** : l'adresse d'où vient la session SSH qui le lance, ou celle donnée par
-`WIZARD_FROM=<adresse ou réseau>` (par exemple `192.168.100.0/20`). La règle est temporaire (sans `--permanent`), notée dans `secrets/.wizard-firewall`, et
+`WIZARD_FROM=<adresse ou réseau>` (par exemple `192.0.2.0/24`). La règle est temporaire (sans `--permanent`), notée dans `secrets/.wizard-firewall`, et
 retirée à l'arrêt du wizard (installation terminée, 24 h sans installation, `make wizard-down`). Sans adresse connue,
 sans root ni sudo sans mot de passe, rien n'est ouvert et la commande est affichée ; à la main :
 
