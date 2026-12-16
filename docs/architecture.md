@@ -9,7 +9,7 @@
 | core-service | `b2s-core-service` (Python, FastAPI) | 8000, interne | app, data, jobs | API métier, gouvernance, audit, coffre des secrets, planificateur ; publie les travaux |
 | capsule-runner | `b2s-capsule-runner` (Python, Dramatiq + agent) | 8443 ou 8080, interne | app, jobs | Worker : exécute toutes les actions sur l'AD, les serveurs de fichiers et le DFS |
 | redis | `redis:8.10` | 6379, interne | jobs | File des travaux (base 2) et sessions (base 1), persistée (AOF) |
-| wizard-ui | `b2s-wizard-ui` (Python, FastAPI) | 8080, **publié** le temps de l'installation | app, data | Crée les bases et les comptes (application, audit, module 5S), applique les paquets SQL, crée le premier administrateur, enregistre la licence |
+| wizard-ui | sur l'hôte, jamais en conteneur (Python, FastAPI) | 8080, **publié** le temps de l'installation | — | Crée les bases et les comptes (application, audit, module 5S), applique les paquets SQL, crée le premier administrateur, enregistre la licence |
 | fives-service | `b2s-fives-service` (Python, FastAPI) | 8000, interne | app, data | Module 5S (sous licence, profil `fives`) : API `/modules/fives/*` derrière le BFF |
 | fives-scanner | `b2s-fives-scanner` (Python) | aucun | app, data | Module 5S : parcourt les dossiers sur leurs serveurs Windows (WinRM), déplace doublons et archives |
 | fives-analytics | `b2s-fives-service` (même image) | 8460, interne | data | Module 5S : l'inventaire dans DuckDB, seul processus du fichier ; sur ce serveur (profil `fives-analytics-local`) ou sur le serveur de la base, en HTTPS |
@@ -126,11 +126,24 @@ partager un même serveur.
 
 | Composant | Où | Comment |
 |---|---|---|
-| Authentification, core, Redis | ce serveur | toujours ensemble |
-| Worker | ce serveur | un worker sur un autre serveur est prévu ([#106](https://github.com/RaphPrch/borntoshare/issues/106)) |
+| Authentification, core, Redis | ce serveur, ou un **autre serveur** que celui du wizard | toujours ensemble ; sur un autre serveur, le wizard (sur un poste de pilotage) prépare l'installation, l'y envoie par SSH et l'y déploie (`scripts/remote/push-install.sh`) : ce serveur est ensuite autonome (sauvegardes, mises à jour), le poste ne garde que `.env` et la clé du déploiement |
+| Worker | ce serveur, ou un **autre serveur** (près des contrôleurs de domaine et des serveurs de fichiers) | installé par SSH dans le même mode (conteneur Podman, ou Python et systemd) ; il joint ici le core (8102) et Redis (6380 en TLS, ou 6379), ouverts à son adresse seulement, avec un compte Redis limité à la file des travaux ; ce serveur joint son agent en HTTPS (8443). Il ne reçoit ni la clé maître, ni les mots de passe des bases |
 | Interface web | ce serveur, ou un **serveur web annexe** (hybride, sans conteneur) | installée par SSH ou par un paquet à copier ; les ports de l'authentification, du core et du 5S (8101, 8102, 8105) sont publiés ici et ouverts à l'adresse de l'annexe seulement |
 | Bases PostgreSQL | un serveur à part, ou ce serveur | un autre serveur par son nom ou son adresse ; ce serveur par `host.containers.internal` en conteneurs et en hybride (ni `localhost` ni son adresse ne le joignent depuis un conteneur Podman sans root) |
-| Inventaire 5S (fives-analytics) | ce serveur, ou le serveur de la base | déposé par SSH (`scripts/analytics/push.sh`), HTTPS avec l'autorité de l'installation |
+| Module 5S (API, scanner, et l'inventaire quand il n'a pas son serveur) | avec le core, ou un **autre serveur** | ensemble, installés par SSH dans le même mode (`scripts/fives/`) ; ses paquets SQL joués depuis le serveur BornToShare ; il joint le core (8102, ouvert à son adresse) et la base ; son API (8105) est ouverte au serveur BornToShare et à l'annexe seulement ; il ne reçoit que ses secrets (son compte SQL, le jeton de son inventaire, son jeton de service) |
+| Inventaire 5S (fives-analytics, DuckDB) | avec le module, ou un **serveur à lui** | sur son serveur : sans conteneur (unité `b2s-fives-analytics`), installé par SSH (`scripts/fives/push-fives.sh analytics`), HTTPS sur 8460 avec l'autorité de l'installation, ouvert au module et au lac seulement ; son dossier choisi dans le wizard, l'espace libre vérifié |
+| Lac Parquet 5S (export quotidien) | aucun, ou un **serveur à lui** (l'inventaire sur le sien) | sans conteneur (unité `b2s-lake`, `python -m app.lake worker`), installé par SSH (`scripts/fives/push-fives.sh lake`) ; un dossier local (`B2S_LAKE_URI=file://…`), l'espace libre vérifié ; il lit l'inventaire, la base du module et le core (8102, ouvert à son adresse) |
+
+**Exemple, chaque rôle sur son serveur, sans conteneur** (installation depuis le RPM) :
+
+| Serveur | Ce qu'il porte | Ce qu'il faut y préparer |
+|---|---|---|
+| Serveur BornToShare (EL 9 ou 10) | le wizard (lancé là par `b2s-ctl setup`), authentification, core, Redis ou Valkey, interface (httpd), module 5S | le bundle hors ligne (`install.sh --mode native`) ; 4 Go de RAM, 8 avec le 5S |
+| Serveur du worker | le worker (`b2s-worker-agent`, `-jobs`, `-scans`), installé par SSH | le compte de déploiement ([installation.md](installation.md#compte-de-déploiement-sur-les-autres-serveurs)), Python 3.12, `krb5-workstation`, l'heure synchronisée ; il doit joindre l'AD et les serveurs de fichiers |
+| Serveur PostgreSQL | les bases | PostgreSQL 17 et `prepare-postgres.sh <adresse du serveur BornToShare>` ([installation.md](installation.md#serveur-postgresql)) |
+
+Les noms des autres serveurs doivent se résoudre depuis le serveur BornToShare (DNS ou `/etc/hosts`), sinon on
+donne leur adresse IP.
 
 ```mermaid
 flowchart LR

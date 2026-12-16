@@ -1,0 +1,42 @@
+# ============================================================
+# Worker on another server (B2S_WORKER_LOCATION=remote), added by scripts/deploy.sh. The worker of this server is not
+# started; the one of the other server reaches here:
+#   - Redis, published on B2S_REDIS_PORT and opened by scripts/firewall.sh to the address of the worker only. Its own
+#     account (b2s_worker, secret b2s_redis_worker): the keys of the job queue only (dramatiq, dramatiq:*), no administration;
+#     auth and core keep the default account. With B2S_REDIS_TLS=1, the published port is TLS only (secrets
+#     b2s_redis_tls_*, made by scripts/worker/certs.sh: podman-compose.worker-tls.yml); the containers of this server
+#     keep 6379 on their internal network;
+#   - core-service, as for an annex web server (B2S_CORE_PORT): published by podman-compose.hybrid.yml in hybrid,
+#     by podman-compose.worker-core.yml in containers.
+# ============================================================
+services:
+  redis:
+    secrets:
+      - {source: b2s_redis_worker, uid: "999", gid: "999", mode: "0400"}
+    environment:
+      B2S_REDIS_TLS: ${B2S_REDIS_TLS:-0}
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        { printf 'user default on >%s ~* &* +@all\n' "$$(cat /run/secrets/b2s_redis)"
+          printf 'user b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' "$$(cat /run/secrets/b2s_redis_worker)"; } > /tmp/users.acl
+        if [ "$$B2S_REDIS_TLS" = 1 ]; then
+          exec redis-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl --port 6379 --tls-port 6380 \
+            --tls-cert-file /run/secrets/b2s_redis_tls_cert --tls-key-file /run/secrets/b2s_redis_tls_key \
+            --tls-ca-cert-file /run/secrets/b2s_redis_tls_ca --tls-auth-clients no
+        fi
+        exec redis-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl
+    ports:
+      - "0.0.0.0:${B2S_REDIS_PORT:-6379}:${B2S_REDIS_INNER_PORT:-6379}"
+    # The job network is internal: Podman publishes no port from it. Redis alone joins a second network, only to be
+    # published; the services of this server keep reaching it on the job network
+    networks: [jobs, worker-edge]
+
+secrets:
+  b2s_redis_worker: {external: true}
+
+networks:
+  worker-edge:
+    name: b2s-worker-edge

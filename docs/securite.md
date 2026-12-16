@@ -91,6 +91,51 @@ Chaque service tourne :
 Le seul montage est `capsule-runner/certs` (lecture seule) ; les secrets podman arrivent en fichiers 0400 dans `/run/secrets`.
 Les images partent d'une base fixée (`python:3.14-slim-trixie`, `node:26-alpine`).
 
+## SELinux
+
+BornToShare s'installe avec SELinux en mode **enforcing**, sans jamais le désactiver ni le passer en permissive, et
+sans module de politique à lui : il ne règle que des **booléens, des types de fichiers et des types de ports** de la
+politique de la distribution (`targeted`), au moment où il en a besoin. Ces réglages sont permanents (`-P`,
+`semanage`) et survivent aux redémarrages et aux `restorecon`.
+
+| Serveur | Réglage | Fait par | Pourquoi |
+|---|---|---|---|
+| Interface publiée par httpd (ce serveur ou l'annexe) | booléen `httpd_can_network_connect` à `on` | `install-web.sh` | httpd transmet les requêtes au service Node.js de l'interface sur `127.0.0.1:3000` |
+| idem, port HTTPS autre que 443 | port ajouté à `http_port_t` | `install-web.sh` | httpd ne peut écouter que sur les ports de ce type |
+| idem, avec certificat | `restorecon` du certificat et de sa clé | `install-web.sh` | httpd ne lit que les fichiers de type certificat (`cert_t`) : un fichier copié depuis un autre dossier garde un mauvais type |
+| Sans conteneur : serveur BornToShare | `/var/lib/borntoshare/redis(/.*)?` en `redis_var_lib_t`, puis `restorecon` | `install-services.sh` | `redis-server` et `valkey-server` tournent confinés (`redis_t`) : ils n'écrivent que dans les dossiers de ce type (persistance) |
+| idem, worker sur un autre serveur, Redis en TLS | port TLS (6380 par défaut) ajouté à `redis_port_t` | `install-services.sh` | Redis confiné n'écoute que sur les ports de ce type (6379 l'est déjà) |
+| Compte de déploiement des autres serveurs | `restorecon -R ~/.ssh` | l'installateur (`ssh-setup.sh`) | sshd ne lit `authorized_keys` que s'il a le bon type |
+| Worker en conteneur sur un autre serveur | volumes montés en `:Z` | `install-worker.sh` | seul le conteneur du worker lit ses secrets et ses certificats |
+
+Ce qui ne demande **aucun** réglage : les services Python (authentification, core, worker, 5S) et Node.js tournent
+comme services systemd non confinés (`unconfined_service_t`) depuis `/opt/borntoshare` ; leurs fichiers
+(`/etc/borntoshare`, `/etc/b2s/certs`) gardent les types par défaut de leurs dossiers ; les conteneurs rootless
+gardent l'étiquetage de Podman (`container_t`).
+
+**Vérifier** sur chaque serveur, après le déploiement et après un redémarrage :
+
+```bash
+getenforce                                            # Enforcing
+sudo ausearch -m AVC,USER_AVC -ts today | tail        # aucun refus (« denied ») lié à BornToShare
+getsebool httpd_can_network_connect                   # on, là où httpd publie l'interface
+sudo semanage fcontext -l | grep borntoshare          # /var/lib/borntoshare/redis(/.*)? … redis_var_lib_t
+sudo semanage port -l | grep -E '^(redis|http)_port_t'
+ls -Zd /var/lib/borntoshare/redis                      # … redis_var_lib_t …
+```
+
+Un refus s'explique avec `sudo ausearch -m AVC -ts recent | audit2why`. Ne pas le contourner par
+`setenforce 0` ni par un module `audit2allow` : signaler le refus, la correction se fait dans les scripts de
+BornToShare.
+
+**Retirer ces réglages**, après `make uninstall` (ils ne gênent rien s'ils restent) :
+
+```bash
+sudo semanage fcontext -d '/var/lib/borntoshare/redis(/.*)?'
+sudo semanage port -d -t redis_port_t -p tcp 6380     # seulement si BornToShare l'avait ajouté
+sudo setsebool -P httpd_can_network_connect off       # seulement si aucune autre application ne s'en sert
+```
+
 ## Rôles dans l'application
 
 | Rôle | Peut |

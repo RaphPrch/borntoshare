@@ -89,7 +89,6 @@ do_images() {
     case "$image" in
       */b2s-frontend-service:*) check=(node -e 'require("fs").accessSync("build/index.js"); console.log("interface", process.version)') ;;
       */b2s-capsule-runner:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common, gssapi, krb5"; echo "code, paquets et Kerberos"') ;;
-      */b2s-wizard-ui:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import backend.app"; echo "code et paquets"') ;;
       */b2s-auth-service:*|*/b2s-core-service:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common"; echo "code et paquets"') ;;
       */b2s-*) check=(sh -ec 'python -m pip check >/dev/null; echo "paquets"') ;;
       */redis:*) check=(redis-server --version) ;;

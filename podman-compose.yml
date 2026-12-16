@@ -93,6 +93,8 @@ services:
     build: { context: ., dockerfile: core-service/Containerfile }
     environment:
       <<: *common-env
+      # The worker declared at the first start (Infrastructure › Workers): this one, or the one of another server
+      B2S_LOCAL_WORKER_HOST: ${B2S_LOCAL_WORKER_HOST:-capsule-runner}
       # The token of each service: core-service names its callers by them (H4); the key verifies the person signed by
       # the BFF and auth-service. Empty before make deploy gave them: the shared token still works then
       B2S_TOKEN_FRONTEND: ${B2S_TOKEN_FRONTEND:-}
@@ -115,7 +117,7 @@ services:
       CAPSULE_BROKER_URL: redis://redis:6379/2
       REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
       # The 5S module, when installed: it receives each measure of a folder
-      B2S_FIVES_URL: http://fives-service:8000
+      B2S_FIVES_URL: ${B2S_FIVES_URL:-http://fives-service:8000}
       # Shown on Advanced Settings › Installation (read only): how this installation runs, its public address
       # (HTTP or HTTPS), who publishes the interface, the last deployment
       FRONTEND_PUBLIC_ORIGIN: ${FRONTEND_PUBLIC_ORIGIN:-}
@@ -179,7 +181,7 @@ services:
       B2S_AUTH_URL: http://auth-service:8000
       B2S_CORE_URL: http://core-service:8000/api
       # The 5S module (when installed and licensed): /api/modules/fives/*
-      B2S_FIVES_URL: http://fives-service:8000
+      B2S_FIVES_URL: ${B2S_FIVES_URL:-http://fives-service:8000}
       PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY}
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_FRONTEND:-}
     ports:
@@ -230,7 +232,7 @@ services:
 
   # The inventory of the 5S module in DuckDB: the only process of its file (python -m app.analytics serve, image of
   # fives-service). On this server when B2S_ANALYTICS_HOST is empty (profile fives-analytics-local, chosen by make
-  # deploy); otherwise on the database server, pushed over SSH by scripts/analytics/push.sh.
+  # deploy); otherwise on a server of its own, without container (scripts/fives/push-fives.sh analytics).
   fives-analytics:
     <<: *hardening
     container_name: fives-analytics
@@ -284,58 +286,6 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import os, time; assert time.time() - os.path.getmtime('/tmp/scanner-alive') < 120"]
-    networks: [app, data]
-
-  # Database initialization (run once, then stop it: make wizard / make wizard-down)
-  wizard-ui:
-    <<: *hardening
-    container_name: wizard-ui
-    image: b2s-wizard-ui:latest
-    build: ./wizard-ui
-    profiles: [wizard]
-    environment:
-      TZ: Europe/Paris
-      LOG_LEVEL: INFO
-      # The fields start from .env (names only)
-      DB_HOST: ${DB_HOST:-}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-borntoshare}
-      DB_USER: ${DB_USER:-b2s_core}
-      DB_MIGRATE_USER: ${DB_MIGRATE_USER:-b2s_migrate}
-      LOGGING_DB_NAME: ${LOGGING_DB_NAME:-borntoshare_logging}
-      FIVES_DB_NAME: ${FIVES_DB_NAME:-b2s_fives}
-      FIVES_INVENTORY_DB_NAME: ${FIVES_INVENTORY_DB_NAME:-b2s_fives_inventory}
-      FIVES_DB_USER: ${FIVES_DB_USER:-b2s_fives}
-      # The generated passwords of the SQL accounts go there (0600), make deploy turns them into podman secrets;
-      # the end of the installation too, for scripts/after-wizard.sh (it deploys)
-      SECRETS_DIR: /secrets
-      # The link shown once deployed, and the way this installation runs (the steps start from them)
-      FRONTEND_PUBLIC_ORIGIN: ${FRONTEND_PUBLIC_ORIGIN:-}
-      FRONTEND_PUBLISHED_PORT: ${FRONTEND_PUBLISHED_PORT:-3000}
-      B2S_DEPLOY_MODE: ${B2S_DEPLOY_MODE:-}
-      B2S_WEB_LOCATION: ${B2S_WEB_LOCATION:-}
-      B2S_WEB_SERVER_NAME: ${B2S_WEB_SERVER_NAME:-}
-      B2S_WEB_HTTPS_PORT: ${B2S_WEB_HTTPS_PORT:-}
-      B2S_WEB_CERT: ${B2S_WEB_CERT:-}
-      B2S_WEB_KEY: ${B2S_WEB_KEY:-}
-      B2S_WEB_HOST: ${B2S_WEB_HOST:-}
-      B2S_WEB_IP: ${B2S_WEB_IP:-}
-      B2S_API_HOST: ${B2S_API_HOST:-}
-      B2S_AUTH_PORT: ${B2S_AUTH_PORT:-}
-      B2S_CORE_PORT: ${B2S_CORE_PORT:-}
-      B2S_FIVES_PORT: ${B2S_FIVES_PORT:-}
-      B2S_WEB_PUSH: ${B2S_WEB_PUSH:-}
-      B2S_WEB_SSH_USER: ${B2S_WEB_SSH_USER:-}
-      B2S_WEB_SSH_KEY: ${B2S_WEB_SSH_KEY:-}
-    # root of the container = the owner of the files on the host (rootless podman): secrets/ stays readable by it only
-    user: "0:0"
-    volumes:
-      - ./secrets:/secrets:rw,z
-    ports:
-      - "${WIZARD_PORT:-8080}:8080"
-    healthcheck:
-      <<: *healthcheck
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
     networks: [app, data]
 
 # Podman secrets, created by scripts/secrets.sh (make deploy) from the files the wizard writes in secrets/

@@ -258,8 +258,9 @@ def fives_page():
 
 
 def drive_screens() -> None:
-    """The wizard played by its screens, as a person would: mode, prerequisites, PostgreSQL (a wrong password first),
-    bases, interface, network (annex), modules, administrator (a weak password first), summary, then both stages."""
+    """The wizard played by its screens, as a person would: mode, modules (the 5S license), placement (the server of
+    PostgreSQL, the annex), prerequisites, PostgreSQL (a wrong password first), bases, interface, network (annex),
+    administrator (a weak password first), summary, then both stages."""
     from playwright.sync_api import sync_playwright
 
     deploy_plan = plan["deploy"]
@@ -286,37 +287,42 @@ def drive_screens() -> None:
             # The link make wizard printed: the token, then a cookie
             page.goto(f"{wizard}/?token={run.get('wizard_token', '')}", wait_until="load")
             page.click(f'button.mode[data-mode="{deploy_plan["mode"]}"]')
-            shown("prereq").wait_for()
+            shown("modules").wait_for()
             return page.locator("#w_mode").inner_text()
 
-        def prerequisites():
-            checked = ""
+        def placement():
+            # The server of PostgreSQL in the table; the annex: one field (resolved by the host), its account, its check
+            server = plan["server"]
+            page.fill("#s_host", server["host"]); page.fill("#s_port", str(server["port"]))
+            checked = f"PostgreSQL {server['host']}:{server['port']}"
             if annex:
                 net = deploy_plan["network"]
-                page.click('section[data-id="prereq"] [data-web="annex"]')
+                page.click('section[data-id="placement"] [data-web="annex"]')
                 page.locator("#p_annex:not([hidden])").wait_for()
-                page.fill("#n_host", net["web_host"]); page.fill("#n_ip", str(net["web_ip"]))
-                page.fill("#n_user", net["ssh_user"]); page.fill("#n_key", net["ssh_key"])
-                page.wait_for_timeout(300)
-                if can_go():
-                    raise RuntimeError("« Suivant » ouvert avant la vérification de l'annexe")
-                # The annex read through SSH from the host (scripts/web/check-annex.sh), its prerequisites in the list
+                page.fill("#n_host", net["web_host"])
+                page.locator("#n_addr:has-text('→')").wait_for(timeout=30000)
+                page.fill("#n_user", net["ssh_user"])
+                # The key of the annex is the one of the lab (B2S_WEB_SSH_KEY): no password to type
                 page.click("#n_check")
-                page.locator("#p_list").get_by_text("Connexion SSH à l’annexe").wait_for(timeout=60000)
-                page.wait_for_timeout(500)
-                rows = page.locator("#p_list .row").all_inner_texts()
-                bad = [" ".join(r.split()) for r in page.locator("#p_list .row:has(.dot.is-bad)").all_inner_texts()]
-                checked = " · annexe vérifiée : " + "; ".join(" ".join(r.split())[:70] for r in rows if "(annexe)" in r or "SSH à l’annexe" in r)
-                if not can_go():
-                    raise RuntimeError(f"« Suivant » bloqué après la vérification de l'annexe : {bad[:3]}")
+                page.wait_for_function("() => document.querySelector('#n_check_hint').textContent.startsWith('Lu')", timeout=60000)
+                checked += f" · annexe {net['web_host']} → {page.input_value('#n_ip')}, vérifiée"
+            page.wait_for_timeout(300)
+            next_to("prereq")
+            return checked
+
+        def prerequisites():
             page.wait_for_timeout(500)
+            rows = page.locator("#p_list .row").all_inner_texts()
+            bad = [" ".join(r.split()) for r in page.locator("#p_list .row:has(.dot.is-bad)").all_inner_texts()]
+            if not can_go():
+                raise RuntimeError(f"« Suivant » bloqué aux prérequis : {bad[:3]}")
             detail = text("prereq")
             next_to("db")
-            return detail[:300] + checked
+            return detail[:300] + (" · annexe : " + "; ".join(" ".join(r.split())[:70] for r in rows if "(annexe)" in r) if annex else "")
 
         def wrong_db_password():
             server = plan["server"]
-            page.fill("#s_host", server["host"]); page.fill("#s_port", str(server["port"])); page.fill("#s_user", server["user"])
+            page.fill("#s_user", server["user"])
             page.fill("#s_password", "not-the-password")
             page.click("#s_test")
             page.locator("#s_result.is-error").wait_for()
@@ -336,8 +342,21 @@ def drive_screens() -> None:
             app_plan = plan["app"]
             for field, key in (("a_db", "db_name"), ("a_log", "logging_db_name"), ("a_user", "user"), ("a_migrate", "migrate_user")):
                 page.fill(f"#{field}", app_plan[key])
+            fives = plan.get("fives")
+            detail = ", ".join(app_plan.values())
+            if fives:
+                # The database, the account and the inventory of the 5S module: on this step since the modules come first
+                page.locator("#m_fields:not([hidden])").wait_for(timeout=15000)
+                page.fill("#m_db", fives["db_name"])
+                page.fill("#m_user", fives["user"])
+                analytics = fives.get("analytics") or {"where": "here"}
+                page.select_option("#m_where", analytics["where"])
+                if analytics["where"] == "database":
+                    page.fill("#m_ssh_user", analytics["ssh_user"])
+                    page.fill("#m_ssh_key", analytics["ssh_key"])
+                detail += f" · 5S {fives['db_name']}, inventaire " + ("serveur de la base" if analytics["where"] == "database" else "ce serveur")
             next_to("web")
-            return ", ".join(app_plan.values())
+            return detail
 
         def web_screen():
             web = deploy_plan["web"]
@@ -346,7 +365,7 @@ def drive_screens() -> None:
             else:
                 page.fill("#h_name", web["server_name"]); page.fill("#h_port", str(web["https_port"]))
                 page.fill("#h_cert", web["cert"]); page.fill("#h_key", web["key"])
-            next_to("network" if annex else "modules")
+            next_to("network" if annex else "admin")
             return json.dumps(web, ensure_ascii=False)
 
         def network():
@@ -366,34 +385,22 @@ def drive_screens() -> None:
             rows = [" ".join(r.split())[:90] for r in page.locator("#n_list .row").all_inner_texts()]
             if not can_go():
                 raise RuntimeError(f"« Suivant » bloqué après la vérification depuis l'annexe : {rows}")
-            next_to("modules")
+            next_to("admin")
             return f"annexe {net['web_host']} ({net['web_ip']}), API {net['api_host']} · " + "; ".join(rows)
 
         def modules():
             fives = plan.get("fives")
             if not fives:
-                next_to("admin")
+                next_to("placement")
                 return "gouvernance des accès"
             # The 5S module: its license checked here (offline), then its database, its account, where its inventory is
             page.click('button.mod[data-mod="fives"]')
             page.fill("#l_key", plan["license"])
             page.click("#l_check")
-            page.locator("#m_fields:not([hidden])").wait_for(timeout=15000)
-            page.fill("#m_db", fives["db_name"])
-            page.fill("#m_user", fives["user"])
-            analytics = fives.get("analytics") or {"where": "here"}
-            page.select_option("#m_where", analytics["where"])
-            if analytics["where"] == "database":
-                page.fill("#m_ssh_user", analytics["ssh_user"])
-                page.fill("#m_ssh_key", analytics["ssh_key"])
-            if page.locator("#m_inv").count():
-                raise RuntimeError("le champ « Inventaire » (base MariaDB) est encore là")
-            remote = page.locator("[data-if-analytics-remote]:not([hidden])").count()
+            page.locator("#l_result.is-ok").wait_for(timeout=15000)
             page.screenshot(path=str(shots / "modules-5s.png"), full_page=True)
-            next_to("admin")
-            return (f"gouvernance + 5S (licence vérifiée), base {fives['db_name']}, inventaire DuckDB : "
-                    + ("serveur de la base" if analytics["where"] == "database" else "ce serveur")
-                    + f", champs SSH {'affichés' if remote else 'masqués'}")
+            next_to("placement")
+            return "gouvernance + 5S (licence vérifiée)"
 
         def weak_admin_password():
             admin = plan["admin"]
@@ -430,12 +437,13 @@ def drive_screens() -> None:
                 raise RuntimeError("déploiement arrêté : " + " ".join(page.locator("#p2_log").inner_text().split())[-500:])
             return f"{phases} · {page.locator('#d2_url').inner_text()}"
 
-        sequence = [("écran : choix du mode", choose_mode), ("écran Prérequis : aucun point bloquant", prerequisites),
+        sequence = [("écran : choix du mode", choose_mode), ("écran Modules", modules), ("écran Placement", placement),
+                    ("écran Prérequis : aucun point bloquant", prerequisites),
                     ("écran PostgreSQL : mauvais mot de passe refusé", wrong_db_password), ("écran PostgreSQL : connexion testée", database),
                     ("écran Bases et comptes SQL", bases), ("écran Interface", web_screen)]
         if annex:
             sequence.append(("écran Réseau entre serveurs (SSH)", network))
-        sequence += [("écran Modules", modules), ("écran Administrateur : mot de passe faible refusé", weak_admin_password),
+        sequence += [("écran Administrateur : mot de passe faible refusé", weak_admin_password),
                      ("écran Administrateur", administrator), ("écran Récapitulatif", summary),
                      ("étape 1 Préparer (bases, comptes, administrateur)", stage_one),
                      ("étape 2 Déploiement suivi à l'écran", stage_two)]

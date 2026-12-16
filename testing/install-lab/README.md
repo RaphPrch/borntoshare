@@ -13,6 +13,11 @@ testing/install-lab/lab.sh run native       # lab-db + lab-app en natif (systemd
 testing/install-lab/lab.sh run restore      # installation, make backup, perte du serveur et des bases, make restore
 testing/install-lab/lab.sh run offline      # lab-db + lab-app SANS Internet : bundle hors ligne (install.sh, RPM, b2s-ctl), natif
 testing/install-lab/lab.sh run allinone     # un seul serveur SANS Internet : PostgreSQL 17 et le bundle hors ligne sur lab-app
+testing/install-lab/lab.sh run worker       # le worker sur lab-worker (conteneur), Redis en TLS, clé et sudo depuis un mot de passe
+testing/install-lab/lab.sh run worker-native  # le même, sans conteneur (services systemd sur lab-worker)
+testing/install-lab/lab.sh run fives-remote # le module 5S sur lab-fives (licence et module comme pour « fives »)
+testing/install-lab/lab.sh run core         # le wizard sur lab-pilot, le serveur BornToShare (lab-app) installé par SSH
+B2S_LAB_KEEP=1 …                            # les hôtes restent après les contrôles (diagnostic), puis lab.sh down <scénario>
 B2S_LAB_DRIVE=api testing/install-lab/lab.sh run containers   # le wizard par son API au lieu de ses écrans
 testing/install-lab/lab.sh report           # synthèse par mode
 testing/install-lab/lab.sh down hybrid      # nettoyage après une interruption

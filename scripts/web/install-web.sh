@@ -28,6 +28,10 @@ run() { if [ -n "$STAGE" ]; then echo "  (stage) $*"; else "$@"; fi; }
 
 if [ -z "$STAGE" ]; then
   [ "$(id -u)" = 0 ] || { echo "À lancer en root (sudo)" >&2; exit 1; }
+  # What this script does here, in the journal of this server too (never a password: it prints none)
+  install -d -m 0750 /var/log/borntoshare
+  exec > >(tee -a /var/log/borntoshare/install-web.log) 2>&1
+  echo "== $(date -Is) install-web ${*:-}"
   # The Node.js of the package (offline kit) when it has one: installed with the interface, never downloaded
   if [ -x node/bin/node ]; then NODE=/opt/borntoshare/node/bin/node; NODE_CHECK=node/bin/node; else NODE=$(command -v node || true); NODE_CHECK=$NODE; fi
   [ -n "$NODE" ] || { echo "Node.js introuvable : dnf module install nodejs:26 (ou le paquet de l'interface du kit hors ligne, qui le contient)" >&2; exit 1; }

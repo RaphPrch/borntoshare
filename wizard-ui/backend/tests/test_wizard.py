@@ -205,7 +205,7 @@ def test_no_signal_when_the_installation_stops(tmp_path, monkeypatch):
 def test_deploy_status_follows_the_phases_of_deploy(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     monkeypatch.setenv("FRONTEND_PUBLIC_ORIGIN", "https://b2s.example")
-    (tmp_path / ".deploy-status").write_text('{"state": "running", "phase": "4/6 Services : build + recreate", "phases": ["Secrets", "Paquets SQL", "Point de retour", "Services", "Messagerie et syslog", "Vérification"]}')
+    (tmp_path / ".deploy-status").write_text('{"state": "running", "phase": "4/6 Services : build + recreate", "phases": ["Secrets", "Paquets SQL", "Point de retour", "Services", "Vérification"]}')
     data = client.get("/api/deploy").json()
     assert (data["state"], data["phase_index"], data["app_url"]) == ("running", 3, "https://b2s.example")
     assert data["phases"][3] == "Services"
@@ -243,7 +243,7 @@ def test_the_first_administrator_changes_its_password_at_the_first_sign_in():
 
 
 
-# ---- ways to install, e-mail and syslog ------------------------------------------------------------------------
+# ---- ways to install ------------------------------------------------------------------------------------------
 
 from backend.app import deploy_plan  # noqa: E402
 
@@ -256,7 +256,7 @@ HYBRID_ANNEX = {"mode": "hybrid", "web": {"location": "annex", "server_name": "b
 def test_containers_writes_the_origin_and_the_port():
     plan = install.validate(_plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local/", "published_port": 3000}}))
     assert deploy_plan.env_lines(plan["deploy"]) == [["B2S_DEPLOY_MODE", "containers"], ["FRONTEND_PUBLIC_ORIGIN", "https://b2s.corp.local"],
-                                                     ["FRONTEND_PUBLISHED_PORT", "3000"]]
+                                                     ["FRONTEND_PUBLISHED_PORT", "3000"], ["B2S_WORKER_LOCATION", "local"], ["B2S_CORE_LOCATION", "local"], ["B2S_FIVES_LOCATION", "local"]]
 
 
 def test_hybrid_on_an_annex_server_writes_the_network_and_no_password():
@@ -301,7 +301,7 @@ def test_without_certificate_the_interface_is_published_in_http_by_default():
     ({"web": {**HYBRID_ANNEX["web"], "cert": "relative/path.crt"}}, "Certificat"),
     ({"web": {**HYBRID_ANNEX["web"], "server_name": "bad name;rm"}}, "Nom d'hôte"),
     ({"network": {**HYBRID_ANNEX["network"], "web_ip": "web01"}}, "Adresse IP"),
-    ({"network": {**HYBRID_ANNEX["network"], "ssh_user": "root"}}, "Compte SSH"),
+    ({"network": {**HYBRID_ANNEX["network"], "ssh_user": "Root User"}}, "Compte SSH"),
     ({"network": {**HYBRID_ANNEX["network"], "core_port": 8101}}, "propre port"),
 ])
 def test_deployment_refused(change, message):
@@ -344,7 +344,11 @@ def test_postgresql_on_this_server_by_host_containers_internal_is_accepted(tmp_p
     plan = _plan(deploy={"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}})
     plan["server"]["host"] = "host.containers.internal"
     assert install.validate(plan)["server"]["host"] == "host.containers.internal"
-    assert deploy_plan.validate_analytics({"where": "database"}, "host.containers.internal") == {"where": "here"}
+    # The lake joins PostgreSQL from its own server: not by the name of this host seen from its containers
+    analytics = {"location": "remote", "host": "duck01.corp.local", "ip": "192.0.2.51", "ssh_user": "b2s-deploy"}
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_lake({"location": "remote", "host": "lake01.corp.local", "ip": "192.0.2.52", "ssh_user": "root",
+                                   "api_host": "b2s01.corp.local"}, deploy_plan.validate_analytics(analytics), "host.containers.internal")
 
 
 def test_postgresql_on_this_server_is_fine_without_containers():
@@ -353,49 +357,17 @@ def test_postgresql_on_this_server_is_fine_without_containers():
     assert install.validate(plan)["server"]["host"] == "localhost"
 
 
-def test_smtp_and_syslog_wait_for_the_core_and_the_password_stays_out_of_the_json(tmp_path, monkeypatch):
-    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    plan = install.validate(_plan(
-        smtp={"host": "smtp.corp.local", "port": 587, "security": "starttls", "sender": "b2s@corp.local", "username": "b2s", "password": "Smtp-Secret-1"},
-        syslog={"host": "siem.corp.local", "port": 514, "transport": "tcp", "format": "cef", "facility": "local4", "min_severity": "high", "audit": True, "alerts": False}))
-    with patch.object(install, "_databases_and_accounts", return_value=[]), patch.object(install, "run_schema_pack"), \
-         patch.object(install, "run_logging_schema_pack"), patch.object(install, "create_local_admin_if_needed"), patch.object(install, "_check_account"), \
-         patch.object(install, "_switch"):
-        result = install.run(plan)
-    assert result["ok"] and any(step["key"] == "settings" for step in result["steps"])
-    post = json.loads((tmp_path / ".post-install.json").read_text())
-    assert post["smtp"]["host"] == "smtp.corp.local" and "password" not in post["smtp"]
-    assert post["syslog"]["config"]["transport"] == "tcp" and post["syslog"]["routes"]["alerts"] is False
-    secret = tmp_path / ".smtp-password"
-    assert secret.read_text() == "Smtp-Secret-1" and oct(secret.stat().st_mode & 0o777) == "0o600"
-    assert "Smtp-Secret-1" not in json.dumps(result)
-
-
-def test_no_settings_file_without_smtp_nor_syslog(tmp_path, monkeypatch):
+def test_the_wizard_sets_neither_the_e_mail_nor_syslog(tmp_path, monkeypatch):
+    # Settings of the application (Réglages avancés), not of the installation: no step, no file, no test route
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
     with patch.object(install, "_databases_and_accounts", return_value=[]), patch.object(install, "run_schema_pack"), \
          patch.object(install, "run_logging_schema_pack"), patch.object(install, "create_local_admin_if_needed"), patch.object(install, "_check_account"), \
          patch.object(install, "_switch"):
-        install.run(install.validate(_plan()))
-    assert not (tmp_path / ".post-install.json").exists()
-
-
-def test_syslog_test_sends_one_line_over_udp():
-    import socket
-
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
-        receiver.bind(("127.0.0.1", 0))
-        receiver.settimeout(3)
-        port = receiver.getsockname()[1]
-        response = client.post("/api/syslog/test", json={"host": "127.0.0.1", "port": port, "transport": "udp"})
-        assert response.status_code == 200
-        line = receiver.recv(2048).decode()
-    assert line.startswith("<166>1 ") and "borntoshare" in line and "install.test" in line
-
-
-def test_smtp_test_refuses_a_bad_recipient():
-    response = client.post("/api/smtp/test", json={"smtp": {"host": "smtp.corp.local", "port": 587, "sender": "b2s@corp.local"}, "to": "nobody"})
-    assert response.status_code == 400 and "destination" in response.json()["detail"]
+        result = install.run(install.validate(_plan(smtp={"host": "smtp.corp.local"}, syslog={"host": "siem.corp.local"})))
+    assert result["ok"] and not any(step["key"] == "settings" for step in result["steps"])
+    assert not (tmp_path / ".post-install.json").exists() and not (tmp_path / ".smtp-password").exists()
+    assert client.post("/api/smtp/test", json={}).status_code in (404, 405)
+    assert client.post("/api/syslog/test", json={}).status_code in (404, 405)
 
 
 def test_defaults_carry_the_way_of_installing_and_the_host_check(tmp_path, monkeypatch):
@@ -430,32 +402,53 @@ def test_relire_asks_the_host_and_returns_what_it_read(tmp_path, monkeypatch):
     assert response.status_code == 200 and response.json()["node"] == "26.0.1"
 
 
-# ---- where the inventory of the 5S module is kept (fives-analytics, DuckDB) ----
+# ---- the storage of the 5S module: its inventory (DuckDB) and its Parquet lake, each on a server of its own ----
 
-def test_the_5s_inventory_stays_here_unless_the_database_server_is_chosen() -> None:
+DUCK = {"location": "remote", "host": "duck01.corp.local", "ip": "192.0.2.51", "ssh_user": "b2s-deploy"}
+LAKE = {"location": "remote", "host": "lake01.corp.local", "ip": "192.0.2.52", "ssh_user": "root", "dir": "/data/b2s-lake",
+        "api_host": "b2s01.corp.local"}
+
+
+def test_the_5s_storage_stays_with_the_module_unless_servers_are_chosen() -> None:
     from backend.app import deploy_plan
 
-    assert deploy_plan.validate_analytics(None, "db.corp.local") == {"where": "here"}
-    assert deploy_plan.analytics_env_lines({"where": "here"}, "db.corp.local") == []
-    chosen = deploy_plan.validate_analytics({"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}, "198.51.100.12")
-    assert chosen == {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/b2s_analytics_ed25519"}
-    assert deploy_plan.analytics_env_lines(chosen, "198.51.100.12") == [
-        ["B2S_ANALYTICS_HOST", "198.51.100.12"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"], ["B2S_ANALYTICS_SSH_KEY", "~/.ssh/b2s_analytics_ed25519"]]
-    # The database on this very server: the same place as « here »
-    assert deploy_plan.validate_analytics({"where": "database"}, "localhost") == {"where": "here"}
+    assert deploy_plan.validate_analytics(None) == {"location": "local"}
+    assert deploy_plan.validate_lake(None, {"location": "local"}, "db.corp.local") == {"location": "off"}
+    assert deploy_plan.analytics_env_lines({"location": "local"}, "db.corp.local", {"location": "off"}) == []
+    duck = deploy_plan.validate_analytics(DUCK)
+    assert duck["dir"] == "/var/lib/borntoshare-fives/analytics"
+    lake = deploy_plan.validate_lake(LAKE, duck, "pg01.corp.local")
+    assert deploy_plan.analytics_env_lines(duck, "pg01.corp.local", lake) == [
+        ["B2S_ANALYTICS_HOST", "duck01.corp.local"], ["B2S_ANALYTICS_IP", "192.0.2.51"], ["B2S_ANALYTICS_SSH_USER", "b2s-deploy"],
+        ["B2S_ANALYTICS_DIR", "/var/lib/borntoshare-fives/analytics"],
+        ["B2S_LAKE_LOCATION", "remote"], ["B2S_LAKE_HOST", "lake01.corp.local"], ["B2S_LAKE_IP", "192.0.2.52"],
+        ["B2S_LAKE_SSH_USER", "root"], ["B2S_LAKE_DIR", "/data/b2s-lake"], ["B2S_API_HOST", "b2s01.corp.local"]]
 
 
 @pytest.mark.parametrize("raw", [
-    {"where": "elsewhere"},
-    {"where": "database", "ssh_user": "root; rm -rf", "ssh_key": "~/.ssh/k"},
-    {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "../../etc/shadow"},
-    {"where": "database", "ssh_user": "b2s-deploy", "ssh_key": "~/.ssh/k $(id)"},
+    {"location": "elsewhere"},
+    {**DUCK, "host": "localhost"},
+    {**DUCK, "ip": "not-an-ip"},
+    {**DUCK, "ssh_user": "root; rm -rf"},
+    {**DUCK, "dir": "../../etc"},
+    {**DUCK, "dir": "/tmp/duck"},
+    {**DUCK, "dir": "/data"},
+    {**DUCK, "dir": "/data/b2s $(id)"},
 ])
 def test_a_wrong_choice_for_the_5s_inventory_is_refused(raw) -> None:
     from backend.app import deploy_plan
 
     with pytest.raises(deploy_plan.PlanError):
-        deploy_plan.validate_analytics(raw, "198.51.100.12")
+        deploy_plan.validate_analytics(raw)
+
+
+def test_the_lake_needs_the_inventory_on_another_server_of_its_own() -> None:
+    from backend.app import deploy_plan
+
+    with pytest.raises(deploy_plan.PlanError):   # the inventory with the module: the lake cannot read it
+        deploy_plan.validate_lake(LAKE, {"location": "local"}, "pg01.corp.local")
+    with pytest.raises(deploy_plan.PlanError):   # the same server as the inventory
+        deploy_plan.validate_lake({**LAKE, "host": "duck01.corp.local", "ip": "192.0.2.51"}, deploy_plan.validate_analytics(DUCK), "pg01.corp.local")
 
 
 def test_the_annex_is_read_by_the_host_and_its_answer_given(monkeypatch, tmp_path) -> None:
@@ -508,9 +501,9 @@ def test_the_annex_check_without_password_leaves_no_old_one(monkeypatch, tmp_pat
     assert seen == {"password": False}
 
 
-def test_the_annex_check_refuses_root_and_odd_values(monkeypatch, tmp_path) -> None:
+def test_the_annex_check_refuses_odd_values(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "password": "x"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "Root User", "password": "x"}).status_code == 422
     assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy"}).status_code == 422
     assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "password": "two\nlines"}).status_code == 422
     assert not (tmp_path / ".annex-check.request").exists() and not (tmp_path / ".ssh-password").exists()
@@ -581,3 +574,253 @@ def test_the_server_check_says_when_citext_is_missing_and_what_the_databases_hol
     info = install.check_server({"host": "db", "port": 5432, "user": "postgres", "password": "x"})
     assert info["citext"] is False and info["ready"] is False
     assert info["databases"] == ["borntoshare"] and info["tables"] == {"borntoshare": 59}
+
+
+# ---- worker on another server ----------------------------------------------------------------------------------------
+
+WORKER = {"location": "remote", "host": "worker01.corp.local", "ip": "10.0.0.31", "ssh_user": "b2s-deploy",
+          "api_host": "b2s01.corp.local", "redis_tls": True, "tls_source": "ca"}
+
+
+def test_containers_with_a_worker_on_another_server_writes_its_lines_and_no_password():
+    raw = {"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}, "worker": WORKER}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert (env["B2S_WORKER_LOCATION"], env["B2S_WORKER_HOST"], env["B2S_WORKER_IP"], env["B2S_API_HOST"]) == \
+        ("remote", "worker01.corp.local", "10.0.0.31", "b2s01.corp.local")
+    assert (env["B2S_REDIS_TLS"], env["B2S_TLS_SOURCE"], env["B2S_WORKER_SSH_USER"]) == ("1", "ca", "b2s-deploy")
+    assert "B2S_TLS_CA_FILE" not in env and not any("PASSWORD" in name for name in env)
+
+
+def test_the_worker_on_this_server_says_so():
+    raw = {"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000}, "worker": {"location": "local"}}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert env["B2S_WORKER_LOCATION"] == "local" and "B2S_WORKER_HOST" not in env
+
+
+def test_the_pki_of_the_company_needs_its_files():
+    pki = {**WORKER, "tls_source": "pki", "ca_file": "/etc/pki/corp-ca.pem", "agent_cert": "/etc/pki/w.pem", "agent_key": "/etc/pki/w.key",
+           "redis_cert": "/etc/pki/r.pem", "redis_key": "/etc/pki/r.key"}
+    env = dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker(pki)))
+    assert (env["B2S_TLS_CA_FILE"], env["B2S_REDIS_TLS_CERT"], env["B2S_WORKER_TLS_KEY"]) == ("/etc/pki/corp-ca.pem", "/etc/pki/r.pem", "/etc/pki/w.key")
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_worker({**pki, "redis_key": "relative/r.key"})
+    # Without TLS for Redis, its certificate is not asked
+    plain = {k: v for k, v in pki.items() if not k.startswith("redis_")}
+    assert "B2S_REDIS_TLS_CERT" not in dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker({**plain, "redis_tls": False})))
+
+
+@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": "not-an-ip"}, {"ssh_user": "a b"}, {"api_host": "b2s01;id"}])
+def test_a_worker_with_odd_values_is_refused(bad):
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_worker({**WORKER, **bad})
+
+
+def test_the_annex_and_the_worker_name_this_server_the_same_way():
+    raw = {**HYBRID_ANNEX, "worker": {**WORKER, "api_host": "other.corp.local"}}
+    with pytest.raises(install.InstallError):
+        install.validate(_plan(deploy=raw))
+    env = deploy_plan.env_lines(install.validate(_plan(deploy={**HYBRID_ANNEX, "worker": WORKER}))["deploy"])
+    assert [name for name, _ in env].count("B2S_API_HOST") == 1
+
+
+def test_the_worker_check_goes_through_the_host_with_its_password_apart(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:
+        for _ in range(100):
+            request = tmp_path / ".worker-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                seen["password"] = (tmp_path / ".ssh-password").read_text()
+                request.unlink()
+                (tmp_path / ".worker-check.json").write_text('{"reachable": true, "podman": "5.6.0"}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    response = client.post("/api/worker/check", json={"host": "worker01", "user": "b2s-deploy", "password": "Once-1", "mode": "containers"})
+    assert response.status_code == 200 and response.json()["podman"] == "5.6.0"
+    assert seen == {"host": "worker01", "user": "b2s-deploy", "mode": "containers", "password": "Once-1"}
+    assert client.post("/api/worker/check", json={"host": "worker01", "user": "a;b", "mode": "containers"}).status_code == 422
+    assert client.post("/api/worker/check", json={"host": "worker01", "user": "deploy", "mode": "windows"}).status_code == 422
+
+
+def test_root_is_a_deployment_account_like_any_other():
+    # root, or any account with sudo, for every server reached through SSH
+    server = {"location": "remote", "host": "b2s01.corp.local", "ip": "192.0.2.30", "ssh_user": "root", "api_host": "b2s00.corp.local"}
+    assert deploy_plan.validate_core(server)["ssh_user"] == "root"
+    assert deploy_plan.validate_fives_server(server, True)["ssh_user"] == "root"
+
+
+def test_nothing_of_the_wizard_is_kept_by_the_browser():
+    # A new version of the wizard is the one shown; its answers stay out of the cache, refusals included
+    assert client.get("/static/app.js").headers["cache-control"] == "no-store"
+    assert client.get("/api/defaults").headers["cache-control"] == "no-store"
+    assert TestClient(app).get("/").headers["cache-control"] == "no-store"
+
+
+def test_the_directory_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:  # scripts/after-wizard.sh: scripts/ad-check.sh here, and on the worker server
+        for _ in range(100):
+            request = tmp_path / ".ad-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                request.unlink()
+                (tmp_path / ".ad-check.json").write_text('{"here": {"dc": {"name": "ad01", "ldaps": true}}, "worker": null}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    body = {"dc": "AD01.corp.local", "servers": ["FILER01.corp.local"], "worker_host": "worker01", "worker_user": "b2s-deploy"}
+    response = client.post("/api/directory/check", json=body)
+    assert response.status_code == 200 and response.json()["here"]["dc"]["ldaps"] is True
+    assert seen == body and not (tmp_path / ".ssh-password").exists()
+    assert client.post("/api/directory/check", json={"dc": "ad01;id"}).status_code == 422
+    assert client.post("/api/directory/check", json={"dc": "ad01", "servers": ["a b"]}).status_code == 422
+
+
+def test_a_name_is_resolved_by_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+
+    def host() -> None:  # scripts/after-wizard.sh: getent on the host, not in the container of the wizard
+        for _ in range(100):
+            request = tmp_path / ".resolve.request"
+            if request.exists():
+                name = _json.loads(request.read_text())["host"]
+                request.unlink()
+                (tmp_path / ".resolve.json").write_text(_json.dumps({"host": name, "address": "192.0.2.30"}))
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    assert client.post("/api/resolve", json={"host": "front01.corp.local"}).json() == {"host": "front01.corp.local", "address": "192.0.2.30"}
+    assert client.post("/api/resolve", json={"host": "front01;id"}).status_code == 422
+
+
+def test_the_draft_keeps_the_fields_but_never_a_password(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.get("/api/draft").json() == {}
+    body = {"state": {"mode": "native", "step": 3}, "fields": {"s_host": "pgsql", "k_tls": True, "s_password": "Secret-1", "u_password": "x"}}
+    assert client.post("/api/draft", json=body).status_code == 200
+    saved = tmp_path / ".wizard-draft.json"
+    assert oct(saved.stat().st_mode & 0o777) == "0o600" and "Secret-1" not in saved.read_text()
+    assert client.get("/api/draft").json() == {"state": {"mode": "native", "step": 3}, "fields": {"s_host": "pgsql", "k_tls": True}}
+
+
+def test_the_report_is_given_once_written(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    assert client.get("/api/report").status_code == 404
+    (tmp_path / ".install-report.md").write_text("# BornToShare : rapport d'installation\n")
+    response = client.get("/api/report")
+    assert response.status_code == 200 and response.text.startswith("# BornToShare")
+    assert "attachment" in response.headers["content-disposition"]
+
+
+# ---- the server of BornToShare elsewhere than the wizard ---------------------------------------------------------------
+
+def test_the_core_on_another_server_writes_its_lines():
+    raw = {"mode": "native", "web": {"location": "local", "server_name": "b2s.corp.local", "https_port": 80, "cert": "", "key": ""},
+           "core": {"location": "remote", "host": "b2s01.corp.local", "ip": "192.0.2.30", "ssh_user": "b2s-deploy"}}
+    env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
+    assert (env["B2S_CORE_LOCATION"], env["B2S_CORE_HOST"], env["B2S_CORE_IP"], env["B2S_CORE_SSH_USER"]) == \
+        ("remote", "b2s01.corp.local", "192.0.2.30", "b2s-deploy")
+    local = dict(deploy_plan.env_lines(install.validate(_plan(deploy={**raw, "core": {"location": "local"}}))["deploy"]))
+    assert local["B2S_CORE_LOCATION"] == "local" and "B2S_CORE_HOST" not in local
+
+
+@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": ""}, {"ssh_user": "a;b"}])
+def test_a_core_server_with_odd_values_is_refused(bad):
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_core({"location": "remote", "host": "b2s01", "ip": "192.0.2.30", "ssh_user": "b2s-deploy", **bad})
+
+
+def test_the_core_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
+    import json as _json
+    import threading
+    import time as _time
+
+    monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
+    seen = {}
+
+    def host() -> None:
+        for _ in range(100):
+            request = tmp_path / ".core-check.request"
+            if request.exists():
+                seen.update(_json.loads(request.read_text()))
+                seen["password"] = (tmp_path / ".ssh-password").read_text()
+                request.unlink()
+                (tmp_path / ".core-check.json").write_text('{"reachable": true, "redis": "8.1.12"}')
+                return
+            _time.sleep(0.05)
+
+    threading.Thread(target=host).start()
+    response = client.post("/api/core/check", json={"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"})
+    assert response.status_code == 200 and response.json()["redis"] == "8.1.12"
+    assert seen == {"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"}
+
+
+# ---- the 5S module on another server -----------------------------------------------------------------------------------
+
+def test_the_5s_module_on_another_server_writes_its_lines():
+    server = {"location": "remote", "host": "fives01.corp.local", "ip": "192.0.2.40", "ssh_user": "b2s-deploy", "api_host": "b2s01.corp.local"}
+    plan = deploy_plan.validate_deploy({"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000},
+                                        "fives_server": server}, fives=True)
+    env = dict(deploy_plan.env_lines(plan))
+    assert (env["B2S_FIVES_LOCATION"], env["B2S_FIVES_HOST"], env["B2S_FIVES_IP"], env["B2S_API_HOST"]) == \
+        ("remote", "fives01.corp.local", "192.0.2.40", "b2s01.corp.local")
+    # Without the module, its place is not written
+    plan = deploy_plan.validate_deploy({"mode": "containers", "web": {"origin": "https://b2s.corp.local", "published_port": 3000},
+                                        "fives_server": server}, fives=False)
+    assert dict(deploy_plan.env_lines(plan))["B2S_FIVES_LOCATION"] == "local"
+    with pytest.raises(deploy_plan.PlanError):
+        deploy_plan.validate_fives_server({**server, "ssh_user": "-x"}, True)
+
+
+def test_the_database_is_reached_without_any_account():
+    import socket
+    import threading
+
+    def serve(answer: bytes):
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+
+        def run():
+            conn, _ = srv.accept()
+            conn.recv(8)
+            conn.sendall(answer)
+            conn.close()
+            srv.close()
+        threading.Thread(target=run, daemon=True).start()
+        return srv.getsockname()[1]
+
+    postgres = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"N")}).json()
+    assert postgres["reachable"] and postgres["postgres"] and postgres["tls"] is False
+    other = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"H")}).json()
+    assert other["reachable"] and not other["postgres"]
+    # SSH talks first, and its banner starts with « S »: not PostgreSQL
+    other = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": serve(b"SSH-2.0-OpenSSH_9.9\r\n")}).json()
+    assert other["reachable"] and not other["postgres"] and "PostgreSQL" in other["error"]
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    port = closed.getsockname()[1]
+    closed.close()
+    refused = client.post("/api/db/reach", json={"host": "127.0.0.1", "port": port}).json()
+    assert not refused["reachable"] and "fermé" in refused["error"]
+    assert client.post("/api/db/reach", json={"host": "db;id", "port": 5432}).status_code == 422

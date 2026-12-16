@@ -1,5 +1,6 @@
 #!/bin/bash
-# Runs every automated test suite of BornToShare, each in the image of its service (Python 3.14, Node.js 26), the
+# Runs every automated test suite of BornToShare, each in the image of its service (Python 3.14, Node.js 26; the
+# wizard, which has none, in a plain Python 3.14), the
 # way the CI does, and prints one line per suite. Exit status 1 if one suite fails.
 #   testing/run-tests.sh                      lint + the public services + the interface
 #   testing/run-tests.sh core-service auth-service   only those suites
@@ -47,8 +48,12 @@ for suite in "${suites[@]}"; do
       # Its settings require INTERNAL_TOKEN (as in the CI)
       pytest_in auth-service localhost/b2s-auth-service:latest -e INTERNAL_TOKEN=ci-internal-token -v "$ROOT:/r:ro,z" -- /r/auth-service ;;
     wizard-ui)
-      # From wizard-ui: the tests import backend.app.main
-      pytest_in wizard-ui localhost/b2s-wizard-ui:latest -v "$ROOT:/r:ro,z" -- /r/wizard-ui ;;
+      # From wizard-ui: the tests import backend.app.main. The wizard has no image (it runs on the host): its
+      # requirements installed in a plain Python 3.14
+      podman run --rm -e PIP_DISABLE_PIP_VERSION_CHECK=1 -v "$ROOT:/r:ro,z" docker.io/library/python:3.14-slim-trixie sh -c \
+        "pip install -q --root-user-action=ignore -r /r/wizard-ui/requirements.txt pytest pytest-asyncio httpx >/dev/null 2>&1; \
+         cd /r/wizard-ui && python -m pytest -q -p no:cacheprovider" >"$LOGS/wizard-ui.log" 2>&1
+      result wizard-ui $? "$(grep -E '^[0-9]+ (passed|failed)|^=+ .*(passed|failed|error)' "$LOGS/wizard-ui.log" | tail -1 | tr -d '=')" ;;
     fives-service|fives-scanner)
       [ -n "$FIVES" ] || { result "$suite" 1 "FIVES_REPO non défini (dépôt du module 5S)"; continue; }
       # As installed: the module next to capsule-runner, shared and wizard-ui, its SQL packs in the packs of the wizard

@@ -58,8 +58,10 @@ def read_password(path: str) -> str:
 def connect(args: argparse.Namespace, database: str):
     import psycopg2  # only when the database is reached (the tests of the parser run without it)
 
+    from .deploy_plan import host_from_here
+
     return psycopg2.connect(
-        host=args.host, port=args.port, user=args.user, password=read_password(args.password_file), dbname=database,
+        host=host_from_here(args.host), port=args.port, user=args.user, password=read_password(args.password_file), dbname=database,
         connect_timeout=10, options="-c timezone=UTC -c client_min_messages=warning", application_name="b2s-db-tool",
     )
 

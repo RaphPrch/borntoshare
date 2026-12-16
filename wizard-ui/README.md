@@ -11,8 +11,7 @@ Puis il déploie de lui-même et s'arrête : les mises à jour passent par `make
 
 | | |
 |---|---|
-| Image | `b2s-wizard-ui` (Python 3.14, FastAPI ; page statique `backend/app/static`), lancée en root du conteneur (voir Sécurité) |
-| Sans Podman | `make wizard-binary` → `dist/b2s-wizard`, un seul exécutable ; sinon un environnement Python (`scripts/wizard-native.sh`) |
+| Où il tourne | sur l'hôte, jamais en conteneur (Python, FastAPI ; page statique `backend/app/static`) : un environnement Python (`scripts/wizard-native.sh`), ou `make wizard-binary` → `dist/b2s-wizard`, un seul exécutable |
 | Port | 8080, **publié** (`WIZARD_PORT`) le temps de l'installation |
 | Profil | `wizard` : ne démarre pas avec `make up` |
 | Appelle | PostgreSQL (compte d'installation saisi à l'écran, jamais enregistré) |
@@ -28,8 +27,7 @@ make wizard          # lit les prérequis du serveur, affiche le lien http://<h�
 Le mot de passe de l'administrateur est provisoire : il le change à sa première connexion. Perdu plus tard,
 `make reset-admin` (sur le serveur, `ACCOUNT=` pour un autre compte local) en pose un nouveau, provisoire lui aussi.
 
-`make wizard` lance aussi `scripts/after-wizard.sh` sur l'hôte (le wizard, dans son conteneur, ne peut pas lancer
-podman). Quand l'installation réussit, le wizard écrit `secrets/.installed` (les lignes de `.env`, aucun mot de
+`make wizard` lance aussi `scripts/after-wizard.sh` sur l'hôte, qui suit le processus du wizard. Quand l'installation réussit, le wizard écrit `secrets/.installed` (les lignes de `.env`, aucun mot de
 passe) ; le script les ajoute à `.env`, lance `scripts/deploy.sh`, écrit sa progression dans
 `secrets/.deploy-status` (affichée par la dernière étape, `GET /api/deploy`), puis arrête le wizard trois minutes
 après la fin. Sans installation, il s'arrête avec le wizard.
@@ -43,7 +41,7 @@ Le wizard s'ouvre sur la façon d'installer, puis n'affiche que les étapes util
 | Bases et comptes SQL | `DB_NAME`, `LOGGING_DB_NAME`, comptes de l'application (`DB_USER`) et des migrations (`DB_MIGRATE_USER`) ; une base qui a déjà des tables est gardée sur confirmation |
 | Interface | En conteneurs : adresse publique et port publié. Sinon : nom d'hôte, port HTTPS, certificat et clé |
 | Réseau entre les serveurs | (annexe) ce serveur vu de l'annexe, ports de l'authentification, du core et du 5S, « Vérifier depuis l'annexe » |
-| Modules | Gouvernance des accès (incluse), 5S (clé de licence vérifiée hors ligne, `FIVES_DB_NAME`, `FIVES_DB_USER`, inventaire sur ce serveur ou sur le serveur de la base), messagerie, syslog. 5S seul : la gouvernance reste éteinte (aucune demande d'accès, rien créé dans l'annuaire) ; elle se rallume dans Réglages › Fonctionnalités |
+| Modules | Gouvernance des accès (incluse), 5S (clé de licence vérifiée hors ligne, `FIVES_DB_NAME`, `FIVES_DB_USER`, inventaire sur ce serveur ou sur le serveur de la base). La messagerie et syslog se règlent dans l'application. 5S seul : la gouvernance reste éteinte (aucune demande d'accès, rien créé dans l'annuaire) ; elle se rallume dans Réglages › Fonctionnalités |
 | Messagerie, Syslog | (si choisis) serveur et envoi de test ; « Passer » les laisse aux Réglages avancés |
 | Administrateur | Identifiant, e-mail (facultatif) et mot de passe **provisoire** du premier compte local : il est à changer à la première connexion |
 | Ce qui va être installé | Récapitulatif serveur par serveur |
@@ -78,7 +76,6 @@ chaque compte ouvre ses bases et que ceux de l'application ne peuvent pas modifi
 | `POST /api/annex/check` | Le serveur web annexe lu par SSH (rien n'y est installé) |
 | `POST /api/server/check` | Connexion avec le compte administrateur : version, droits, `citext`, bases présentes |
 | `POST /api/license/check` | La clé : client, échéance, modules (clés publiques de `license_keys.py`, les mêmes que core-service) |
-| `POST /api/smtp/test`, `POST /api/syslog/test` | Un e-mail ou un message syslog de test |
 | `POST /api/install` | Toutes les actions dans l'ordre ; s'arrête à la première erreur et dit laquelle |
 | `GET /api/deploy` | Le déploiement automatique qui suit : en attente, en cours (sa phase), terminé ou arrêté |
 
@@ -110,8 +107,6 @@ SQL qui existe déjà reçoit un nouveau mot de passe généré.
   les journaux.
 - Les mots de passe des comptes ne quittent pas le serveur : générés, écrits dans `secrets/` (0600), jamais affichés.
 - Le wizard n'écrit pas `.env` lui-même : `scripts/after-wizard.sh`, sur l'hôte, y ajoute ses lignes (des noms seulement).
-- Le conteneur tourne en root pour que les fichiers de `secrets/` appartiennent à l'utilisateur de l'hôte (podman
-  sans privilèges : root du conteneur = cet utilisateur).
 - Il ne répond qu'à qui a son lien (jeton de `secrets/.wizard-token`, puis un cookie HttpOnly) : sans lui, rien
   d'autre que `/health`.
 - Il ne reste pas exposé : arrêté de lui-même après le déploiement (sinon `make wizard-down`), son jeton retiré.
@@ -130,6 +125,8 @@ python -m backend.app.db_tool --host H [--port P] --user U --password-file F COM
   reset-password BASE COMPTE         mot de passe provisoire lu sur l'entrée standard (make reset-admin)
 ```
 
-Le mot de passe est lu dans un fichier (secret podman monté, ou `/etc/borntoshare/secrets`), jamais en argument.
-`scripts/lib.sh` (`b2s_dbtool`) le lance dans l'image du wizard (conteneurs, hybride) ou avec son environnement
-Python sur l'hôte (sans conteneur : `.wizard-venv`, depuis le kit hors ligne quand il est là, ou `b2s-wizard db`).
+Le mot de passe est lu dans un fichier (`/etc/borntoshare/secrets`, ou le secret podman copié le temps de l'outil
+dans un fichier temporaire 0600), jamais en argument. `scripts/lib.sh` (`b2s_dbtool`) le lance avec l'environnement
+Python du wizard sur l'hôte dans tous les modes (`.wizard-venv`, depuis le kit hors ligne quand il est là, ou
+`b2s-wizard db`). `host.containers.internal` (PostgreSQL de ce serveur, vu des conteneurs) y devient l'adresse de ce
+serveur.

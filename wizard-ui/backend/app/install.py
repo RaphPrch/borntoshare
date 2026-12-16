@@ -119,9 +119,14 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     if fives:
         if not out["license"] or "fives" not in out["license"].features:
             raise InstallError("Module 5S : la clé de licence ne l'ouvre pas.")
+        try:
+            analytics = deploy_plan.validate_analytics(fives.get("analytics"))
+            lake = deploy_plan.validate_lake(fives.get("lake"), analytics, out["server"]["host"])
+        except deploy_plan.PlanError as exc:
+            raise InstallError(str(exc)) from exc
         out["fives"] = {"db_name": check_identifier(fives.get("db_name"), "Base du module 5S"),
                         "user": check_identifier(fives.get("user"), "Compte du module 5S"),
-                        "analytics": deploy_plan.validate_analytics(fives.get("analytics"), out["server"]["host"])}
+                        "analytics": analytics, "lake": lake}
     else:
         out["fives"] = None
     # An installation for the 5S only: the governance stays off (no access request, nothing created in the directory)
@@ -135,12 +140,11 @@ def validate(plan: dict[str, Any]) -> dict[str, Any]:
     names = [out["app"]["db_name"], out["app"]["logging_db_name"]] + ([out["fives"]["db_name"]] if out["fives"] else [])
     if len({name.lower() for name in names}) != len(names):
         raise InstallError("Chaque base doit avoir son propre nom.")
-    # Where it runs, and the settings recorded by the core at its first start (e-mail, syslog)
+    # Where it runs
     try:
         out["deploy"] = deploy_plan.validate_deploy(plan.get("deploy"), fives=bool(out["fives"]))
-        deploy_plan.check_database_host(out["server"]["host"], out["deploy"], _this_server())
-        out["smtp"], out["smtp_password"] = deploy_plan.validate_smtp(plan.get("smtp"))
-        out["syslog"] = deploy_plan.validate_syslog(plan.get("syslog"))
+        core_elsewhere = bool((out["deploy"] or {}).get("core"))
+        deploy_plan.check_database_host(out["server"]["host"], out["deploy"], None if core_elsewhere else _this_server())
     except deploy_plan.PlanError as exc:
         raise InstallError(str(exc)) from exc
     return out
@@ -393,21 +397,6 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
         chosen = (["gouvernance des accès"] if plan["governance"] else []) + (["5S"] if fives else [])
         return " + ".join(chosen)
 
-    def settings() -> str:
-        """For scripts/post-install.sh, once the core runs: it checks and records them (its store needs its key)."""
-        import json
-
-        directory = secrets_dir()
-        post = {"smtp": plan.get("smtp"), "syslog": plan.get("syslog")}
-        _write_secret(".post-install.json", json.dumps(post))
-        if plan.get("smtp_password"):
-            _write_secret(".smtp-password", plan["smtp_password"])
-        else:
-            (directory / ".smtp-password").unlink(missing_ok=True)
-        said = ([f"messagerie {plan['smtp']['host']}:{plan['smtp']['port']}"] if plan.get("smtp") else []) + \
-               ([f"syslog {plan['syslog']['config']['host']}:{plan['syslog']['config']['port']}"] if plan.get("syslog") else [])
-        return ", ".join(said) + " : enregistrés par BornToShare à son premier démarrage"
-
     def accounts() -> str:
         _check_account(server, app["user"], passwords["core"], app_dbs)
         if fives:
@@ -423,8 +412,6 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     if lic:
         actions.append(("license", "Licence", license_))
     actions.append(("modules", "Modules", modules))
-    if plan.get("smtp") or plan.get("syslog"):
-        actions.append(("settings", "Messagerie et syslog", settings))
     actions.append(("check", "Vérification des droits", accounts))
     ok = all(step(*action) for action in actions)
 
@@ -437,7 +424,7 @@ def run(plan: dict[str, Any]) -> dict[str, Any]:
     env += [[name, value] for name, value in chosen if value != ENV_DEFAULTS[name]]
     env += deploy_plan.env_lines(plan.get("deploy"))
     if fives:
-        env += deploy_plan.analytics_env_lines(fives["analytics"], server["host"])
+        env += deploy_plan.analytics_env_lines(fives["analytics"], server["host"], fives.get("lake"))
     if ok:
         signal_installed(env)
     return {"ok": ok, "steps": steps, "env": env, "secrets": [SECRET_NAMES[key] for key in passwords]}

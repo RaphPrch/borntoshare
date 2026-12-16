@@ -21,7 +21,7 @@ trap cleanup EXIT
 error() { echo "error $1"; exit 1; }
 
 [[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || error "Nom ou adresse du serveur invalide"
-[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] && [ "$USER_NAME" != root ] || error "Compte SSH invalide (root refusé)"
+[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] || error "Compte SSH invalide"
 command -v ssh >/dev/null && command -v ssh-keygen >/dev/null || error "Client SSH absent sur ce serveur (dnf install openssh-clients)"
 
 KEY="$(b2s_ssh_key)"

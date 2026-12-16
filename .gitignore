@@ -18,8 +18,10 @@ venv/
 *.env
 !*.env.example
 secrets/
-# Authority and certificate of fives-analytics on the database server (scripts/analytics/push.sh)
+# Authority of this installation and certificate of fives-analytics on its own server (scripts/fives/build-fives.sh analytics)
 analytics-certs/
+# Certificates of a worker on another server (scripts/worker/certs.sh)
+worker-certs/
 keys/
 *.enc
 

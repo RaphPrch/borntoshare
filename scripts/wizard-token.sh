@@ -31,7 +31,7 @@ case "${1:-}" in
     port=$(env_value WIZARD_PORT 8080)
     hours=$(( $(env_value B2S_WIZARD_MAX_AGE 86400) / 3600 ))
     echo "Ouvrir l'installateur (lien personnel, ne pas le diffuser ; le wizard s'arrête seul sans installation au bout de $hours h) :"
-    echo "  (le port $port doit être ouvert depuis votre poste : firewall-cmd --add-port=$port/tcp, à refermer ensuite)"
+    [ -s secrets/.wizard-firewall ] || echo "  (sans règle ouverte par make wizard : le port $port doit être ouvert depuis votre poste, voir docs/installation.md)"
     for address in $(link_addresses); do echo "  http://$address:$port/?token=$token"; done
     echo "  http://$(hostname -f 2>/dev/null || hostname):$port/?token=$token" ;;
   *) echo "Usage : $0 new|links" >&2; exit 1 ;;

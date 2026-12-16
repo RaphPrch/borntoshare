@@ -38,13 +38,32 @@ un seul service (DuckDB n'accepte qu'un écrivain), que `fives-service` et `five
 `b2s_analytics_token`. Seules ces tables y sont accessibles, sans accès aux fichiers du serveur ; une écriture est une
 transaction (tout ou rien). Les analyses sur tout l'inventaire y sont 30 à 130 fois plus rapides qu'en base transactionnelle.
 
-Où : sur ce serveur (par défaut, conteneur `fives-analytics`, volume `b2s-fives-analytics`), ou sur le **serveur de
-la base** (choix du wizard, `B2S_ANALYTICS_HOST` dans `.env`) :
+Où : avec le module (par défaut, conteneur `fives-analytics`, volume `b2s-fives-analytics` ; sans conteneur, unité
+`b2s-analytics`), ou sur un **serveur à lui** (étape Placement du wizard, `B2S_ANALYTICS_HOST` dans `.env`) :
 
-1. Une fois, en root sur le serveur de la base : `scripts/analytics/prepare-host.sh "<clé publique>" <adresse de ce
-   serveur>` (compte `b2s-deploy` sans sudo, Podman sans root, port 8460 ouvert à ce serveur seulement).
-2. `make deploy` y envoie l'image, les secrets (par l'entrée standard) et une unité Quadlet du compte (le service
-   redémarre avec le serveur) ; HTTPS avec une autorité privée de cette installation (`analytics-certs/`, sauvegardée).
+1. Dans le wizard : son serveur, le dossier de ses données (`/var/lib/borntoshare-fives/analytics` par défaut), un
+   compte SSH (`root` ou un compte avec sudo) et son mot de passe une fois ; « Vérifier le serveur de l'inventaire »
+   lit Python 3.12+, sudo, la mémoire et **l'espace libre** du dossier (10 Go au moins, 50 conseillés).
+2. `make deploy` y installe le code du module **sans conteneur** (Python, unité `b2s-fives-analytics`, compte
+   `b2s-fives`) : dossier créé avec son propriétaire et son étiquette SELinux (`var_lib_t`, aussi hors de `/var/lib`),
+   espace vérifié de nouveau avant tout changement ; HTTPS sur 8460 avec l'autorité de cette installation
+   (`analytics-certs/`, sauvegardée), port ouvert au module et au lac seulement.
+
+## Lac Parquet
+
+Chaque jour (`B2S_LAKE_HOUR`, 7 h par défaut), l'inventaire et l'historique sont exportés en fichiers Parquet,
+gardés `B2S_LAKE_KEEP_DAYS` jours (400 par défaut). Éteint par défaut ; dans le wizard, « Lac Parquet 5S » sur un
+**serveur à lui**, l'inventaire étant sur le sien (le lac le lit) :
+
+1. son serveur, son **dossier local** (`/var/lib/borntoshare-fives/lake` par défaut ; un disque à lui de préférence),
+   un compte SSH ; la vérification lit l'espace libre du dossier (20 Go au moins, 200 conseillés) ;
+2. `make deploy` y installe le module **sans conteneur** (unité `b2s-lake`, `python -m app.lake worker`), le dossier
+   avec son propriétaire et son étiquette SELinux, `B2S_LAKE_URI=file://<dossier>` ; il joint la base du module
+   (PostgreSQL doit l'accepter depuis son adresse : `pg_hba.conf`), l'inventaire (HTTPS, 8460) et le core (8102,
+   ouvert à son adresse par le pare-feu de ce serveur).
+
+Le lac n'est pas dans `make backup` : c'est un export, refait depuis la base et l'inventaire
+(`python -m app.lake rebuild`). Stockage S3 : plus tard.
 
 `make backup` en garde une copie cohérente (`fives-analytics.tar`, Parquet), `make restore` la rend avant le
 redémarrage du module.

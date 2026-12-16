@@ -80,6 +80,37 @@ elif [ "$WEB" = annex ]; then
   fi
 fi
 
+# ---- the 5S module on another server ----------------------------------------------------------------------------------------
+if fives_remote; then
+  say "- module 5S du serveur $(env_value B2S_FIVES_HOST) (par SSH, $(env_value B2S_FIVES_SSH_USER)) ; son inventaire y reste"
+  [ "$DO" = 1 ] && { scripts/fives/push-fives.sh remove || echo "  le serveur $(env_value B2S_FIVES_HOST) n'a pas pu être nettoyé : y lancer install-fives.sh remove en root" >&2; }
+fi
+
+# ---- the storage of the 5S module on servers of its own (its data stay there) ----------------------------------------------
+if lake_remote; then
+  say "- lac Parquet 5S du serveur $(env_value B2S_LAKE_HOST) (par SSH) ; ses fichiers y restent ($(env_value B2S_LAKE_DIR /var/lib/borntoshare-fives/lake))"
+  [ "$DO" = 1 ] && { scripts/fives/push-fives.sh lake remove || echo "  le serveur $(env_value B2S_LAKE_HOST) n'a pas pu être nettoyé : y lancer install-fives.sh remove b2s-lake en root" >&2; }
+fi
+if analytics_remote; then
+  say "- inventaire 5S du serveur $(env_value B2S_ANALYTICS_HOST) (par SSH) ; son fichier DuckDB y reste ($(env_value B2S_ANALYTICS_DIR /var/lib/borntoshare-fives/analytics))"
+  [ "$DO" = 1 ] && { scripts/fives/push-fives.sh analytics remove || echo "  le serveur $(env_value B2S_ANALYTICS_HOST) n'a pas pu être nettoyé : y lancer install-fives.sh remove b2s-fives-analytics en root" >&2; }
+fi
+
+# ---- worker on another server ---------------------------------------------------------------------------------------------
+if worker_remote; then
+  HOST=$(env_value B2S_WORKER_HOST)
+  say "- worker du serveur $HOST (par SSH, $(env_value B2S_WORKER_SSH_USER)), et les règles du pare-feu ouvrant Redis et le core à $(env_value B2S_WORKER_IP)"
+  if [ "$DO" = 1 ]; then
+    scripts/worker/push-worker.sh remove || echo "  le serveur $HOST n'a pas pu être nettoyé : y lancer install-worker.sh remove en root" >&2
+    if systemctl is-active -q firewalld 2>/dev/null; then
+      for port in $(env_value B2S_CORE_PORT 8102) $(redis_port); do
+        act as_root firewall-cmd -q --permanent --remove-rich-rule="rule family=\"ipv4\" source address=\"$(env_value B2S_WORKER_IP)\" port port=\"$port\" protocol=\"tcp\" accept"
+      done
+      act as_root firewall-cmd -q --reload
+    fi
+  fi
+fi
+
 # ---- purge --------------------------------------------------------------------------------------------------------------
 if [ "$PURGE" = 1 ]; then
   if [ "$MODE" = native ]; then

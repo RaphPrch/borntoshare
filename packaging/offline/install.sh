@@ -73,14 +73,21 @@ fi
 
 # ---- system packages, from the repositories of this server (never from Internet by this script) ----
 PACKAGES=""
+# The names of the distribution: EL 10 has no « redis » (Valkey, the same protocol and configuration) and its Python
+# 3.12 is « python3 » (EL 9: « python3.12 » beside the 3.9 of the system)
+PY_PACKAGE="python$PYTHON"; REDIS_PACKAGE=redis
+if [ "${EL:-}" = 10 ]; then
+  REDIS_PACKAGE=valkey
+  [ "$PYTHON" = 3.12 ] && PY_PACKAGE=python3
+fi
 case "$MODE" in
-  native) PACKAGES="python$PYTHON redis httpd mod_ssl krb5-workstation samba-client policycoreutils-python-utils" ;;
+  native) PACKAGES="$PY_PACKAGE $REDIS_PACKAGE httpd mod_ssl libatomic krb5-workstation samba-client policycoreutils-python-utils" ;;
   containers) PACKAGES="podman" ;;
   hybrid) PACKAGES="podman httpd mod_ssl policycoreutils-python-utils" ;;
 esac
 # podman-compose is not in the base repositories of EL: from the wheels of the kit, with the Python of the kit
 if [ "$MODE" = containers ] || [ "$MODE" = hybrid ]; then
-  command -v podman-compose >/dev/null 2>&1 || PACKAGES="$PACKAGES python$PYTHON"
+  command -v podman-compose >/dev/null 2>&1 || PACKAGES="$PACKAGES $PY_PACKAGE"
 fi
 # Unreachable repositories (an Internet one left enabled) are skipped instead of failing the whole transaction
 DNF=(dnf -y --setopt=skip_if_unavailable=True)

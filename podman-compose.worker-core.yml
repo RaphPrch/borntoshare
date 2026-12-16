@@ -1,0 +1,7 @@
+# Worker on another server, installation in containers (B2S_DEPLOY_MODE=containers), added by scripts/deploy.sh: the
+# core published for the worker (in hybrid, podman-compose.hybrid.yml already does it), opened by scripts/firewall.sh
+# to the address of the worker only
+services:
+  core-service:
+    ports:
+      - "0.0.0.0:${B2S_CORE_PORT:-8102}:8000"

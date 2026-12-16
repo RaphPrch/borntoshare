@@ -1,7 +1,7 @@
 #!/bin/bash
-# The images of BornToShare: built ONE way for every use (make deploy, make wizard, the web interface outside its
+# The images of BornToShare: built ONE way for every use (make deploy, the web interface outside its
 # container, the offline kit, the install lab), from the same Containerfiles and contexts as podman-compose.yml.
-#   scripts/images.sh list                    the images of the product (services, wizard, Redis), one per line
+#   scripts/images.sh list                    the images of the product (services, Redis), one per line
 #   scripts/images.sh build [SERVICE…]        localhost/b2s-<service>:latest built from this copy (every one when none)
 #   scripts/images.sh save FILE [IMAGE…]      one archive of the images (podman save), every one when none
 #   scripts/images.sh web DIR                 the built interface (build/ and package.json) copied out of its image
@@ -12,7 +12,7 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 SRC="$(cd "${B2S_SOURCE:-$SCRIPTS/..}" && pwd)"
 
 services() {
-  echo auth-service core-service capsule-runner frontend-service wizard-ui
+  echo auth-service core-service capsule-runner frontend-service
   [ -d "$SRC/fives-service" ] && echo fives-service
   [ -d "$SRC/fives-scanner" ] && echo fives-scanner
   return 0

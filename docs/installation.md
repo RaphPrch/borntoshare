@@ -4,12 +4,49 @@
 
 | Élément | Attendu |
 |---|---|
-| Hôte | Linux (RHEL 9 ou équivalent), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum. Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis, Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Redis (EL 9) ou Valkey (EL 10), Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| SELinux | Laissé en mode enforcing : l'installation règle seulement des booléens et des types (fichiers, ports) de la politique de la distribution, détaillés dans [securite.md](securite.md#selinux) |
+| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.12 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
 | Base | PostgreSQL 17 (16 au minimum), **externe** : déjà installé et configuré, joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous. BornToShare n'installe ni ne télécharge jamais PostgreSQL, ni son serveur ni son client |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
 | Serveurs de fichiers | SMB 3 (445) et WinRM (5985, Kerberos) ; un compte administrateur local par serveur, sans droit dans l'AD (voir [droits-ad.md](droits-ad.md)) |
 | Accès des utilisateurs | En conteneurs : un proxy inverse HTTPS devant le port 3000 ; `FRONTEND_PUBLIC_ORIGIN` = son URL. En hybride ou sans conteneur : httpd publié par l'installateur, en HTTP par défaut, en HTTPS avec votre certificat (dès l'installation, ou ensuite) |
+
+## Compte de déploiement sur les autres serveurs
+
+Quand un composant va sur un autre serveur que celui de l'installateur (interface web annexe, worker), l'installateur
+s'y connecte en SSH avec un compte que vous créez avant, sur chacun de ces serveurs. Ce compte sert à installer et à
+mettre à jour BornToShare ; les services, eux, tournent sous leurs propres comptes système (`b2s-web`, `b2s-worker`),
+créés par le déploiement.
+
+**Ce qu'il lui faut** :
+
+| Droit | Pourquoi |
+|---|---|
+| Un compte local au nom libre (`b2s-deploy` ci-dessous, un compte existant, ou `root` si votre politique le permet), avec un répertoire personnel | `~/.ssh/authorized_keys` y reçoit la clé de BornToShare. Avec `root`, SSH doit l'accepter (`PermitRootLogin prohibit-password` suffit une fois la clé déposée ; le premier dépôt par mot de passe demande `PermitRootLogin yes` le temps de l'installation) |
+| Connexion SSH (port 22) depuis le serveur de l'installateur, **par mot de passe une première fois** | « Vérifier l'annexe » ou « Vérifier le serveur du worker » s'en sert une seule fois pour déposer la clé, puis tout passe par cette clé (`PasswordAuthentication` peut être refusé ensuite) |
+| `sudo` **sans mot de passe** | le déploiement installe en root : paquets du kit, services systemd, vhost httpd, SELinux, pare-feu. Si le compte n'a qu'un `sudo` avec mot de passe (groupe `wheel`), l'installateur ajoute lui-même `/etc/sudoers.d/b2s-deploy` (contrôlé par `visudo`) avec ce mot de passe saisi une fois |
+| Aucun autre droit | pas de membre d'un groupe d'administration de l'annuaire, pas de clé de l'entreprise : c'est la clé de BornToShare qui l'ouvre |
+
+**Le créer**, en root sur chaque serveur concerné (le mot de passe ne passe jamais en argument : `passwd` le demande) :
+
+```bash
+useradd -m -c "BornToShare deployment" b2s-deploy   # « : » interdit dans le commentaire
+passwd b2s-deploy                    # le mot de passe saisi une fois dans l'installateur
+# sudo sans mot de passe pour ce compte seulement (sinon l'installateur l'ajoute lui-même depuis un sudo avec mot de passe)
+echo 'b2s-deploy ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/b2s-deploy
+chmod 0440 /etc/sudoers.d/b2s-deploy && visudo -cf /etc/sudoers.d/b2s-deploy
+```
+
+Si la connexion SSH par mot de passe est fermée sur ce serveur, mettre à la place la clé publique de BornToShare dans
+`~b2s-deploy/.ssh/authorized_keys` (0600, répertoire 0700) : sur le serveur de l'installateur, elle est dans
+`secrets/ssh/b2s_deploy_ed25519.pub` après le premier « Vérifier » (ou créée par `ssh-keygen -t ed25519 -N '' -f
+secrets/ssh/b2s_deploy_ed25519`), et laisser le mot de passe vide dans l'installateur.
+
+Après l'installation, ce compte reste celui des mises à jour (`make deploy`) et de la désinstallation. Le retirer
+coupe ces opérations sur ce serveur : `userdel -r b2s-deploy` et `rm /etc/sudoers.d/b2s-deploy` seulement après
+`make uninstall`.
 
 ## Serveur PostgreSQL
 
@@ -31,6 +68,12 @@ installé** (`postgresql17-server` et `postgresql17-contrib`, depuis vos dépôt
 scripts/db/prepare-postgres.sh <adresse du serveur BornToShare> [autres adresses…]
 ```
 
+Le script est dans le dépôt (`scripts/db/`) et dans le RPM (`/usr/share/borntoshare/scripts/db/prepare-postgres.sh`)
+du serveur BornToShare : le copier sur le serveur de la base (rien d'autre de BornToShare n'y est installé), par
+exemple `scp /usr/share/borntoshare/scripts/db/prepare-postgres.sh root@<serveur de la base>:/root/`. L'adresse à
+donner est celle du serveur BornToShare **vue du serveur de la base** (celle de son réseau), et avec un worker sur un
+autre serveur, celle-ci n'est pas nécessaire : seul le core ouvre la base.
+
 Il n'installe aucun paquet (il s'arrête s'ils manquent) ; il initialise le serveur en UTF-8,
 le fait écouter sur le réseau avec des mots de passe SCRAM-SHA-256 seulement, n'ouvre le port 5432 (pg_hba.conf et
 firewalld) qu'aux adresses données, et crée le compte du wizard `b2s_admin` (`CREATEDB CREATEROLE`, pas
@@ -49,7 +92,7 @@ superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamai
    `CREATE ROLE b2s_admin LOGIN CREATEDB CREATEROLE;` (ou utiliser `postgres`).
 5. Aucun client PostgreSQL n'est nécessaire sur le serveur BornToShare : `make deploy` (paquets SQL) et
    `make reset-admin` passent par l'outil de base de données du wizard (`wizard-ui/backend/app/db_tool.py`, en
-   Python), dans l'image du wizard ou dans son environnement Python sans conteneur. Seul `make backup` se sert d'un
+   Python), dans l'environnement Python du wizard sur le serveur, quel que soit le mode. Seul `make backup` se sert d'un
    `pg_dump` **s'il est déjà là** et au moins de la version du serveur (`pg_dump` refuse un serveur plus récent que
    lui) ; sinon les bases relèvent des sauvegardes du serveur PostgreSQL ([exploitation.md](exploitation.md)).
 
@@ -118,10 +161,18 @@ s'il existe :
 ## 2. L'installateur : trois façons d'installer
 
 ```bash
-make wizard          # affiche le lien http://<hôte>:8080/?token=…, le wizard dans un conteneur (sans Podman : le binaire ou un environnement Python)
-make wizard-binary   # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman pour le lancer)
-WIZARD=binary make wizard   # lance ce binaire, même quand Podman est présent
+make wizard                    # affiche le lien http://<hôte>:8080/?token=…
+make wizard-binary             # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman)
+WIZARD=binary make wizard      # lance ce binaire
 ```
+
+Le wizard ne tourne **jamais en conteneur**, quel que soit le mode choisi (conteneurs, hybride, sans conteneur) :
+son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé), ou le binaire avec
+`WIZARD=binary` (`B2S_WIZARD=binary` dans `.env`). Il lui faut Python 3.12 (`python3.12` en EL 9, `python3` en
+EL 10), installé par `install.sh` du kit. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
+tout : version 4 ou plus, `podman-compose`, `podman info` utilisable par le compte, cgroups v2, réseau netavark,
+stockage overlay et son espace libre, sous-UID/GID et linger du compte (Podman sans root), `container-selinux`
+quand SELinux est appliqué. Docker n'est pas pris en charge : « Docker trouvé : Podman requis ».
 
 Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
 paquets SQL ; il peut être livré seul à côté du dépôt. 
@@ -132,8 +183,11 @@ nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier adminis
 de 24 h, le wizard s'arrête de lui-même et son lien ne sert plus (`B2S_WIZARD_MAX_AGE` en secondes dans `.env`) :
 relancer `make wizard`.
 
-Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Ce port n'est **pas** ouvert par BornToShare : l'ouvrir à la
-main le temps de l'installation, depuis le poste qui l'utilise, puis le refermer :
+Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Avec firewalld, `make wizard` (et donc `b2s-ctl setup`)
+**l'ouvre au seul poste de l'administrateur** : l'adresse d'où vient la session SSH qui le lance, ou celle donnée par
+`WIZARD_FROM=<adresse ou réseau>` (par exemple `192.0.2.0/24`). La règle est temporaire (sans `--permanent`), notée dans `secrets/.wizard-firewall`, et
+retirée à l'arrêt du wizard (installation terminée, 24 h sans installation, `make wizard-down`). Sans adresse connue,
+sans root ni sudo sans mot de passe, rien n'est ouvert et la commande est affichée ; à la main :
 
 ```bash
 sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=<poste>/32 port port=8080 protocol=tcp accept'
@@ -156,12 +210,14 @@ alors aucun accès Internet n'est testé). L'installateur s'ouvre sur le choix d
 
 Puis, étape par étape (seules celles qui servent à la façon choisie apparaissent) :
 
-1. **Modules** : la gouvernance, le 5S (sa clé de licence, vérifiée ici sans connexion), la messagerie et syslog.
+1. **Modules** : la gouvernance des accès et le 5S (sa clé de licence, vérifiée ici sans connexion), l'un, l'autre ou les deux.
    La licence vient en premier : sans elle, le 5S n'apparaît nulle part ensuite.
 2. **Placement** : **où tourne chaque composant** (authentification, core et Redis, worker, interface web, bases
    PostgreSQL, et le module 5S quand la licence l'ouvre) ; ce serveur par défaut, plusieurs composants peuvent
    partager un même serveur. En hybride et sans conteneur, l'interface est publiée ici ou sur un **serveur annexe** :
-   son nom, son adresse IP, un compte SSH qui peut utiliser sudo et **son mot de passe, saisi une seule fois**.
+   **un seul champ « Serveur »** (son nom ou son adresse IP : un nom est résolu par ce serveur, et l'adresse trouvée,
+   celle des règles du pare-feu, s'affiche dessous), un compte SSH qui peut utiliser sudo et **son mot de passe, saisi
+   une seule fois**.
    « Vérifier l'annexe » s'y connecte avec ce mot de passe, y dépose la clé de BornToShare (faite sur ce serveur,
    `secrets/ssh/b2s_deploy_ed25519`) et, si ce compte doit taper son mot de passe pour sudo, ajoute
    `/etc/sudoers.d/b2s-deploy` (sudo sans mot de passe pour ce compte, contrôlé par `visudo`). Le mot de passe passe
@@ -169,8 +225,32 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
    offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
    (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
-3. **Prérequis** : ce que ce serveur (et l'annexe) offre pour cette façon d'installer ; un point rouge bloque, un
-   orange se règle pendant le déploiement. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
+   **Le serveur BornToShare** (authentification, core, Redis, toujours ensemble) est ce serveur, ou **un autre
+   serveur** : le wizard tourne alors sur un poste de pilotage (une station d'administration, un serveur de
+   rebond), avec la même saisie que pour l'annexe et le worker (serveur, compte, mot de passe une fois, « Vérifier le
+   serveur BornToShare »). Les prérequis lus sont ceux de ce serveur-là. Le poste prépare les bases et la
+   configuration, puis **envoie l'installation** (code, `.env`, secrets, clé du déploiement, kit hors ligne ou images)
+   dans `/opt/borntoshare/install` de ce serveur et y lance `make deploy` (en root sans conteneur ; avec le compte de
+   déploiement et Podman rootless en conteneurs, maintenus après sa déconnexion par `loginctl enable-linger`). Le
+   serveur BornToShare est ensuite autonome : sauvegardes, mises à jour (`make deploy`, `b2s-ctl upgrade`), rapport,
+   s'y font ; il pousse lui-même le worker et l'annexe. Le poste ne garde que `.env` et la clé : les mots de passe
+   des comptes qu'il a préparés y sont effacés après le déploiement. PostgreSQL doit accepter les deux adresses :
+   `prepare-postgres.sh <poste> <serveur BornToShare>` (le poste crée les bases, le serveur les utilise).
+   Avec la licence du 5S, **le module 5S** va avec le core ou sur **un autre serveur** (près des serveurs de
+   fichiers que son scanner parcourt), avec la même saisie et « Vérifier le serveur du module 5S » : son API, son
+   scanner et son inventaire y vont ensemble (`/var/log/borntoshare/install-fives.log` là-bas).
+   Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
+   l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
+   passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,
+   hybride) ou Python 3.12+ et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
+   le type d'installation choisi.
+3. **Prérequis** : ce que ce serveur (et l'annexe, et le serveur du worker) offre pour cette façon d'installer ; un point rouge bloque, un
+   orange se règle pendant le déploiement.
+   Mémoire et processeurs de chaque serveur, comparés à ce qu'il portera. **Vérifier l'accès à l'annuaire**
+   (facultatif) : le contrôleur de domaine (le nom de son certificat LDAPS) et les serveurs de fichiers, vus de ce
+   serveur (la connexion des utilisateurs : nom résolu, LDAPS 636) et du serveur du worker (LDAPS, Kerberos 88, écart
+   d'heure avec le contrôleur, SMB 445 et WinRM 5985 des serveurs de fichiers) ; en orange ce qui manque, sans bloquer :
+   l'annuaire se déclare au premier démarrage. Suivant reste bloqué tant que l'annexe n'est pas vérifiée (avec le paquet
    à copier : vérifiée sur l'annexe par `install-web.sh`).
 
    ![Prérequis : ce que le serveur offre](img/wizard-prerequis.png)
@@ -185,7 +265,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    d'hôte et le port ; le certificat et la clé (sur le serveur qui publie) sont **facultatifs** : sans eux,
    l'interface est publiée en **HTTP** (port 80), avec eux en HTTPS (443). Le HTTPS s'ajoute ensuite (voir « Passer
    l'interface en HTTPS » plus bas). Aperçu du vhost écrit dans `/etc/httpd/conf.d/borntoshare.conf`.
-7. **Réseau entre serveurs** (serveur annexe seulement) : l'adresse de ce serveur vue de l'annexe, les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
+7. **Réseau entre serveurs** (serveur annexe ou worker sur un autre serveur) : l'adresse de ce serveur vue des autres (`B2S_API_HOST`), les ports de l'authentification, du core et du 5S (`B2S_AUTH_PORT` 8101,
    `B2S_CORE_PORT` 8102, `B2S_FIVES_PORT` 8105), publiés ici et ouverts **à l'adresse de l'annexe seulement**
    (firewalld). L'interface y est installée **par SSH** (la clé installée à l'étape Placement, compte
    `B2S_WEB_SSH_USER` ; `B2S_WEB_SSH_KEY` seulement pour garder la clé d'une installation précédente) ou par un
@@ -196,23 +276,52 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    avec un certificat, le certificat et la clé présents sur l'annexe et allant ensemble, le nom publié couvert, le
    certificat non expiré ; dans tous les cas, l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur
    résolu par l'annexe.
-8. **Messagerie (SMTP)** et **Journal syslog**, quand ils sont choisis à l'étape Modules : chacun avec un envoi de
-   test et « Passer, régler plus tard » (Réglages avancés › Notifications, › Extensions).
-9. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
-10. **Ce qui va être installé** : serveur par serveur.
+
+   Pour un **worker sur un autre serveur** : le core (`B2S_CORE_PORT`) et Redis sont publiés ici et ouverts à
+   l'adresse du worker seulement. Redis lui donne un **compte à lui** (`b2s_worker`, secret `b2s_redis_worker`) limité
+   aux clés de la file des travaux : ni les sessions, ni l'administration. **Redis en TLS** (recommandé, case cochée par
+   défaut) : port 6380, seul port ouvert au worker ; sans TLS, 6379. Les **certificats** (Redis, agent du worker en
+   HTTPS sur 8443) viennent :
+   - de l'**autorité de l'installation** (par défaut) : BornToShare la crée (`analytics-certs/ca.pem`, sauvegardée par
+     `make backup`) et signe les certificats (`worker-certs/`) ; rien à fournir ;
+   - ou de la **PKI de l'entreprise** (AD CS ou autre) : la chaîne de l'autorité et le certificat de Redis (pour le nom
+     de ce serveur vu du worker) sur ce serveur, le certificat de l'agent (pour le nom du worker) sur le serveur du
+     worker (`B2S_TLS_CA_FILE`, `B2S_REDIS_TLS_CERT`, `B2S_REDIS_TLS_KEY`, `B2S_WORKER_TLS_CERT`, `B2S_WORKER_TLS_KEY`) ;
+     ils sont vérifiés au déploiement (clé, nom, date, chaîne).
+
+   Le déploiement envoie au serveur du worker son paquet par SSH (`scripts/worker/push-worker.sh`), qui y installe le
+   worker en root (`install-worker.sh` : service `b2s-worker` en conteneur, ou `b2s-worker-agent`, `-jobs`, `-scans`
+   sans conteneur) et ouvre le port 8443 à ce serveur seulement. Le serveur du worker reçoit seulement son compte
+   Redis, son jeton, `INTERNAL_TOKEN` (appels au core, preuve de son agent) et ses certificats : jamais la clé maître ni
+   les mots de passe des bases. `make uninstall` l'en retire.
+8. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
+9. **Ce qui va être installé** : serveur par serveur.
+
+La messagerie (SMTP) et le journal syslog ne sont pas demandés par l'installateur : ce sont des réglages de
+l'application, faits après le premier démarrage (Réglages avancés › Notifications, › Extensions), avec leur envoi de
+test.
 
    ![Récapitulatif, serveur par serveur](img/wizard-recapitulatif.png)
 
-**Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules, réglages
-de messagerie et de syslog, vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
-Les réglages SMTP et syslog attendent le premier démarrage du core dans `secrets/.post-install.json`, le mot de
-passe SMTP éventuel dans `secrets/.smtp-password` (0600) : le core les vérifie et les enregistre lui-même (son
-coffre chiffre le mot de passe avec sa clé), puis les fichiers sont supprimés.
+**Langue** : le wizard est en français ou en anglais (FR | EN dans sa barre, retenu par le navigateur ; par défaut
+la langue du navigateur). Les messages techniques renvoyés par le serveur (PostgreSQL, SSH) restent en français.
+
+**Recharger la page** reprend la saisie là où elle en était : le serveur garde un brouillon des champs
+(`secrets/.wizard-draft.json`, 0600, effacé à l'arrêt du wizard), jamais un mot de passe ; les vérifications
+(annexe, worker, annuaire) se refont, sans mot de passe puisque la clé est déjà posée.
+
+**Étape 1, Préparer** (l'installateur) : bases et comptes, paquets SQL, administrateur, licence, modules,
+vérification des droits. Une base déjà présente est conservée : rien n'est effacé.
+
+**Rapport d'installation** : à la fin du déploiement, le dernier écran propose de le télécharger (Markdown, sans
+aucun secret) : ce qui tourne sur chaque serveur, les ports ouverts et à qui, les comptes créés, les certificats,
+SELinux et les journaux. Il reste à côté du journal (`/var/log/borntoshare/wizard/install-report.md`) ; `make report`
+(ou `b2s-ctl report`) le refait à tout moment.
 
 **Étape 2, Déployer** (automatique, `scripts/after-wizard.sh` sur le serveur) : l'installateur ajoute à `.env`
 `B2S_DEPLOY_MODE` et les lignes de la façon choisie (aucun mot de passe), puis `make deploy` enchaîne ses phases,
-suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, interface web (hybride et
-sans conteneur), pare-feu (serveur annexe), messagerie et syslog, vérification. Une phase qui demande root sans
+suivies en direct par l'installateur : secrets, paquets SQL, point de retour, services, worker (sur un autre serveur), interface web (hybride et
+sans conteneur), pare-feu (serveur annexe, worker), vérification. Une phase qui demande root sans
 sudo dit la commande à lancer ; `make deploy` reprend ensuite tout, sans rien effacer.
 
 ![Fin du déploiement : l'adresse de BornToShare et le premier compte](img/wizard-fin.png)
