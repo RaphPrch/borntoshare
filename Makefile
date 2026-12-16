@@ -67,25 +67,17 @@ restore:
 	./scripts/restore.sh "$(FROM)"
 
 # What this server offers (podman, Python, Node.js, httpd, SELinux…) is read first: the step « Prérequis » shows it.
-# Where the wizard runs (WIZARD, or B2S_WIZARD in .env): native, its own Python environment (from the wheels of the
-# offline kit: nothing downloaded), the default of an installation from the RPM (offline/ is there) and of a host
-# without podman; container, its image (the one loaded with the offline kit, never built then); binary, the single
-# executable dist/b2s-wizard. Outside the RPM, with podman: the container.
+# The wizard never runs in a container (it installs the containers, hybrid and native modes alike): its own Python
+# environment (.wizard-venv, from the wheels of the offline kit: nothing downloaded), or with WIZARD=binary (or
+# B2S_WIZARD=binary in .env) the single executable dist/b2s-wizard.
 # After the installation, without a command: .env, make deploy, then the stop of the wizard (scripts/after-wizard.sh)
 wizard: .env
 	install -d -m 700 secrets
 	@scripts/host-check.sh
 	@scripts/wizard-token.sh new
 	@way="$(WIZARD)"; [ -n "$$way" ] || way=$$(sed -n 's/^B2S_WIZARD=//p' .env | tail -1); \
-	if [ -z "$$way" ]; then if [ -d offline ] || ! command -v podman >/dev/null 2>&1; then way=native; else way=container; fi; fi; \
-	if [ "$$way" = container ]; then \
-		{ grep -qE '^B2S_PREBUILT_IMAGES=1' .env || scripts/images.sh build wizard-ui; } && \
-		podman-compose --profile wizard -f podman-compose.yml up -d wizard-ui && \
-		setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null; \
-	else \
-		B2S_WIZARD_BINARY=$$([ "$$way" = binary ] && echo 1) scripts/wizard-native.sh && \
-		B2S_WIZARD_PID="$$(cat secrets/.wizard.pid)" setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null; \
-	fi
+	B2S_WIZARD_BINARY=$$([ "$$way" = binary ] && echo 1) scripts/wizard-native.sh && \
+	B2S_WIZARD_PID="$$(cat secrets/.wizard.pid)" setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null
 	@echo "Wizard started. Once the installation is done, the deployment follows by itself."
 	@scripts/wizard-firewall.sh open
 	@scripts/wizard-token.sh links
@@ -104,7 +96,6 @@ report: .env
 
 wizard-down:
 	@if [ -f secrets/.wizard.pid ]; then kill "$$(cat secrets/.wizard.pid)" 2>/dev/null || true; fi
-	-podman-compose --profile wizard -f podman-compose.yml stop wizard-ui 2>/dev/null
 	@rm -f secrets/.wizard-token secrets/.wizard-draft.json
 	@scripts/wizard-firewall.sh close
 

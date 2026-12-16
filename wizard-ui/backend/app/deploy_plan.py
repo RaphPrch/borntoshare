@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from typing import Any
 
 MODES = ("containers", "hybrid", "native")
@@ -36,6 +37,17 @@ LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost"}
 # The host seen from a container (rootless Podman, pasta): a service of this server published on its ports. Its own
 # IP address does not reach it from a container (pasta gives the container the host's address)
 HOST_FROM_CONTAINERS = "host.containers.internal"
+
+
+def host_from_here(host: str) -> str:
+    """The address the wizard and its database tool (on the host, where host.containers.internal does not resolve)
+    connect to: for host.containers.internal, the address of this server that pasta gives the containers (the one of
+    the default route, so the same rule of pg_hba.conf applies); else host."""
+    if str(host or "").strip().lower() != HOST_FROM_CONTAINERS:
+        return host
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))  # no packet sent: only the choice of the route
+        return probe.getsockname()[0]
 
 
 def is_loopback(host: Any) -> bool:
@@ -153,8 +165,8 @@ def validate_deploy(raw: dict[str, Any] | None, fives: bool) -> dict[str, Any] |
         })
         if network["push"] == "ssh":
             user = str(net.get("ssh_user") or "").strip()
-            if not _USER.match(user) or user == "root":
-                raise PlanError("Compte SSH : un compte avec sudo, pas root.")
+            if not _USER.match(user):
+                raise PlanError("Compte SSH : un nom de compte (root, ou un compte avec sudo).")
             network["ssh_user"] = user
             # The key of the deployment is made and installed by the wizard (scripts/remote/ssh-setup.sh): a path is
             # only kept from an earlier installation that named its own
@@ -191,8 +203,8 @@ def validate_fives_server(raw: dict[str, Any] | None, fives: bool) -> dict[str, 
     if not _is_ip(raw.get("ip")):
         raise PlanError("Serveur du module 5S : son adresse IP (vérifier le serveur).")
     user = str(raw.get("ssh_user") or "").strip()
-    if not _USER.match(user) or user == "root":
-        raise PlanError("Compte SSH du module 5S : un compte avec sudo, pas root.")
+    if not _USER.match(user):
+        raise PlanError("Compte SSH du module 5S : un nom de compte (root, ou un compte avec sudo).")
     return {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user,
             "api_host": _host(raw.get("api_host"), "Ce serveur, vu du serveur du module 5S")}
 
@@ -208,8 +220,8 @@ def validate_core(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     if not _is_ip(raw.get("ip")):
         raise PlanError("Serveur BornToShare : son adresse IP (vérifier le serveur).")
     user = str(raw.get("ssh_user") or "").strip()
-    if not _USER.match(user) or user == "root":
-        raise PlanError("Compte SSH du serveur BornToShare : un compte avec sudo, pas root.")
+    if not _USER.match(user):
+        raise PlanError("Compte SSH du serveur BornToShare : un nom de compte (root, ou un compte avec sudo).")
     return {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user}
 
 
@@ -226,8 +238,8 @@ def validate_worker(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     if not _is_ip(raw.get("ip")):
         raise PlanError("Adresse IP du serveur du worker : une adresse IP (règle de pare-feu).")
     user = str(raw.get("ssh_user") or "").strip()
-    if not _USER.match(user) or user == "root":
-        raise PlanError("Compte SSH du worker : un compte avec sudo, pas root.")
+    if not _USER.match(user):
+        raise PlanError("Compte SSH du worker : un nom de compte (root, ou un compte avec sudo).")
     out: dict[str, Any] = {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user,
                            "api_host": _host(raw.get("api_host"), "Ce serveur, vu du worker"),
                            "redis_tls": bool(raw.get("redis_tls")), "tls_source": "pki" if raw.get("tls_source") == "pki" else "ca"}

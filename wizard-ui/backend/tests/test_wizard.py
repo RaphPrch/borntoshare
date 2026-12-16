@@ -301,7 +301,7 @@ def test_without_certificate_the_interface_is_published_in_http_by_default():
     ({"web": {**HYBRID_ANNEX["web"], "cert": "relative/path.crt"}}, "Certificat"),
     ({"web": {**HYBRID_ANNEX["web"], "server_name": "bad name;rm"}}, "Nom d'hôte"),
     ({"network": {**HYBRID_ANNEX["network"], "web_ip": "web01"}}, "Adresse IP"),
-    ({"network": {**HYBRID_ANNEX["network"], "ssh_user": "root"}}, "Compte SSH"),
+    ({"network": {**HYBRID_ANNEX["network"], "ssh_user": "Root User"}}, "Compte SSH"),
     ({"network": {**HYBRID_ANNEX["network"], "core_port": 8101}}, "propre port"),
 ])
 def test_deployment_refused(change, message):
@@ -476,9 +476,9 @@ def test_the_annex_check_without_password_leaves_no_old_one(monkeypatch, tmp_pat
     assert seen == {"password": False}
 
 
-def test_the_annex_check_refuses_root_and_odd_values(monkeypatch, tmp_path) -> None:
+def test_the_annex_check_refuses_odd_values(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SECRETS_DIR", str(tmp_path))
-    assert client.post("/api/annex/check", json={"host": "web01", "user": "root", "password": "x"}).status_code == 422
+    assert client.post("/api/annex/check", json={"host": "web01", "user": "Root User", "password": "x"}).status_code == 422
     assert client.post("/api/annex/check", json={"host": "web01;id", "user": "deploy"}).status_code == 422
     assert client.post("/api/annex/check", json={"host": "web01", "user": "deploy", "password": "two\nlines"}).status_code == 422
     assert not (tmp_path / ".annex-check.request").exists() and not (tmp_path / ".ssh-password").exists()
@@ -584,7 +584,7 @@ def test_the_pki_of_the_company_needs_its_files():
     assert "B2S_REDIS_TLS_CERT" not in dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker({**plain, "redis_tls": False})))
 
 
-@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": "not-an-ip"}, {"ssh_user": "root"}, {"api_host": "b2s01;id"}])
+@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": "not-an-ip"}, {"ssh_user": "a b"}, {"api_host": "b2s01;id"}])
 def test_a_worker_with_odd_values_is_refused(bad):
     with pytest.raises(deploy_plan.PlanError):
         deploy_plan.validate_worker({**WORKER, **bad})
@@ -621,8 +621,15 @@ def test_the_worker_check_goes_through_the_host_with_its_password_apart(monkeypa
     response = client.post("/api/worker/check", json={"host": "worker01", "user": "b2s-deploy", "password": "Once-1", "mode": "containers"})
     assert response.status_code == 200 and response.json()["podman"] == "5.6.0"
     assert seen == {"host": "worker01", "user": "b2s-deploy", "mode": "containers", "password": "Once-1"}
-    assert client.post("/api/worker/check", json={"host": "worker01", "user": "root", "mode": "containers"}).status_code == 422
+    assert client.post("/api/worker/check", json={"host": "worker01", "user": "a;b", "mode": "containers"}).status_code == 422
     assert client.post("/api/worker/check", json={"host": "worker01", "user": "deploy", "mode": "windows"}).status_code == 422
+
+
+def test_root_is_a_deployment_account_like_any_other():
+    # root, or any account with sudo, for every server reached through SSH
+    server = {"location": "remote", "host": "b2s01.corp.local", "ip": "192.0.2.30", "ssh_user": "root", "api_host": "b2s00.corp.local"}
+    assert deploy_plan.validate_core(server)["ssh_user"] == "root"
+    assert deploy_plan.validate_fives_server(server, True)["ssh_user"] == "root"
 
 
 def test_nothing_of_the_wizard_is_kept_by_the_browser():
@@ -712,7 +719,7 @@ def test_the_core_on_another_server_writes_its_lines():
     assert local["B2S_CORE_LOCATION"] == "local" and "B2S_CORE_HOST" not in local
 
 
-@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": ""}, {"ssh_user": "root"}])
+@pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": ""}, {"ssh_user": "a;b"}])
 def test_a_core_server_with_odd_values_is_refused(bad):
     with pytest.raises(deploy_plan.PlanError):
         deploy_plan.validate_core({"location": "remote", "host": "b2s01", "ip": "192.0.2.30", "ssh_user": "b2s-deploy", **bad})
@@ -757,7 +764,7 @@ def test_the_5s_module_on_another_server_writes_its_lines():
                                         "fives_server": server}, fives=False)
     assert dict(deploy_plan.env_lines(plan))["B2S_FIVES_LOCATION"] == "local"
     with pytest.raises(deploy_plan.PlanError):
-        deploy_plan.validate_fives_server({**server, "ssh_user": "root"}, True)
+        deploy_plan.validate_fives_server({**server, "ssh_user": "-x"}, True)
 
 
 def test_the_database_is_reached_without_any_account():

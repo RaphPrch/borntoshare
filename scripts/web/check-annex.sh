@@ -38,7 +38,7 @@ PY
 fail() { ERROR="$1" REACHABLE=no HOST="$HOST" USER_NAME="$USER_NAME" ADDRESS="${ADDRESS:-}" answer; exit 0; }
 
 [[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || fail "Nom ou adresse du serveur annexe invalide"
-[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] && [ "$USER_NAME" != root ] || fail "Compte SSH invalide (root refusé)"
+[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_.-]{0,31}$ ]] || fail "Compte SSH invalide"
 command -v ssh >/dev/null || fail "Client SSH absent sur ce serveur (dnf install openssh-clients)"
 ADDRESS=$(getent ahostsv4 "$HOST" 2>/dev/null | awk 'NR == 1 {print $1}')
 [ -n "$ADDRESS" ] || fail "$HOST : nom inconnu de ce serveur (DNS ou /etc/hosts) ; donner son adresse IP"

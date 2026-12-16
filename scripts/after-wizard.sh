@@ -1,5 +1,5 @@
 #!/bin/bash
-# Started by make wizard, on the host (the wizard, in its container, cannot run podman). Waits for the end of the
+# Started by make wizard, on the host, beside the wizard process (B2S_WIZARD_PID). Waits for the end of the
 # installation, then without any command to type:
 #   1. writes into .env the lines the wizard gives (the server, and the names that differ from the defaults);
 #   2. runs scripts/deploy.sh (secrets, SQL packs, images, services), its progress shown by the last step of the wizard;
@@ -20,7 +20,6 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 DIR=secrets
-CONTAINER="${B2S_WIZARD_CONTAINER:-wizard-ui}"   # tests: another container
 DEPLOY="${B2S_DEPLOY_CMD:-scripts/deploy.sh}"   # tests: another command
 STOP_AFTER="${B2S_WIZARD_STOP_AFTER:-180}"      # seconds left to read the result before the wizard stops
 # A wizard left open without installing stops by itself: it holds the link that creates the databases and the first
@@ -38,7 +37,7 @@ exec 9> "$DIR/.after-wizard.lock"
 flock -w 60 9 || exit 0   # the watcher of a wizard just stopped ends within seconds
 # The journal of this installation: what was checked, received and deployed (never a password)
 b2s_log_open wizard/install
-b2s_log "== installateur démarré sur $(hostname -f 2>/dev/null || hostname), $(if [ -n "${B2S_WIZARD_PID:-}" ]; then echo "sans conteneur, processus $B2S_WIZARD_PID"; else echo "conteneur $CONTAINER"; fi)"
+b2s_log "== installateur démarré sur $(hostname -f 2>/dev/null || hostname), processus ${B2S_WIZARD_PID:-?}"
 # One line for the answer of a check: the server, the account, reachable or why not
 log_check() {  # label json
   b2s_log "$1 : $(python3 -c 'import json, sys
@@ -49,8 +48,7 @@ print("%s@%s%s : %s" % (d.get("user", "?"), d.get("host", "?"), " (" + d["addres
 # The own journal of the wizard (requests, errors), its tokens masked, when it stops
 wizard_log_saved() {
   b2s_log "== journal du wizard"
-  if [ -n "${B2S_WIZARD_PID:-}" ]; then b2s_log_masked < "$DIR/.wizard.log" 2>/dev/null || true
-  else podman logs "$CONTAINER" 2>&1 | b2s_log_masked || true; fi
+  b2s_log_masked < "$DIR/.wizard.log" 2>/dev/null || true
 }
 
 # The status as JSON (python3: the texts of deploy.sh may hold quotes)
@@ -58,19 +56,15 @@ status() {
   python3 -c 'import json, sys; print(json.dumps({"state": sys.argv[1], "phase": sys.argv[2], "phases": [p for p in sys.argv[3].split("|") if p]}))' \
     "$1" "$2" "$(cat "$DIR/.deploy-phases" 2>/dev/null)" > "$DIR/.deploy-status.tmp" && mv "$DIR/.deploy-status.tmp" "$DIR/.deploy-status"
 }
-# The wizard: its container, or its process when it runs without container (B2S_WIZARD_PID, make wizard)
-running() {
-  if [ -n "${B2S_WIZARD_PID:-}" ]; then kill -0 "$B2S_WIZARD_PID" 2>/dev/null; return; fi
-  [ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]
-}
+# The wizard: its process (B2S_WIZARD_PID, given by make wizard)
+running() { [ -n "${B2S_WIZARD_PID:-}" ] && kill -0 "$B2S_WIZARD_PID" 2>/dev/null; }
 stop_wizard() {
   wizard_log_saved
   b2s_log "== installateur arrêté"
   scripts/wizard-firewall.sh close
   own_token_removed
   rm -f "$DIR/.ssh-password" "$DIR/.wizard-draft.json"   # its links and its draft go with it; a password never left behind
-  if [ -n "${B2S_WIZARD_PID:-}" ]; then kill "$B2S_WIZARD_PID" 2>/dev/null || true; return; fi
-  podman stop "$CONTAINER" >/dev/null 2>&1 || true
+  [ -z "${B2S_WIZARD_PID:-}" ] || kill "$B2S_WIZARD_PID" 2>/dev/null || true
 }
 
 rm -f "$DIR/.installed" "$DIR/.deploy-status" "$DIR/.deploy.log" "$DIR/.deploy-phases"

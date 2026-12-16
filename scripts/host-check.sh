@@ -1,7 +1,6 @@
 #!/bin/bash
 # What this server offers for each way to install, read before the wizard opens (make wizard, make wizard-check):
-# written to secrets/.host-check.json, shown by the step « Prérequis » of the wizard (it runs in a container and cannot
-# look at the host). Reads only: installs nothing, changes nothing, never prints a password.
+# written to secrets/.host-check.json, shown by the step « Prérequis » of the wizard. Reads only: installs nothing, changes nothing, never prints a password.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
@@ -12,6 +11,26 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 PODMAN=$(has podman && version_of podman --version)
 COMPOSE=$(has podman-compose && version_of podman-compose --version)
+# Containers and hybrid: Podman able to carry the services (the wizard itself never runs in a container). Docker is not
+# supported (podman-docker, the docker command of Podman, is not Docker)
+DOCKER=$(has docker && ! docker --version 2>/dev/null | grep -qi podman && version_of docker --version)
+PODMAN_INFO=""; PODMAN_ROOTLESS=""; CGROUPS=""; NET_BACKEND=""; STORAGE=""; STORAGE_GB=""; SUBIDS=""; LINGER=""; CONTAINER_SELINUX=""
+if [ -n "$PODMAN" ]; then
+  if info=$(timeout 30 podman info --format '{{.Host.Security.Rootless}}|{{.Host.CgroupsVersion}}|{{.Host.NetworkBackend}}|{{.Store.GraphDriverName}}|{{.Store.GraphRoot}}' 2>/dev/null); then
+    PODMAN_INFO=yes
+    IFS='|' read -r PODMAN_ROOTLESS CGROUPS NET_BACKEND STORAGE graphroot <<<"$info"
+    STORAGE_GB=$(df -Pk "$graphroot" 2>/dev/null | awk 'NR==2 {printf "%d", $4/1024/1024}')
+  else
+    PODMAN_INFO=$(timeout 30 podman info 2>&1 >/dev/null | tail -1 | cut -c1-200)
+    PODMAN_INFO=${PODMAN_INFO:-podman info en échec}
+  fi
+  # Rootless: sub-UIDs and sub-GIDs of the account, and linger (its services stay up after its last session)
+  if [ "$(id -u)" != 0 ]; then
+    grep -q "^$(id -un):" /etc/subuid 2>/dev/null && grep -q "^$(id -un):" /etc/subgid 2>/dev/null && SUBIDS=yes || SUBIDS=no
+    LINGER=$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true)
+  fi
+  CONTAINER_SELINUX=$(rpm -q container-selinux >/dev/null 2>&1 && echo yes)
+fi
 # The Python of the environments of the services (with the kit: the version of its wheels), as the deployment picks it
 PYTHON_BIN=$(python_for_venv 2>/dev/null || true)
 PYTHON=$( [ -n "$PYTHON_BIN" ] && version_of "$PYTHON_BIN" --version )
@@ -60,7 +79,7 @@ SECRETS_OK=$( [ -w secrets ] && echo yes)
 # Its addresses: a database or an annex « elsewhere » that is in fact this server is recognised by the wizard
 ADDRESSES=$(hostname -I 2>/dev/null || true)
 
-export PODMAN COMPOSE PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
+export PODMAN COMPOSE DOCKER PODMAN_INFO PODMAN_ROOTLESS CGROUPS NET_BACKEND STORAGE STORAGE_GB SUBIDS LINGER CONTAINER_SELINUX PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
   PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES \
   KIT KIT_VERSION KIT_EL KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
 # The values go through the environment, never pasted into code
@@ -70,7 +89,12 @@ e = lambda name: os.environ.get(name, "").strip()
 print(json.dumps({
     "checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "host": socket.getfqdn(), "user": getpass.getuser(), "addresses": e("ADDRESSES").split(),
-    "podman": e("PODMAN"), "podman_compose": e("COMPOSE"),
+    "podman": e("PODMAN"), "podman_compose": e("COMPOSE"), "docker": e("DOCKER"),
+    "podman_info": {"ok": e("PODMAN_INFO") == "yes", "error": "" if e("PODMAN_INFO") in ("", "yes") else e("PODMAN_INFO"),
+                    "rootless": e("PODMAN_ROOTLESS") == "true", "cgroups": e("CGROUPS"), "network": e("NET_BACKEND"),
+                    "storage": e("STORAGE"), "storage_free_gb": int(e("STORAGE_GB") or 0),
+                    "subids": {"yes": True, "no": False}.get(e("SUBIDS")), "linger": {"yes": True, "no": False}.get(e("LINGER")),
+                    "container_selinux": e("CONTAINER_SELINUX") == "yes"} if e("PODMAN") else None,
     "python": e("PYTHON"), "python_bin": e("PYTHON_BIN"), "python_any": e("PYTHON_ANY"),
     "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "pg_client": e("PG_CLIENT"),
     "firewalld": e("FIREWALLD") or "inactive", "selinux": e("SELINUX"), "httpd_can_network_connect": e("HTTPD_NET"),

@@ -45,7 +45,7 @@ LAB="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$LAB" rev-parse --show-toplevel)"
 CACHE="${B2S_LAB_CACHE:-$HOME/.cache/b2s-install-lab}"
 PRODUCT_IMAGES=(localhost/b2s-core-service:latest localhost/b2s-auth-service:latest localhost/b2s-capsule-runner:latest
-  localhost/b2s-frontend-service:latest localhost/b2s-wizard-ui:latest docker.io/library/redis:8.10 docker.io/library/postgres:17)
+  localhost/b2s-frontend-service:latest docker.io/library/redis:8.10 docker.io/library/postgres:17)
 CONTROLLER_IMAGE="${B2S_LAB_CONTROLLER_IMAGE:-localhost/b2s-pw:latest}"
 # Scenario « fives »: the licensed 5S module (its code beside this one, gitignored here: fives-service, fives-scanner,
 # wizard-ui/backend/app/sql/fives) and its lab license (B2S_LAB_LICENSE, a file; the key of the CORP lab by default)
@@ -68,9 +68,21 @@ images() {
   if [ "${B2S_LAB_SKIP_BUILD:-0}" != 1 ]; then
     say "construction des images produit depuis le code"
     # The one way the product builds its images (scripts/images.sh: make deploy and the offline kit too)
-    "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
+    "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service >/dev/null
     if [ "${LAB_FIVES:-}" = 1 ]; then "$REPO/scripts/images.sh" build fives-service fives-scanner >/dev/null; fi
   fi
+  # The wizard runs on the host (never in a container), in its own Python environment: the simulated hosts of
+  # containers and hybrid have no Internet, so its packages come from a wheelhouse made here for their Python, once
+  # per requirements file (pip of the simulated host told by /etc/pip.conf, as an offline kit would)
+  local wheels="$CACHE/wizard-wheels-$(sha256sum "$REPO/wizard-ui/requirements.txt" | cut -c1-12)"
+  if [ ! -d "$wheels" ]; then
+    say "paquets Python du wizard pour les hôtes sans Internet"
+    install -d "$wheels.tmp"
+    podman run --rm -v "$REPO/wizard-ui/requirements.txt:/r.txt:ro,z" -v "$wheels.tmp:/w:z" localhost/b2s-lab-app-host \
+      sh -ec 'python3 -m venv /tmp/v && /tmp/v/bin/pip download -q --disable-pip-version-check -d /w -r /r.txt' >/dev/null
+    mv "$wheels.tmp" "$wheels"
+  fi
+  WIZARD_WHEELS=$wheels
   # The images the product takes as they are (Redis, and PostgreSQL for lab-db): pulled when this machine has none
   # (a fresh one, a CI runner)
   local image
@@ -97,7 +109,7 @@ images_from() {
   rm -rf "$src" && mkdir -p "$src"
   git -C "$REPO" archive "$ref" | tar -x -C "$src"
   # The script of this copy, on the code of the starting version
-  B2S_SOURCE="$src" "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service wizard-ui >/dev/null
+  B2S_SOURCE="$src" "$REPO/scripts/images.sh" build core-service auth-service capsule-runner frontend-service >/dev/null
   rm -f "$CACHE/product-images-from.tar"
   podman save -m -o "$CACHE/product-images-from.tar" "${PRODUCT_IMAGES[@]}"
   echo "$ref $(git -C "$REPO" rev-parse --short "$ref")" > "$CACHE/product-images-from.ref"
@@ -338,8 +350,9 @@ up() {
     podman run -d --privileged --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
       -v "$RUN/repo:/srv/borntoshare:z" -v "$RUN/storage:/var/lib/containers:z" \
       -v "$CACHE/$([ "$SCEN" = upgrade ] && echo product-images-from.tar || echo product-images.tar):/lab/images.tar:ro,z" \
-      -v "$CACHE/product-images.tar:/lab/images-new.tar:ro,z" localhost/b2s-lab-app-host >/dev/null
+      -v "$CACHE/product-images.tar:/lab/images-new.tar:ro,z" -v "$WIZARD_WHEELS:/lab/wheels:ro,z" localhost/b2s-lab-app-host >/dev/null
     check "hôte lab-app : images produit chargées (sans registre)" app podman load -q -i /lab/images.tar
+    app sh -c 'printf "[global]\nno-index = true\nfind-links = /lab/wheels\n" > /etc/pip.conf'
   fi
 
   if [ -n "$WORKER" ]; then

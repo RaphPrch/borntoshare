@@ -194,6 +194,25 @@ function sizing(role) {
   return { mem, cpus: [2, fivesOn() && !fivesRemote() ? 4 : 2] };
 }
 const gb = (mb) => `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0).replace(".0", "")} Go`;
+// Containers and hybrid: Podman (never Docker) able to carry the services, as scripts/host-check.sh read it
+function podmanPrereqs(add, h) {
+  if (h.docker) add("Docker", "non pris en charge : BornToShare tourne sous Podman", h.podman ? `Docker ${h.docker} présent, Podman utilisé` : `Docker ${h.docker} trouvé : Podman requis (dnf install podman podman-compose)`, h.podman ? "warn" : "bad");
+  add("Podman 4 ou plus", "images et services", h.podman || "absent : dnf install podman", major(h.podman) >= 4 ? "ok" : "bad");
+  add("podman-compose", "démarrage des services", h.podman_compose || "absent : dnf install podman-compose", h.podman_compose ? "ok" : "bad");
+  const p = h.podman_info;
+  if (!p) return;
+  if (!p.ok) { add("podman info", "Podman utilisable par ce compte", p.error || "en échec", "bad"); return; }
+  add("cgroups v2", "limites de mémoire et de processeur des services", p.cgroups || "?", p.cgroups === "v2" ? "ok" : "bad");
+  add("Réseau de Podman", "réseaux internes des services (netavark)", p.network || "?", p.network === "netavark" ? "ok" : "warn");
+  add("Stockage de Podman", "pilote overlay", p.storage || "?", p.storage === "overlay" ? "ok" : "warn");
+  if (p.rootless) {
+    add("Sous-UID et sous-GID", "Podman sans root : /etc/subuid et /etc/subgid du compte", p.subids ? "oui" : `absents : usermod --add-subuids 100000-165535 --add-subgids 100000-165535 ${h.user}`, p.subids ? "ok" : "bad");
+    add("Linger du compte", "les services restent démarrés sans session ouverte", p.linger ? "oui" : `non : loginctl enable-linger ${h.user}`, p.linger ? "ok" : "bad");
+  }
+  if (h.selinux === "Enforcing") add("container-selinux", "SELinux appliqué aux conteneurs", p.container_selinux ? "présent" : "absent : dnf install container-selinux", p.container_selinux ? "ok" : "bad");
+  add("Espace disque", "images et 3 points de retour par service (stockage de Podman)", `${p.storage_free_gb} Go libres`, p.storage_free_gb >= 10 ? "ok" : "warn");
+}
+
 function resources(add, role, found, suffix = "") {
   if (!found || !found.memory_mb) return;
   const need = sizing(role);
@@ -217,7 +236,7 @@ function prereqHost() {
 }
 function coreFields() {
   return [mark("r_host", HOST.test(val("r_host")) && !isThisServer(val("r_host")) && IP.test(val("r_ip"))),
-    mark("r_user", SSH_USER.test(val("r_user")) && val("r_user") !== "root")].every(Boolean);
+    mark("r_user", SSH_USER.test(val("r_user")))].every(Boolean);
 }
 function prereqs() {
   const h = prereqHost();
@@ -256,11 +275,7 @@ function prereqs() {
     const missing = needs.filter(([, ok]) => !ok).map(([name]) => name);
     add("Accès aux dépôts", "le déploiement construit les images et l’interface (direct ou par le proxy du système) ; sans accès, installer le kit hors ligne", missing.length ? `injoignable : ${missing.join(", ")}` : "joignables", missing.length ? "warn" : "ok");
   }
-  if (state.mode !== "native") {
-    add("Podman", "images et services", h.podman || "absent", h.podman ? "ok" : "bad");
-    add("podman-compose", "démarrage des services", h.podman_compose || "absent", h.podman_compose ? "ok" : "bad");
-    add("Espace disque", "images et 3 points de retour par service", `${h.disk_free_gb} Go libres`, h.disk_free_gb >= 10 ? "ok" : "warn");
-  }
+  if (state.mode !== "native") podmanPrereqs(add, h);
   if (state.mode === "containers") {
     add("Port de l’interface", "publié pour les navigateurs", h.port_frontend === "free" ? "libre" : "déjà pris (une installation existante sera remplacée)", h.port_frontend === "free" ? "ok" : "warn");
   }
@@ -305,7 +320,7 @@ const SSH_USER = /^[a-z_][a-z0-9_.-]{0,31}$/;
 function annexFields() {
   const ok = [mark("n_host", HOST.test(val("n_host")) && !isCoreServer(val("n_host"))), mark("n_ip", IP.test(val("n_ip")) && !LOOPBACK.test(val("n_ip")))].every(Boolean);
   if (state.push === "bundle") return ok;
-  return ok && mark("n_user", SSH_USER.test(val("n_user")) && val("n_user") !== "root");
+  return ok && mark("n_user", SSH_USER.test(val("n_user")));
 }
 function annexPrereqs(add) {
   const a = state.annexCheck;
@@ -332,7 +347,7 @@ function annexPrereqs(add) {
 /* The server of the worker, as « Vérifier le serveur du worker » read it (scripts/worker/check-worker.sh) */
 function fivesFields() {
   return [mark("v_host", HOST.test(val("v_host")) && !isCoreServer(val("v_host")) && IP.test(val("v_ip"))),
-    mark("v_user", SSH_USER.test(val("v_user")) && val("v_user") !== "root")].every(Boolean);
+    mark("v_user", SSH_USER.test(val("v_user")))].every(Boolean);
 }
 function fivesPrereqs(add) {
   const f = state.fivesCheck;
@@ -350,7 +365,7 @@ function fivesPrereqs(add) {
 }
 function workerFields() {
   return [mark("k_host", HOST.test(val("k_host")) && !isCoreServer(val("k_host"))), mark("k_ip", IP.test(val("k_ip")) && !LOOPBACK.test(val("k_ip"))),
-    mark("k_user", SSH_USER.test(val("k_user")) && val("k_user") !== "root")].every(Boolean);
+    mark("k_user", SSH_USER.test(val("k_user")))].every(Boolean);
 }
 function workerPrereqs(add) {
   const w = state.workerCheck;

@@ -24,7 +24,7 @@ créés par le déploiement.
 
 | Droit | Pourquoi |
 |---|---|
-| Un compte local ordinaire, **pas root** (refusé par l'installateur), avec un répertoire personnel | `~/.ssh/authorized_keys` y reçoit la clé de BornToShare |
+| Un compte local au nom libre (`b2s-deploy` ci-dessous, un compte existant, ou `root` si votre politique le permet), avec un répertoire personnel | `~/.ssh/authorized_keys` y reçoit la clé de BornToShare. Avec `root`, SSH doit l'accepter (`PermitRootLogin prohibit-password` suffit une fois la clé déposée ; le premier dépôt par mot de passe demande `PermitRootLogin yes` le temps de l'installation) |
 | Connexion SSH (port 22) depuis le serveur de l'installateur, **par mot de passe une première fois** | « Vérifier l'annexe » ou « Vérifier le serveur du worker » s'en sert une seule fois pour déposer la clé, puis tout passe par cette clé (`PasswordAuthentication` peut être refusé ensuite) |
 | `sudo` **sans mot de passe** | le déploiement installe en root : paquets du kit, services systemd, vhost httpd, SELinux, pare-feu. Si le compte n'a qu'un `sudo` avec mot de passe (groupe `wheel`), l'installateur ajoute lui-même `/etc/sudoers.d/b2s-deploy` (contrôlé par `visudo`) avec ce mot de passe saisi une fois |
 | Aucun autre droit | pas de membre d'un groupe d'administration de l'annuaire, pas de clé de l'entreprise : c'est la clé de BornToShare qui l'ouvre |
@@ -32,7 +32,7 @@ créés par le déploiement.
 **Le créer**, en root sur chaque serveur concerné (le mot de passe ne passe jamais en argument : `passwd` le demande) :
 
 ```bash
-useradd -m -c "BornToShare : déploiement" b2s-deploy
+useradd -m -c "BornToShare deployment" b2s-deploy   # « : » interdit dans le commentaire
 passwd b2s-deploy                    # le mot de passe saisi une fois dans l'installateur
 # sudo sans mot de passe pour ce compte seulement (sinon l'installateur l'ajoute lui-même depuis un sudo avec mot de passe)
 echo 'b2s-deploy ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/b2s-deploy
@@ -92,7 +92,7 @@ superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamai
    `CREATE ROLE b2s_admin LOGIN CREATEDB CREATEROLE;` (ou utiliser `postgres`).
 5. Aucun client PostgreSQL n'est nécessaire sur le serveur BornToShare : `make deploy` (paquets SQL) et
    `make reset-admin` passent par l'outil de base de données du wizard (`wizard-ui/backend/app/db_tool.py`, en
-   Python), dans l'image du wizard ou dans son environnement Python sans conteneur. Seul `make backup` se sert d'un
+   Python), dans l'environnement Python du wizard sur le serveur, quel que soit le mode. Seul `make backup` se sert d'un
    `pg_dump` **s'il est déjà là** et au moins de la version du serveur (`pg_dump` refuse un serveur plus récent que
    lui) ; sinon les bases relèvent des sauvegardes du serveur PostgreSQL ([exploitation.md](exploitation.md)).
 
@@ -162,16 +162,17 @@ s'il existe :
 
 ```bash
 make wizard                    # affiche le lien http://<hôte>:8080/?token=…
-WIZARD=native make wizard      # sans conteneur : son environnement Python (paquets du kit, rien de téléchargé)
-WIZARD=container make wizard   # dans son conteneur
 make wizard-binary             # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman)
 WIZARD=binary make wizard      # lance ce binaire
 ```
 
-Où tourne le wizard : **sans conteneur par défaut quand BornToShare est installé depuis le RPM** (`b2s-ctl setup`)
-et sur un serveur sans Podman ; dans son conteneur sinon. `B2S_WIZARD=native|container|binary` dans `.env` fixe le
-choix. Sans conteneur, il lui faut Python 3.12 (`python3.12` en EL 9, `python3` en EL 10), installé par `install.sh`
-du kit.
+Le wizard ne tourne **jamais en conteneur**, quel que soit le mode choisi (conteneurs, hybride, sans conteneur) :
+son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé), ou le binaire avec
+`WIZARD=binary` (`B2S_WIZARD=binary` dans `.env`). Il lui faut Python 3.12 (`python3.12` en EL 9, `python3` en
+EL 10), installé par `install.sh` du kit. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
+tout : version 4 ou plus, `podman-compose`, `podman info` utilisable par le compte, cgroups v2, réseau netavark,
+stockage overlay et son espace libre, sous-UID/GID et linger du compte (Podman sans root), `container-selinux`
+quand SELinux est appliqué. Docker n'est pas pris en charge : « Docker trouvé : Podman requis ».
 
 Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
 paquets SQL ; il peut être livré seul à côté du dépôt. 

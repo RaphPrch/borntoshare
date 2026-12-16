@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import install
+from . import deploy_plan, install
 from .license import LicenseError, decode
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
@@ -191,8 +191,6 @@ def _ask_host(name: str, request: dict[str, Any], user: str, password: Optional[
     import json
     import time
 
-    if user == "root":
-        raise HTTPException(status_code=422, detail="Compte SSH : root refusé (un compte qui peut utiliser sudo).")
     if password is not None and ("\n" in password or "\r" in password):
         raise HTTPException(status_code=422, detail="Mot de passe : une seule ligne.")
     directory = install.secrets_dir()
@@ -274,7 +272,7 @@ def database_reach(target: DatabaseReach) -> dict[str, Any]:
     import time
 
     try:
-        address = socket.getaddrinfo(target.host, target.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        address = socket.getaddrinfo(deploy_plan.host_from_here(target.host), target.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
     except OSError:
         return {"host": target.host, "address": None, "reachable": False, "postgres": False, "latency_ms": None,
                 "error": "nom inconnu de ce serveur (DNS ou /etc/hosts)"}
