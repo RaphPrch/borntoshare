@@ -142,9 +142,13 @@ wizard_python() {
   echo "$PWD/.wizard-venv/bin/python -m backend.app.db_tool"
 }
 ensure_wizard_venv() {
-  [ -x .wizard-venv/bin/python ] && .wizard-venv/bin/python -c 'import psycopg2, bcrypt, fastapi' 2>/dev/null && return 0
   local py
   py=$(python_for_venv) || return 1
+  # Kept while it runs on the Python of the kit (a kit for another version: made again)
+  if [ -x .wizard-venv/bin/python ] && .wizard-venv/bin/python -c 'import psycopg2, bcrypt, fastapi' 2>/dev/null; then
+    [ "$(.wizard-venv/bin/python -c 'import sys; print(sys.version_info[:2])')" = "$("$py" -c 'import sys; print(sys.version_info[:2])')" ] && return 0
+    rm -rf .wizard-venv
+  fi
   "$py" -m venv .wizard-venv
   pip_install .wizard-venv -r wizard-ui/requirements.txt
 }
