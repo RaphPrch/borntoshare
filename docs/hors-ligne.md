@@ -26,7 +26,7 @@ Le RPM `borntoshare` contient :
 | Emplacement | Contenu |
 |---|---|
 | `/usr/share/borntoshare` | la version (scripts, `Makefile`, paquets SQL, `podman-compose.yml`, documentation), en lecture seule |
-| `/usr/share/borntoshare/offline/wheels` | les paquets Python de chaque service et du wizard, construits pour **Python 3.12** d'EL 9 (Kerberos du worker compris : aucun compilateur sur le serveur) |
+| `/usr/share/borntoshare/offline/wheels` | les paquets Python de chaque service et du wizard, construits pour **Python 3.14** d'EL 9 (Kerberos du worker compris : aucun compilateur sur le serveur) |
 | `/usr/share/borntoshare/offline/web` | l'interface déjà construite |
 | `/usr/share/borntoshare/offline/node` | le Node.js qui sert l'interface (aucun Node.js du système n'est demandé, ni ici ni sur l'annexe) |
 | `/usr/bin/b2s-ctl` | les commandes de BornToShare (`b2s-ctl help`) |
@@ -61,8 +61,7 @@ b2s-ctl init --db-host <serveur PostgreSQL>
 b2s-ctl setup                           # le wizard, sans conteneur : ouvrir le lien affiché
 ```
 
-`install.sh --mode native` installe depuis les dépôts du serveur : Python 3.12 (`python3.12` en EL 9, `python3` en
-EL 10), **Valkey** (`valkey`, en EL 9 comme en EL 10), `httpd`, `mod_ssl`, `libatomic`,
+`install.sh --mode native` installe depuis les dépôts du serveur : Python 3.14 (`python3.14`, en EL 9 comme en EL 10), **Valkey** (`valkey`, en EL 9 comme en EL 10), `httpd`, `mod_ssl`, `libatomic`,
 `krb5-workstation`, `samba-client` et `policycoreutils-python-utils`.
 
 **Valkey partout** : BornToShare utilise Valkey, le fork de Redis 7.2 maintenu par la Linux Foundation (licence BSD),
@@ -178,7 +177,7 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 - Le bundle « avec images » (release, ou lancement manuel du workflow) : son archive est chargée dans un stockage
   Podman vide, puis chaque image démarre **sans réseau** (code et paquets Python, Kerberos du worker, interface,
   Redis) : `smoke.sh images`.
-- Les tests des services passent en Python 3.14 (images) et en Python 3.12 (installation native et hors ligne).
+- Les tests des services passent en Python 3.14, la version des images comme de l'installation native et hors ligne.
 - Le labo d'installation commence par les mêmes étapes (`smoke.sh`), puis rejoue l'installation complète :
   `testing/install-lab/lab.sh run offline`. Il couvre le wizard, le déploiement systemd, les contrôles du mode sans
   conteneur, la sauvegarde et `make reset-admin` sans client PostgreSQL.
@@ -189,10 +188,9 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
 
 ## Limites
 
-- **EL 9 ou EL 10, x86_64, un bundle par version.** Les wheels sont construites pour le Python 3.12 et la glibc de
+- **EL 9 ou EL 10, x86_64, un bundle par version.** Les wheels sont construites pour le Python 3.14 et la glibc de
   la version choisie (`B2S_EL`, 9 par défaut). Un worker sur un serveur d'une autre version (par exemple le core en
   EL 10, le worker en EL 9) reçoit les paquets Kerberos compilés pour la sienne : le bundle les contient pour EL 9 et
   EL 10 (`offline/wheels-el<N>`, `B2S_WORKER_ELS`), `gssapi` et `krb5` n'existant pas tout faits sur PyPI.
-- **Python 3.12 sur le serveur.** Les services tournent avec le Python 3.12 de la distribution, alors que les
-  images utilisent Python 3.14. Les versions épinglées des `requirements.txt` doivent rester compatibles avec 3.12 :
-  la construction du kit échoue sinon, et le code aussi : la CI lance les tests dans les deux versions.
+- **Python 3.14 sur le serveur.** Les services tournent avec le Python 3.14 de l'AppStream (`python3.14`, EL 9 et
+  EL 10), la même version que les images.

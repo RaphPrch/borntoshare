@@ -32,8 +32,8 @@ masqués) et le journal du déploiement restent dans `~/.cache/b2s-install-lab/r
 |---|---|---|
 | `lab-db` | PostgreSQL 17, mot de passe de postgres propre à l'exécution | `postgres:17` |
 | `lab-app` | serveur BornToShare : Podman imbriqué, `podman-compose`, `make` | `Containerfile.app-host` |
-| `lab-app` (natif) | systemd, Python 3.12, Redis du système, Node.js 26 + npm, httpd, gcc et krb5 pour le worker | `Containerfile.native-host` |
-| `lab-app` (hors ligne) | systemd et les seuls paquets de la distribution (Python 3.12, Redis, httpd, krb5, samba-client) ; ni Node.js, ni npm, ni compilateur, ni client PostgreSQL ; réseau interne sans Internet | `Containerfile.offline-host` |
+| `lab-app` (natif) | systemd, Python 3.14, Valkey du système, Node.js 26 + npm, httpd, gcc et krb5 pour le worker | `Containerfile.native-host` |
+| `lab-app` (hors ligne) | systemd et les seuls paquets de la distribution (Python 3.14, Valkey, httpd, krb5, samba-client) ; ni Node.js, ni npm, ni compilateur, ni client PostgreSQL ; réseau interne sans Internet | `Containerfile.offline-host` |
 | `lab-app` (un seul serveur) | l'hôte hors ligne, plus PostgreSQL 17 installé d'avance (paquets PGDG `postgresql17-server` et `-contrib`) | `Containerfile.allinone-host` |
 | `lab-web` | serveur web annexe (hybride) : systemd, httpd + mod_ssl, Node.js 26, sshd, compte `labdeploy` (sudo) | `Containerfile.web-host` |
 | contrôleur | joue le wizard par ses écrans (ou son API) et le premier parcours dans un navigateur (Playwright) | `localhost/b2s-pw` |

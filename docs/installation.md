@@ -4,9 +4,9 @@
 
 | Élément | Attendu |
 |---|---|
-| Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.12, Valkey, Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
+| Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.14, Valkey, Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
 | SELinux | Laissé en mode enforcing : l'installation règle seulement des booléens et des types (fichiers, ports) de la politique de la distribution, détaillés dans [securite.md](securite.md#selinux) |
-| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.12 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
+| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.14 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
 | Base | PostgreSQL 17 (16 au minimum), **externe** : déjà installé et configuré, joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous. BornToShare n'installe ni ne télécharge jamais PostgreSQL, ni son serveur ni son client |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
@@ -168,8 +168,7 @@ WIZARD=binary make wizard      # lance ce binaire
 
 Le wizard ne tourne **jamais en conteneur**, quel que soit le mode choisi (conteneurs, hybride, sans conteneur) :
 son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé), ou le binaire avec
-`WIZARD=binary` (`B2S_WIZARD=binary` dans `.env`). Il lui faut Python 3.12 (`python3.12` en EL 9, `python3` en
-EL 10), installé par `install.sh` du kit. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
+`WIZARD=binary` (`B2S_WIZARD=binary` dans `.env`). Il lui faut Python 3.14 (`python3.14`, en EL 9 comme en EL 10), installé par `install.sh` du kit. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
 tout : version 4 ou plus, `podman-compose`, `podman info` utilisable par le compte, cgroups v2, réseau netavark,
 stockage overlay et son espace libre, sous-UID/GID et linger du compte (Podman sans root), `container-selinux`
 quand SELinux est appliqué. Docker n'est pas pris en charge : « Docker trouvé : Podman requis ».
@@ -203,7 +202,7 @@ alors aucun accès Internet n'est testé). L'installateur s'ouvre sur le choix d
 |---|---|---|---|
 | **Tout en conteneurs** (recommandé) | Podman : services, Redis, interface | conteneur publié sur `FRONTEND_PUBLISHED_PORT`, ou derrière votre reverse proxy | podman, podman-compose |
 | **Hybride** | Podman : services, Redis | service Node.js `b2s-web` publié par Apache httpd, **sur ce serveur ou sur un serveur web annexe** | en plus : httpd, mod_ssl, Node.js 26+ (là où tourne l'interface) |
-| **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Redis du système | idem hybride | Python 3.12+, Redis, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
+| **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Valkey du système | idem hybride | Python 3.14, Valkey, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
 
 ![Le choix de la façon d'installer](img/wizard-modes.png)
 
@@ -241,7 +240,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
    l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
    passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,
-   hybride) ou Python 3.12+ et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
+   hybride) ou Python 3.14 et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
    le type d'installation choisi.
 3. **Prérequis** : ce que ce serveur (et l'annexe, et le serveur du worker) offre pour cette façon d'installer ; un point rouge bloque, un
    orange se règle pendant le déploiement.

@@ -3,7 +3,7 @@
 # Partial check only: a container is not a real server (no SELinux, no firewalld, shared kernel). Test only.
 FROM docker.io/library/almalinux:9
 RUN dnf -y install https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-x86_64/pgdg-redhat-repo-latest.noarch.rpm \
-    && dnf -y module disable postgresql && dnf -y module enable nodejs:26 && dnf -y install postgresql17 systemd python3.12 python3.12-devel gcc krb5-devel krb5-workstation \
+    && dnf -y module disable postgresql && dnf -y module enable nodejs:26 && dnf -y install postgresql17 systemd python3.14 python3.14-devel gcc krb5-devel krb5-workstation \
       samba-client valkey httpd mod_ssl nodejs npm make git jq sudo openssl procps-ng iproute hostname findutils \
       openssh-server openssh-clients \
     && dnf clean all && rm -f /etc/httpd/conf.d/welcome.conf

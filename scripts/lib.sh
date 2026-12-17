@@ -142,15 +142,19 @@ wizard_python() {
   echo "$PWD/.wizard-venv/bin/python -m backend.app.db_tool"
 }
 ensure_wizard_venv() {
-  [ -x .wizard-venv/bin/python ] && .wizard-venv/bin/python -c 'import psycopg2, bcrypt, fastapi' 2>/dev/null && return 0
   local py
   py=$(python_for_venv) || return 1
+  # Kept while it runs on the Python of the kit (a kit for another version: made again)
+  if [ -x .wizard-venv/bin/python ] && .wizard-venv/bin/python -c 'import psycopg2, bcrypt, fastapi' 2>/dev/null; then
+    [ "$(.wizard-venv/bin/python -c 'import sys; print(sys.version_info[:2])')" = "$("$py" -c 'import sys; print(sys.version_info[:2])')" ] && return 0
+    rm -rf .wizard-venv
+  fi
   "$py" -m venv .wizard-venv
   pip_install .wizard-venv -r wizard-ui/requirements.txt
 }
 
-# Python 3.12 or later for the environments of the services; with the offline kit, the version its wheels were built
-# for (offline/PYTHON, e.g. 3.12): a wheel built for another version does not install
+# Python 3.14 or later for the environments of the services; with the offline kit, the version its wheels were built
+# for (offline/PYTHON, e.g. 3.14): a wheel built for another version does not install
 python_for_venv() {
   local candidate wanted=""
   [ -f offline/PYTHON ] && wanted=$(tr -d '[:space:]' < offline/PYTHON)
@@ -162,11 +166,11 @@ python_for_venv() {
     echo "Python $wanted introuvable : les paquets Python du kit hors ligne sont faits pour lui (dnf install python$wanted, depuis le dépôt de la distribution)." >&2
     return 1
   fi
-  for candidate in "${B2S_PYTHON:-}" python3.14 python3.13 python3.12; do
+  for candidate in "${B2S_PYTHON:-}" python3.14; do
     [ -n "$candidate" ] && command -v "$candidate" >/dev/null 2>&1 &&
-      "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' && { echo "$candidate"; return; }
+      "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)' && { echo "$candidate"; return; }
   done
-  echo "Python 3.12 ou plus introuvable (dnf install python3.12 python3.12-devel) ; B2S_PYTHON=<chemin> pour un autre." >&2
+  echo "Python 3.14 introuvable (dnf install python3.14 python3.14-devel) ; B2S_PYTHON=<chemin> pour un autre." >&2
   return 1
 }
 

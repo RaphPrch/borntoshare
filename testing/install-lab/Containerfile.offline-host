@@ -3,7 +3,7 @@
 # RPM): no Node.js, no npm, no compiler, no PostgreSQL client, no PGDG. The image is built with Internet; the host
 # then runs on an internal network, with no route outside.
 FROM docker.io/library/almalinux:9
-RUN dnf -y install systemd python3.12 valkey httpd mod_ssl krb5-workstation samba-client policycoreutils-python-utils \
+RUN dnf -y install systemd python3.14 valkey httpd mod_ssl krb5-workstation samba-client policycoreutils-python-utils \
       make openssl sudo procps-ng iproute hostname diffutils xz gawk findutils util-linux tar gzip python3 jq libatomic \
     && dnf clean all && rm -f /etc/httpd/conf.d/welcome.conf
 STOPSIGNAL SIGRTMIN+3

@@ -344,7 +344,7 @@ up() {
     for _ in $(seq 1 30); do app systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
     app sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
       -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
-    check "hôte lab-app (natif) : systemd, Python, Valkey, httpd, Node.js" app sh -c 'systemctl is-system-running; python3.12 --version; valkey-server --version | cut -c1-40; httpd -v | head -1; node --version'
+    check "hôte lab-app (natif) : systemd, Python, Valkey, httpd, Node.js" app sh -c 'systemctl is-system-running; python3.14 --version; valkey-server --version | cut -c1-40; httpd -v | head -1; node --version'
     if [ -n "$CORE" ]; then
       # The pilot: the code (as an administrator unpacks it), the wizard only; lab-app gets the installation over SSH
       podman run -d --name "$P-pilot" --hostname lab-pilot --network "$NET:ip=$IP_PILOT,alias=lab-pilot" \
@@ -354,7 +354,7 @@ up() {
       (umask 077; secret 20 > "$RUN/core.pw")
       app sh -c 'useradd -m -G wheel labops && printf "PasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/10-lab.conf && systemctl enable --now sshd'
       { printf 'labops:'; cat "$RUN/core.pw"; printf '\n'; } | podman exec -i "$P-app" chpasswd
-      check "hôte lab-pilot : le wizard seul (Python, SSH)" pilot sh -c 'python3.12 --version && ssh -V 2>&1'
+      check "hôte lab-pilot : le wizard seul (Python, SSH)" pilot sh -c 'python3.14 --version && ssh -V 2>&1'
     fi
   else
     podman run -d --privileged --name "$P-app" --hostname lab-app --network "$NET:ip=$IP_APP,alias=lab-app" \
@@ -372,7 +372,7 @@ up() {
       "$WORKER_IMAGE" >/dev/null
     for _ in $(seq 1 30); do worker systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
     password_account "$P-worker" "$RUN/worker.pw"
-    check "hôte lab-worker : systemd, sshd, sudo avec mot de passe" worker sh -c 'systemctl is-active sshd && sudo -l -U labops | tail -1; podman --version 2>/dev/null || python3.12 --version'
+    check "hôte lab-worker : systemd, sshd, sudo avec mot de passe" worker sh -c 'systemctl is-active sshd && sudo -l -U labops | tail -1; podman --version 2>/dev/null || python3.14 --version'
   fi
   if [ -n "$STORAGE" ]; then
     # Two servers for the storage of the module: an account with a password only (a test value of this run), sudo asking for it
@@ -384,7 +384,7 @@ up() {
       for _ in $(seq 1 30); do podman exec "$P-$h" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
       password_account "$P-$h" "$RUN/$h.pw"
     done
-    check "hôtes lab-duck et lab-lake : systemd, sshd, Python 3.12, sudo avec mot de passe" duck sh -c 'systemctl is-active sshd && python3.12 --version && sudo -l -U labops | tail -1'
+    check "hôtes lab-duck et lab-lake : systemd, sshd, Python 3.14, sudo avec mot de passe" duck sh -c 'systemctl is-active sshd && python3.14 --version && sudo -l -U labops | tail -1'
   fi
   if [ -n "$FIVES_REMOTE" ]; then
     (umask 077; secret 20 > "$RUN/fives.pw")

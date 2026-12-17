@@ -12,7 +12,7 @@ TOPOLOGY = {
     "containers": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Redis, interface : Podman)",
     "hybrid": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Redis : Podman ; ports ouverts à l'annexe) · "
               "lab-web (annexe : systemd, httpd + mod_ssl, Node.js 26, interface poussée par SSH)",
-    "native": "lab-db (PostgreSQL 17) · lab-app (systemd : services b2s-*, Redis et Python 3.12 du système, interface sous httpd ; accès Internet pour pip et npm)",
+    "native": "lab-db (PostgreSQL 17) · lab-app (systemd : services b2s-*, Valkey et Python 3.14 du système, interface sous httpd ; accès Internet pour pip et npm)",
     "faults": "topologie hybride ; une panne à la fois après l'installation : message explicite attendu, puis reprise par make deploy",
     "offline": "lab-db (PostgreSQL 17) · lab-app SANS Internet (systemd ; bundle hors ligne : install.sh, RPM, b2s-ctl ; "
                "paquets Python, interface et Node.js du kit ; ni npm, ni compilateur, ni client PostgreSQL)",

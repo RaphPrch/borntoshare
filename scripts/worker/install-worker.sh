@@ -4,7 +4,7 @@
 #   install-worker.sh [<address of the server of BornToShare>]      install or update (the address: firewall)
 #   install-worker.sh remove                                         remove it (its files and its services)
 # containers (the package holds the image): Podman, the service b2s-worker (podman run, read-only, no capability);
-# native (the package holds the code, and the wheels of the offline kit when there is one): Python 3.12+, the
+# native (the package holds the code, and the wheels of the offline kit when there is one): Python 3.14, the
 #   account b2s-worker, the services b2s-worker-agent, b2s-worker-jobs and b2s-worker-scans.
 # Both: /etc/borntoshare-worker (its settings and its secrets, root and the worker only), the agent in HTTPS on 8443
 # open to the server of BornToShare only (firewalld). The worker reaches Redis and the core of that server, and the
@@ -52,10 +52,10 @@ if [ "$MODE" = containers ]; then
   command -v podman >/dev/null || { echo "Podman absent : dnf install podman" >&2; exit 1; }
 else
   PY=""
-  for candidate in python3.14 python3.13 python3.12 python3; do
-    if command -v "$candidate" >/dev/null && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then PY=$(command -v "$candidate"); break; fi
+  for candidate in python3.14 python3; do
+    if command -v "$candidate" >/dev/null && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 14))' 2>/dev/null; then PY=$(command -v "$candidate"); break; fi
   done
-  [ -n "$PY" ] || { echo "Python 3.12 ou plus absent : dnf install python3.12" >&2; exit 1; }
+  [ -n "$PY" ] || { echo "Python 3.14 absent : dnf install python3.14 python3.14-devel" >&2; exit 1; }
   if [ -d app/wheels ]; then
     # Wheels of the kit made for another EL than this server: its Kerberos ones (compiled against the Kerberos of the
     # system) replaced by those made for this EL, when the kit has them
