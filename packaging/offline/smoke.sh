@@ -10,7 +10,7 @@
 #   smoke.sh all BUNDLE.tar.gz DB_HOST       both
 #   smoke.sh images BUNDLE.tar.gz            the bundle « with images » (containers and hybrid modes): its archive
 #                                            loaded into an empty Podman storage, every image listed present and
-#                                            started WITHOUT network (code and Python packages, interface, Redis);
+#                                            started WITHOUT network (code and Python packages, interface, Valkey);
 #                                            as any account of rootless Podman, on the machine that built it too
 set -euo pipefail
 

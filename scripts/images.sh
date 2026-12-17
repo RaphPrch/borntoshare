@@ -1,7 +1,7 @@
 #!/bin/bash
 # The images of BornToShare: built ONE way for every use (make deploy, the web interface outside its
 # container, the offline kit, the install lab), from the same Containerfiles and contexts as podman-compose.yml.
-#   scripts/images.sh list                    the images of the product (services, Redis), one per line
+#   scripts/images.sh list                    the images of the product (services, Valkey), one per line
 #   scripts/images.sh build [SERVICE…]        localhost/b2s-<service>:latest built from this copy (every one when none)
 #   scripts/images.sh save FILE [IMAGE…]      one archive of the images (podman save), every one when none
 #   scripts/images.sh web DIR                 the built interface (build/ and package.json) copied out of its image
@@ -17,7 +17,7 @@ services() {
   [ -d "$SRC/fives-scanner" ] && echo fives-scanner
   return 0
 }
-redis_image() { grep -oE 'docker\.io/valkey/valkey:[0-9.]+' "$SRC/podman-compose.yml" | head -1; }
+valkey_image() { grep -oE 'docker\.io/valkey/valkey:[0-9.]+' "$SRC/podman-compose.yml" | head -1; }
 image_of() { echo "localhost/b2s-$1:latest"; }
 
 build_one() {
@@ -36,7 +36,7 @@ build_one() {
 case "${1:-}" in
   list)
     for svc in $(services); do image_of "$svc"; done
-    redis_image ;;
+    valkey_image ;;
   build)
     shift
     if [ $# -eq 0 ]; then set -- $(services); fi
@@ -46,7 +46,7 @@ case "${1:-}" in
     shift 2
     if [ $# -eq 0 ]; then
       mapfile -t images < <("$0" list)
-      podman image exists "$(redis_image)" || podman pull -q "$(redis_image)" >/dev/null
+      podman image exists "$(valkey_image)" || podman pull -q "$(valkey_image)" >/dev/null
     else
       images=("$@")
     fi

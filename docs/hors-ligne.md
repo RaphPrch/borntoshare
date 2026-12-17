@@ -3,7 +3,7 @@
 BornToShare s'installe sur un serveur **sans aucun accès Internet**. Tout ce qui se téléchargeait au déploiement
 (paquets Python depuis PyPI, paquets de l'interface depuis npm, images depuis docker.io) est fourni dans un
 **bundle** préparé à l'avance. Le serveur n'a besoin que des dépôts de sa distribution (DVD, Satellite, miroir
-local) pour ce que le système fournit : Python, Redis, httpd, Podman…
+local) pour ce que le système fournit : Python, Valkey, httpd, Podman…
 
 **PostgreSQL n'est jamais dans le bundle.** La base est externe, déjà installée et configurée
 ([installation.md](installation.md#serveur-postgresql)). BornToShare n'en installe ni n'en télécharge aucun
@@ -19,7 +19,7 @@ Deux variantes par version, jointes à chaque release (`vX.Y.Z`) par la CI (`.gi
 | Fichier | Contenu | Pour |
 |---|---|---|
 | `borntoshare-<version>-el9-x86_64-offline.tar.gz` | le RPM et son dépôt dnf local, `install.sh`, `SHA256SUMS` | sans conteneur |
-| `borntoshare-<version>-el9-x86_64-offline-images.tar.gz` | le même, plus les images de tous les services et de Redis (`images/`) | conteneurs, hybride |
+| `borntoshare-<version>-el9-x86_64-offline-images.tar.gz` | le même, plus les images de tous les services et de Valkey (`images/`) | conteneurs, hybride |
 
 Le RPM `borntoshare` contient :
 
@@ -62,15 +62,14 @@ b2s-ctl setup                           # le wizard, sans conteneur : ouvrir le 
 ```
 
 `install.sh --mode native` installe depuis les dépôts du serveur : Python 3.14 (`python3.14`, en EL 9 comme en EL 10), **Valkey** (`valkey`, en EL 9 comme en EL 10), `httpd`, `mod_ssl`, `libatomic`,
-`krb5-workstation`, `samba-client` et `policycoreutils-python-utils`.
-
-**Valkey partout** : BornToShare utilise Valkey, le fork de Redis 7.2 maintenu par la Linux Foundation (licence BSD),
-dans les trois modes : l'image `valkey/valkey` en conteneurs et hybride, le paquet `valkey` de l'AppStream en natif
-(EL 9 et EL 10 ; Red Hat a retiré Redis d'EL 10). Même protocole, même configuration : les noms internes (service
-`redis`, unité `b2s-redis`, secrets `b2s_redis*`) restent. Un serveur natif qui n'a que `redis-server` le garde.
-En conteneurs et hybride, la mise à jour d'une installation sous Redis 8 repart d'une file vide (Valkey ne lit pas
-ses fichiers) : les travaux en attente et les sessions sont perdus, se reconnecter. S'ils sont déjà installés (ou à installer
+`krb5-workstation`, `samba-client` et `policycoreutils-python-utils`. S'ils sont déjà installés (ou à installer
 par vous), `--no-system-packages` : seul le dépôt du bundle est alors lu.
+
+**Valkey** : la file des travaux et les sessions, dans les trois modes : l'image `valkey/valkey` en conteneurs et
+hybride, le paquet `valkey` de l'AppStream en natif (EL 9 et EL 10). Service `valkey`, unité `b2s-valkey`, secrets
+`b2s_valkey*`, variables `VALKEY_*` et `B2S_VALKEY_*`. Une installation d'avant, sous les anciens noms, est reprise une
+fois par `make deploy` (`scripts/valkey-switch.sh`) : sa file et ses sessions repartent à vide (se reconnecter), ses
+mots de passe et certificats sont refaits.
 
 Le wizard affiche « Kit hors ligne » dans ses prérequis : il ne demande ni npm, ni Node.js, ni accès aux dépôts.
 Le déploiement construit les environnements Python depuis le kit (`pip --no-index`) et publie l'interface avec le
@@ -176,7 +175,7 @@ Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASC
   (`packaging/offline/smoke.sh`).
 - Le bundle « avec images » (release, ou lancement manuel du workflow) : son archive est chargée dans un stockage
   Podman vide, puis chaque image démarre **sans réseau** (code et paquets Python, Kerberos du worker, interface,
-  Redis) : `smoke.sh images`.
+  Valkey) : `smoke.sh images`.
 - Les tests des services passent en Python 3.14, la version des images comme de l'installation native et hors ligne.
 - Le labo d'installation commence par les mêmes étapes (`smoke.sh`), puis rejoue l'installation complète :
   `testing/install-lab/lab.sh run offline`. Il couvre le wizard, le déploiement systemd, les contrôles du mode sans

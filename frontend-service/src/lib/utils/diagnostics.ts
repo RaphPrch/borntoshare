@@ -56,11 +56,11 @@ const TEXTS: Record<string, Texts> = {
     problem: (v) => String(v.message ?? ''),
     action: () => t('Check that PostgreSQL runs and is reachable (DB_HOST, DB_PORT of .env) and its load.')
   },
-  'queue.redis': {
-    title: () => t('Job queue (Redis)'),
+  'queue.valkey': {
+    title: () => t('Job queue (Valkey)'),
     ok: (v) => t('Answers in {latency_ms} ms.', v),
     problem: (v) => String(v.message ?? ''),
-    action: () => t('Start Redis (podman start redis): the queued jobs resume.')
+    action: () => t('Start Valkey (podman start valkey): the queued jobs resume.')
   },
   'database.tables': {
     title: () => t('Database schema'),
@@ -84,7 +84,7 @@ const TEXTS: Record<string, Texts> = {
     title: () => t('Queued jobs'),
     ok: (v) => t('{waiting} job(s) waiting, none for more than {limit_seconds} s.', v),
     problem: (v) => t('{stuck} job(s) waiting for more than {limit_seconds} s: no worker takes them.', v),
-    action: () => t('Check the workers and Redis; the watchdog republishes these jobs, then closes them as failed.')
+    action: () => t('Check the workers and Valkey; the watchdog republishes these jobs, then closes them as failed.')
   },
   'jobs.abandoned': {
     title: () => t('Running jobs'),

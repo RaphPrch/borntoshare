@@ -1,7 +1,7 @@
 """Infrastructure health check run by a worker (Advanced Settings › Infrastructure).
 
 Checks every target from the worker's network position, in parallel:
-  tcp  : the port accepts a connection (database, Redis, file servers)
+  tcp  : the port accepts a connection (database, Valkey, file servers)
   ldap : the domain controller answers as a directory: TLS (checked as for snapshots), bind with the
          account that reads the directory, base DN readable
   http : the URL answers (status < 500); https certificate checked unless verify_tls is false

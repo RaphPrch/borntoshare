@@ -11,7 +11,7 @@
 #                                          container
 # Each holds only what its processes need: their settings, their secrets (the SQL account of the module, the token of
 # its inventory, its service token, INTERNAL_TOKEN for the calls to the core); never the key of the stored passwords,
-# nor the password of the core, nor Redis. containers and hybrid: the images of the module (fives only); native, and
+# nor the password of the core, nor Valkey. containers and hybrid: the images of the module (fives only); native, and
 # always for analytics and lake: its code (and the wheels of the offline kit).
 set -euo pipefail
 cd "$(dirname "$0")/../.."

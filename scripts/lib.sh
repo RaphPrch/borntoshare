@@ -35,7 +35,7 @@ random_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
 
 # The private authority of this installation (analytics-certs/ca.pem and ca.key: made once, backed up with .env by
 # make backup), and the certificates it signs for the servers of BornToShare: fives-analytics on the database server,
-# Redis and the agent of a worker on another server
+# Valkey and the agent of a worker on another server
 #   b2s_ca                          the authority, made when missing
 #   b2s_cert DIR NAME CN SAN…      DIR/NAME.pem and DIR/NAME.key (SAN: DNS:name or IP:address), made again when one
 #                                   of the SAN is missing or when it ends within 30 days
@@ -236,7 +236,7 @@ b2s_pg() {
 
 # How this installation runs (the wizard writes it): containers | hybrid | native
 deploy_mode() { env_value B2S_DEPLOY_MODE containers; }
-# A worker on another server (B2S_WORKER_LOCATION=remote): the port of Redis it reaches, TLS (6380) or not (6379)
+# A worker on another server (B2S_WORKER_LOCATION=remote): the port of Valkey it reaches, TLS (6380) or not (6379)
 worker_remote() { [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; }
 # The 5S module on another server (B2S_FIVES_LOCATION=remote): installed there by SSH, not here
 fives_remote() { [ "$(env_value B2S_FIVES_LOCATION local)" = remote ]; }
@@ -244,7 +244,7 @@ fives_remote() { [ "$(env_value B2S_FIVES_LOCATION local)" = remote ]; }
 # the inventory in DuckDB (B2S_ANALYTICS_HOST) and the Parquet lake in a local folder (B2S_LAKE_LOCATION=remote)
 analytics_remote() { [ -n "$(env_value B2S_ANALYTICS_HOST)" ]; }
 lake_remote() { [ "$(env_value B2S_LAKE_LOCATION off)" = remote ]; }
-redis_port() { if [ "$(env_value B2S_REDIS_TLS 0)" = 1 ]; then env_value B2S_REDIS_PORT 6380; else echo 6379; fi; }
+valkey_port() { if [ "$(env_value B2S_VALKEY_TLS 0)" = 1 ]; then env_value B2S_VALKEY_PORT 6380; else echo 6379; fi; }
 # Where the web interface runs, hybrid and native: local | annex
 web_location() { env_value B2S_WEB_LOCATION local; }
 # The public address of the interface published by httpd (hybrid, native), from .env: HTTP without certificate (the

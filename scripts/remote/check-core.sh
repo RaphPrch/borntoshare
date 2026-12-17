@@ -1,6 +1,6 @@
 #!/bin/bash
 # The server of BornToShare read from the server of the wizard, when they are two (B2S_CORE_LOCATION=remote: the wizard
-# runs on a workstation or a pilot server and installs authentication, core and Redis on another one):
+# runs on a workstation or a pilot server and installs authentication, core and Valkey on another one):
 #   scripts/remote/check-core.sh <server> <SSH account>      → JSON on stdout, with the keys of scripts/host-check.sh
 # With a password typed in the wizard (secrets/.ssh-password), scripts/remote/ssh-setup.sh first installs the key of
 # the deployment on the account (and sudo without password when needed); otherwise this script only reads.
@@ -17,7 +17,7 @@ out = {"checked_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%
        "host": e("HOST"), "user": e("USER_NAME"), "reachable": e("REACHABLE") == "yes", "error": e("ERROR"), "address": e("ADDRESS")}
 if out["reachable"]:
     out.update({"hostname": e("R_HOSTNAME"), "addresses": e("R_ADDRESSES").split(), "podman": e("R_PODMAN"), "podman_compose": e("R_COMPOSE"),
-                "python": (e("R_PYTHONS").split() or [""])[0], "pythons": e("R_PYTHONS").split(), "node": e("R_NODE"), "httpd": e("R_HTTPD"), "mod_ssl": e("R_MOD_SSL") == "yes", "redis": e("R_REDIS"),
+                "python": (e("R_PYTHONS").split() or [""])[0], "pythons": e("R_PYTHONS").split(), "node": e("R_NODE"), "httpd": e("R_HTTPD"), "mod_ssl": e("R_MOD_SSL") == "yes", "valkey": e("R_VALKEY"),
                 "firewalld": e("R_FIREWALLD") or "inactive", "selinux": e("R_SELINUX") or "Disabled", "httpd_can_network_connect": e("R_HTTPD_NET"),
                 "sudo": e("R_SUDO"), "disk_free_gb": int(e("R_DISK") or 0), "memory_mb": int(e("R_MEM") or 0), "cpus": int(e("R_CPUS") or 0),
                 "port_frontend": e("R_PORT_3000"), "port_443": e("R_PORT_443"), "ntp_synchronized": {"yes": True, "no": False}.get(e("R_NTP")),
@@ -50,7 +50,7 @@ echo "R_PYTHONS=${pys# }"
 echo "R_NODE=$(has node && version_of node --version)"
 echo "R_HTTPD=$( (has httpd && version_of httpd -v) || ([ -x /usr/sbin/httpd ] && version_of /usr/sbin/httpd -v) )"
 [ -e /etc/httpd/conf.modules.d/00-ssl.conf ] || [ -e /usr/lib64/httpd/modules/mod_ssl.so ] && echo "R_MOD_SSL=yes"
-echo "R_REDIS=$( (has valkey-server && version_of valkey-server --version) || (has redis-server && version_of redis-server --version) )"
+echo "R_VALKEY=$(has valkey-server && version_of valkey-server --version)"
 has kinit && echo "R_KINIT=yes"
 echo "R_FIREWALLD=$(systemctl is-active firewalld 2>/dev/null | head -1)"
 echo "R_SELINUX=$(getenforce 2>/dev/null || echo Disabled)"
@@ -70,7 +70,7 @@ if [ $rc -ne 0 ] || ! grep -q '^R_DONE=yes$' <<<"$remote"; then
   fail "Connexion SSH à $USER_NAME@$HOST impossible : $(grep -v '^R_' <<<"$remote" | tail -1 | cut -c1-200)"
 fi
 while IFS='=' read -r name value; do
-  case "$name" in R_HOSTNAME|R_ADDRESSES|R_EL|R_PODMAN|R_COMPOSE|R_PYTHONS|R_NODE|R_HTTPD|R_MOD_SSL|R_REDIS|R_KINIT|R_FIREWALLD|R_SELINUX|R_HTTPD_NET|R_SUDO|R_DISK|R_MEM|R_CPUS|R_PORT_3000|R_PORT_443|R_NTP)
+  case "$name" in R_HOSTNAME|R_ADDRESSES|R_EL|R_PODMAN|R_COMPOSE|R_PYTHONS|R_NODE|R_HTTPD|R_MOD_SSL|R_VALKEY|R_KINIT|R_FIREWALLD|R_SELINUX|R_HTTPD_NET|R_SUDO|R_DISK|R_MEM|R_CPUS|R_PORT_3000|R_PORT_443|R_NTP)
     export "$name=$value" ;; esac
 done < <(grep -E '^R_[A-Z0-9_]+=' <<<"$remote")
 REACHABLE=yes HOST="$HOST" USER_NAME="$USER_NAME" ERROR="" ADDRESS="$ADDRESS" answer

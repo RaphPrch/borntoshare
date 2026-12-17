@@ -90,7 +90,7 @@ def _live_connections() -> list[dict[str, Any]]:
     from app.services.infrastructure_service import _core_side_checks
 
     codes = {"database": ("database.application", "critical"), "logging_database": ("database.audit", "critical"),
-             "job_queue": ("queue.redis", "critical")}
+             "job_queue": ("queue.valkey", "critical")}
     out = []
     for item in _core_side_checks():
         code, severity = codes.get(str(item["component"]), (f"component.{item['component']}", "high"))

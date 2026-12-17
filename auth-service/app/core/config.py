@@ -47,17 +47,17 @@ class Settings(BaseSettings):
     LOGIN_THROTTLE_MAX_FAILURES_PER_ADDRESS: int = 50
     LOGIN_THROTTLE_WINDOW_SECONDS: int = 900
 
-    SESSION_STORE_BACKEND: str = "memory"        # memory | redis
+    SESSION_STORE_BACKEND: str = "memory"        # memory | valkey
 
-    # Redis session backend (V1)
-    REDIS_HOST: str = "redis"
-    REDIS_PORT: int = 6379
-    REDIS_DB: int = 0
-    REDIS_USERNAME: Optional[str] = None
-    REDIS_PASSWORD: Optional[str] = None
-    REDIS_TLS: bool = False
-    REDIS_KEY_PREFIX: str = "bts:auth"
-    REDIS_TIMEOUT_SECONDS: float = 2.0
+    # Valkey session backend (V1)
+    VALKEY_HOST: str = "valkey"
+    VALKEY_PORT: int = 6379
+    VALKEY_DB: int = 0
+    VALKEY_USERNAME: Optional[str] = None
+    VALKEY_PASSWORD: Optional[str] = None
+    VALKEY_TLS: bool = False
+    VALKEY_KEY_PREFIX: str = "bts:auth"
+    VALKEY_TIMEOUT_SECONDS: float = 2.0
 
     # =================================================
     # 🔐 Providers & Feature flags
@@ -121,7 +121,7 @@ class Settings(BaseSettings):
     @field_validator(
         "CORE_TIMEOUT_SECONDS",
         "AD_CONNECT_TIMEOUT_SECONDS",
-        "REDIS_TIMEOUT_SECONDS",
+        "VALKEY_TIMEOUT_SECONDS",
     )
     @classmethod
     def _validate_positive_timeout(cls, value: float | int) -> float | int:
@@ -133,8 +133,8 @@ class Settings(BaseSettings):
     @classmethod
     def _validate_session_store_backend(cls, value: str) -> str:
         normalized = str(value or "memory").strip().lower()
-        if normalized not in {"memory", "redis"}:
-            raise ValueError("SESSION_STORE_BACKEND must be one of: memory, redis")
+        if normalized not in {"memory", "valkey"}:
+            raise ValueError("SESSION_STORE_BACKEND must be one of: memory, valkey")
         return normalized
 
     @field_validator("PRINCIPAL_TTL_SECONDS")

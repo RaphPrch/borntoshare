@@ -19,7 +19,7 @@ Il tourne selon la fréquence de l'onglet Planification (5 min par défaut), en 
 
 | Contrôlé par | Composants |
 |---|---|
-| core-service | base de données et base d'audit (requête SQL), file de tâches (Redis), chaque worker via son agent |
+| core-service | base de données et base d'audit (requête SQL), file de tâches (Valkey), chaque worker via son agent |
 | un worker (tâche `INFRA_HEALTH`) | services de la plateforme, port de la base, contrôleurs de domaine des sources d'identité, OU des groupes, serveurs de fichiers (port 445), Keycloak, composants ajoutés à la main |
 
 Les sources d'identité AD sont contrôlées comme un annuaire, pas seulement par leur port : connexion LDAPS
@@ -124,7 +124,7 @@ Changer de serveur, de bases ou de comptes : le wizard (`make wizard`), puis `ma
 
 ## Workers
 
-Un worker (capsule-runner) lit ses tâches dans la file Redis ; il expose en plus un **agent HTTPS** que core-service interroge
+Un worker (capsule-runner) lit ses tâches dans la file Valkey ; il expose en plus un **agent HTTPS** que core-service interroge
 (processus actifs, file joignable, tâches en attente, version, vérification LDAPS).
 
 Le worker a le même `INTERNAL_TOKEN` que core-service. Pour le HTTPS (recommandé), déposer son certificat et sa

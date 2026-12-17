@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 TOPOLOGY = {
-    "containers": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Redis, interface : Podman)",
-    "hybrid": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Redis : Podman ; ports ouverts à l'annexe) · "
+    "containers": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Valkey, interface : Podman)",
+    "hybrid": "lab-db (PostgreSQL 17) · lab-app (wizard, core, auth, capsule-runner, Valkey : Podman ; ports ouverts à l'annexe) · "
               "lab-web (annexe : systemd, httpd + mod_ssl, Node.js 26, interface poussée par SSH)",
     "native": "lab-db (PostgreSQL 17) · lab-app (systemd : services b2s-*, Valkey et Python 3.14 du système, interface sous httpd ; accès Internet pour pip et npm)",
     "faults": "topologie hybride ; une panne à la fois après l'installation : message explicite attendu, puis reprise par make deploy",

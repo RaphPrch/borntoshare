@@ -9,7 +9,7 @@
 #     the psql of this server (never installed by BornToShare). A backup made without them (databases_external in
 #     its MANIFEST) leaves them to the PostgreSQL server: restore them there first, at the same moment;
 #   - the key of the stored passwords (b2s_master_key): always, it is the one of the restored data;
-#   - the other secrets (passwords of the SQL accounts, Redis): only those this server does not have. A server
+#   - the other secrets (passwords of the SQL accounts, Valkey): only those this server does not have. A server
 #     reinstalled with the wizard keeps the passwords of its new SQL accounts;
 #   - .env and the certificates of the worker: only when this server has none (otherwise .env of the backup is
 #     left in .env.from-backup, to compare).

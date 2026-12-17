@@ -41,23 +41,23 @@ x-common-env: &common-env
 services:
   # Dramatiq broker (job queue between core-service and capsule-runner, database 2)
   # and user sessions of auth-service (database 1), which survive its restarts
-  redis:
+  valkey:
     <<: *hardening
-    container_name: redis
+    container_name: valkey
     image: docker.io/valkey/valkey:9.2
     secrets:
-      - {source: b2s_redis, uid: "999", gid: "999", mode: "0400"}
+      - {source: b2s_valkey, uid: "999", gid: "999", mode: "0400"}
     command:
       - sh
       - -c
-      - exec valkey-server --appendonly yes --appendfsync everysec --requirepass "$$(cat /run/secrets/b2s_redis)"
+      - exec valkey-server --appendonly yes --appendfsync everysec --requirepass "$$(cat /run/secrets/b2s_valkey)"
     read_only: false              # writes its append-only file to /data
     volumes:
-      - redis-data:/data
+      - valkey-data:/data
     user: "999:999"               # "valkey" user of the official image
     healthcheck:
       <<: *healthcheck
-      test: ["CMD-SHELL", "VALKEYCLI_AUTH=$$(cat /run/secrets/b2s_redis) valkey-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "VALKEYCLI_AUTH=$$(cat /run/secrets/b2s_valkey) valkey-cli ping | grep -q PONG"]
     networks: [jobs]
 
   auth-service:
@@ -70,11 +70,11 @@ services:
       PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY}
       # Its own token for core-service (H4); empty before make deploy gave it
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_AUTH:-}
-      SESSION_STORE_BACKEND: redis
-      REDIS_DB: 1
-      REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
+      SESSION_STORE_BACKEND: valkey
+      VALKEY_DB: 1
+      VALKEY_PASSWORD_FILE: /run/secrets/b2s_valkey
     secrets:
-      - {source: b2s_redis, uid: "10001", mode: "0400"}
+      - {source: b2s_valkey, uid: "10001", mode: "0400"}
     volumes:
       - ./capsule-runner/certs:/etc/b2s/certs:ro,z
     expose: ["8000"]
@@ -82,7 +82,7 @@ services:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
     depends_on:
-      redis:
+      valkey:
         condition: service_healthy
     networks: [app, jobs]
 
@@ -113,9 +113,9 @@ services:
       LOGGING_DB_NAME: ${LOGGING_DB_NAME:-borntoshare_logging}
       # Shown on Advanced Settings › Infrastructure › Database: the account of make deploy (never used by core)
       DB_MIGRATE_USER: ${DB_MIGRATE_USER:-b2s_migrate}
-      # The Redis password is added from REDIS_PASSWORD_FILE
-      CAPSULE_BROKER_URL: redis://redis:6379/2
-      REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
+      # The Valkey password is added from VALKEY_PASSWORD_FILE
+      CAPSULE_BROKER_URL: redis://valkey:6379/2
+      VALKEY_PASSWORD_FILE: /run/secrets/b2s_valkey
       # The 5S module, when installed: it receives each measure of a folder
       B2S_FIVES_URL: ${B2S_FIVES_URL:-http://fives-service:8000}
       # Shown on Advanced Settings › Installation (read only): how this installation runs, its public address
@@ -129,7 +129,7 @@ services:
     secrets:
       - {source: b2s_master_key, uid: "10002", mode: "0400"}
       - {source: b2s_db_core, uid: "10002", mode: "0400"}
-      - {source: b2s_redis, uid: "10002", mode: "0400"}
+      - {source: b2s_valkey, uid: "10002", mode: "0400"}
     volumes:
       - ./capsule-runner/certs:/etc/b2s/certs:ro,z
     expose: ["8000"]
@@ -137,7 +137,7 @@ services:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
     depends_on:
-      redis:
+      valkey:
         condition: service_healthy
     networks: [app, data, jobs]
 
@@ -151,11 +151,11 @@ services:
       B2S_SERVICE_TOKEN: ${B2S_TOKEN_CAPSULE:-}
       # Its name in Governance Jobs (the host name of a container is its id)
       B2S_WORKER_NAME: capsule-runner
-      CAPSULE_BROKER_URL: redis://redis:6379/2
-      REDIS_PASSWORD_FILE: /run/secrets/b2s_redis
+      CAPSULE_BROKER_URL: redis://valkey:6379/2
+      VALKEY_PASSWORD_FILE: /run/secrets/b2s_valkey
       RUNNER_MAX_SCOPE: ${RUNNER_MAX_SCOPE:-write}
     secrets:
-      - {source: b2s_redis, uid: "10003", mode: "0400"}
+      - {source: b2s_valkey, uid: "10003", mode: "0400"}
     # Agent checked by core-service: HTTPS on 8443 with certs/agent.crt + agent.key, else HTTP on 8080
     volumes:
       - ./capsule-runner/certs:/etc/b2s/certs:ro,z
@@ -164,7 +164,7 @@ services:
       <<: *healthcheck
       test: ["CMD", "python", "-m", "app.healthcheck"]
     depends_on:
-      redis:
+      valkey:
         condition: service_healthy
     networks: [app, jobs]
 
@@ -323,7 +323,7 @@ services:
 secrets:
   b2s_master_key:
     external: true
-  b2s_redis:
+  b2s_valkey:
     external: true
   b2s_db_core:
     external: true
@@ -345,7 +345,7 @@ networks:
     internal: true
 
 volumes:
-  redis-data:
-    name: b2s-redis-data
+  valkey-data:
+    name: b2s-valkey-data
   fives-analytics-data:
     name: b2s-fives-analytics

@@ -16,9 +16,9 @@ settings = get_settings()
 logger = get_logger("session-store")
 
 try:
-    import redis  # type: ignore
+    import valkey  # type: ignore
 except Exception:  # pragma: no cover
-    redis = None  # type: ignore
+    valkey = None  # type: ignore
 
 
 # -----------------------------------------------------------
@@ -153,35 +153,35 @@ class InMemorySessionStore:
         return active
 
 
-class RedisSessionStore:
-    """Redis-backed session store (shared, multi-instance safe)."""
+class ValkeySessionStore:
+    """Valkey-backed session store (shared, multi-instance safe)."""
 
     def __init__(self) -> None:
-        if redis is None:
-            raise RuntimeError("redis package is not installed")
+        if valkey is None:
+            raise RuntimeError("valkey package is not installed")
 
-        self._key_prefix = str(settings.REDIS_KEY_PREFIX or "bts:auth").strip() or "bts:auth"
+        self._key_prefix = str(settings.VALKEY_KEY_PREFIX or "bts:auth").strip() or "bts:auth"
         self._server = dict(
-            host=settings.REDIS_HOST,
-            port=int(settings.REDIS_PORT),
-            db=int(settings.REDIS_DB),
-            username=settings.REDIS_USERNAME,
-            password=settings.REDIS_PASSWORD,
-            ssl=bool(settings.REDIS_TLS),
+            host=settings.VALKEY_HOST,
+            port=int(settings.VALKEY_PORT),
+            db=int(settings.VALKEY_DB),
+            username=settings.VALKEY_USERNAME,
+            password=settings.VALKEY_PASSWORD,
+            ssl=bool(settings.VALKEY_TLS),
         )
-        self._client = redis.Redis(
+        self._client = valkey.Valkey(
             **self._server,
-            socket_timeout=float(settings.REDIS_TIMEOUT_SECONDS),
-            socket_connect_timeout=float(settings.REDIS_TIMEOUT_SECONDS),
+            socket_timeout=float(settings.VALKEY_TIMEOUT_SECONDS),
+            socket_connect_timeout=float(settings.VALKEY_TIMEOUT_SECONDS),
             decode_responses=True,
         )
 
     def ping(self) -> None:
         """Healthcheck: one short try, without the retries of the sessions client."""
-        from redis.backoff import NoBackoff
-        from redis.retry import Retry
+        from valkey.backoff import NoBackoff
+        from valkey.retry import Retry
 
-        probe = redis.Redis(**self._server, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0))
+        probe = valkey.Valkey(**self._server, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0))
         try:
             probe.ping()
         finally:
@@ -363,9 +363,9 @@ def get_session_store() -> SessionStore:
         return _session_store
 
     backend = str(getattr(settings, "SESSION_STORE_BACKEND", "memory") or "memory").strip().lower()
-    if backend == "redis":
-        _session_store = RedisSessionStore()
-        outcome = "redis"
+    if backend == "valkey":
+        _session_store = ValkeySessionStore()
+        outcome = "valkey"
         scope = "shared"
     else:
         _session_store = InMemorySessionStore()

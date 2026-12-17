@@ -13,7 +13,7 @@ testing/install-lab/lab.sh run native       # lab-db + lab-app en natif (systemd
 testing/install-lab/lab.sh run restore      # installation, make backup, perte du serveur et des bases, make restore
 testing/install-lab/lab.sh run offline      # lab-db + lab-app SANS Internet : bundle hors ligne (install.sh, RPM, b2s-ctl), natif
 testing/install-lab/lab.sh run allinone     # un seul serveur SANS Internet : PostgreSQL 17 et le bundle hors ligne sur lab-app
-testing/install-lab/lab.sh run worker       # le worker sur lab-worker (conteneur), Redis en TLS, clé et sudo depuis un mot de passe
+testing/install-lab/lab.sh run worker       # le worker sur lab-worker (conteneur), Valkey en TLS, clé et sudo depuis un mot de passe
 testing/install-lab/lab.sh run worker-native  # le même, sans conteneur (services systemd sur lab-worker)
 testing/install-lab/lab.sh run fives-remote # le module 5S sur lab-fives (licence et module comme pour « fives »)
 testing/install-lab/lab.sh run core         # le wizard sur lab-pilot, le serveur BornToShare (lab-app) installé par SSH
@@ -43,11 +43,11 @@ chargées dans chaque hôte ; rien n'est construit dans le labo (`podman-compose
 déployé est celui de la copie de travail, fichiers suivis et indexés (`git stash create`, sinon `HEAD`), donné dans le rapport.
 
 Contrôles : prérequis, base vérifiée, installation, phases du déploiement, `.env` complété, secrets podman,
-images en service, healthchecks, connectivité (core → base, Redis, auth, worker ; annexe → API), bases
+images en service, healthchecks, connectivité (core → base, Valkey, auth, worker ; annexe → API), bases
 initialisées, page de connexion et première connexion, premier démarrage (`/setup`, ci-dessous), en hybride le vhost, le certificat et les unités systemd de
 l'annexe ; puis une deuxième installation (`make deploy`), un redémarrage, une panne de la base et son retour.
 
-Pannes (`faults`) : DNS faux et port fermé au Wizard, base arrêtée pendant un déploiement, Redis et worker
+Pannes (`faults`) : DNS faux et port fermé au Wizard, base arrêtée pendant un déploiement, Valkey et worker
 arrêtés, image absente sans registre, annexe injoignable, clé SSH inconnue, compte sans sudo, clé d'hôte changée,
 certificat introuvable, `.env` incomplet ; chacune doit échouer avec sa cause, puis `make deploy` reprend.
 

@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     LOGGING_DB_USER: str | None = None
     LOGGING_DB_PASSWORD: str | None = None
 
-    # Dramatiq broker (Redis) and the watchdog that republishes jobs stuck in QUEUED
+    # Dramatiq broker (Valkey) and the watchdog that republishes jobs stuck in QUEUED
     CAPSULE_BROKER_URL: str = Field(min_length=1)
     JOB_WATCHDOG_ENABLED: bool = True
     JOB_WATCHDOG_INTERVAL_SECONDS: int = Field(default=30, ge=15)

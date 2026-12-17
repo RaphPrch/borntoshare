@@ -147,7 +147,7 @@ dans `.env` ni dans `podman inspect`. `make deploy` (`scripts/secrets.sh`) les c
 | Secret | Lu par | Origine |
 |---|---|---|
 | `b2s_db_core`, `b2s_db_migrate`, `b2s_db_fives` | core ; `make deploy` et `make backup` ; module 5S | Générés par le wizard, écrits dans `secrets/` (0600), importés puis supprimés par `make deploy` |
-| `b2s_redis` | redis, auth, core, worker | Généré par `make deploy` (ou repris de `REDIS_PASSWORD` d'un ancien `.env`) |
+| `b2s_valkey` | valkey, auth, core, worker | Généré par `make deploy` (ou repris de `VALKEY_PASSWORD` d'un ancien `.env`) |
 | `b2s_master_key` | core-service | Généré par `make deploy` (ou repris de `B2S_SECRET_MASTER_KEY`) : chiffre les mots de passe stockés. Gardé par `make backup` ; **la sauvegarde doit donc quitter le serveur chiffrée** |
 | `b2s_analytics_token` | module 5S, fives-analytics | Généré par `make deploy` quand le module est installé : jeton des appels vers l'inventaire DuckDB |
 
@@ -200,14 +200,14 @@ sudo firewall-cmd --remove-rich-rule='rule family=ipv4 source address=<poste>/32
 ```
 
 `make wizard` lit d'abord ce que le serveur offre (`scripts/host-check.sh` → `secrets/.host-check.json` : podman,
-Python, Node.js, httpd, mod_ssl, Redis, `pg_dump` facultatif, SELinux, firewalld, sudo, disque, ports, heure
+Python, Node.js, httpd, mod_ssl, Valkey, `pg_dump` facultatif, SELinux, firewalld, sudo, disque, ports, heure
 synchronisée, accès aux dépôts d'images, PyPI et npm ; ou, avec le kit hors ligne, sa version et ce qu'il fournit, et
 alors aucun accès Internet n'est testé). L'installateur s'ouvre sur le choix de la façon d'installer :
 
 | Façon | Ce serveur | Interface web | Demande |
 |---|---|---|---|
-| **Tout en conteneurs** (recommandé) | Podman : services, Redis, interface | conteneur publié sur `FRONTEND_PUBLISHED_PORT`, ou derrière votre reverse proxy | podman, podman-compose |
-| **Hybride** | Podman : services, Redis | service Node.js `b2s-web` publié par Apache httpd, **sur ce serveur ou sur un serveur web annexe** | en plus : httpd, mod_ssl, Node.js 26+ (là où tourne l'interface) |
+| **Tout en conteneurs** (recommandé) | Podman : services, Valkey, interface | conteneur publié sur `FRONTEND_PUBLISHED_PORT`, ou derrière votre reverse proxy | podman, podman-compose |
+| **Hybride** | Podman : services, Valkey | service Node.js `b2s-web` publié par Apache httpd, **sur ce serveur ou sur un serveur web annexe** | en plus : httpd, mod_ssl, Node.js 26+ (là où tourne l'interface) |
 | **Sans conteneur** | unités systemd `b2s-*`, chacune avec son environnement Python, Valkey du système | idem hybride | Python 3.14, Valkey, Node.js 26+, httpd, mod_ssl ; `sudo make deploy` |
 
 ![Le choix de la façon d'installer](img/wizard-modes.png)
@@ -216,7 +216,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
 
 1. **Modules** : la gouvernance des accès et le 5S (sa clé de licence, vérifiée ici sans connexion), l'un, l'autre ou les deux.
    La licence vient en premier : sans elle, le 5S n'apparaît nulle part ensuite.
-2. **Placement** : **où tourne chaque composant** (authentification, core et Redis, worker, interface web, bases
+2. **Placement** : **où tourne chaque composant** (authentification, core et Valkey, worker, interface web, bases
    PostgreSQL, et le module 5S quand la licence l'ouvre) ; ce serveur par défaut, plusieurs composants peuvent
    partager un même serveur. En hybride et sans conteneur, l'interface est publiée ici ou sur un **serveur annexe** :
    **un seul champ « Serveur »** (son nom ou son adresse IP : un nom est résolu par ce serveur, et l'adresse trouvée,
@@ -229,7 +229,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    suite ; ensuite tout passe par la clé (déploiement, mises à jour, désinstallation). Puis il lit ce que l'annexe
    offre : Node.js 26+, httpd et mod_ssl, sudo, SELinux, port 443. Un « serveur annexe » qui est en fait ce serveur
    (`localhost`, ou le même nom) est refusé : choisir « Ce serveur ».
-   **Le serveur BornToShare** (authentification, core, Redis, toujours ensemble) est ce serveur, ou **un autre
+   **Le serveur BornToShare** (authentification, core, Valkey, toujours ensemble) est ce serveur, ou **un autre
    serveur** : le wizard tourne alors sur un poste de pilotage (une station d'administration, un serveur de
    rebond), avec la même saisie que pour l'annexe et le worker (serveur, compte, mot de passe une fois, « Vérifier le
    serveur BornToShare »). Les prérequis lus sont ceux de ce serveur-là. Le poste prépare les bases et la
@@ -281,22 +281,22 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    certificat non expiré ; dans tous les cas, l'adresse IP saisie bien celle de l'annexe, et le nom de ce serveur
    résolu par l'annexe.
 
-   Pour un **worker sur un autre serveur** : le core (`B2S_CORE_PORT`) et Redis sont publiés ici et ouverts à
-   l'adresse du worker seulement. Redis lui donne un **compte à lui** (`b2s_worker`, secret `b2s_redis_worker`) limité
-   aux clés de la file des travaux : ni les sessions, ni l'administration. **Redis en TLS** (recommandé, case cochée par
-   défaut) : port 6380, seul port ouvert au worker ; sans TLS, 6379. Les **certificats** (Redis, agent du worker en
+   Pour un **worker sur un autre serveur** : le core (`B2S_CORE_PORT`) et Valkey sont publiés ici et ouverts à
+   l'adresse du worker seulement. Valkey lui donne un **compte à lui** (`b2s_worker`, secret `b2s_valkey_worker`) limité
+   aux clés de la file des travaux : ni les sessions, ni l'administration. **Valkey en TLS** (recommandé, case cochée par
+   défaut) : port 6380, seul port ouvert au worker ; sans TLS, 6379. Les **certificats** (Valkey, agent du worker en
    HTTPS sur 8443) viennent :
    - de l'**autorité de l'installation** (par défaut) : BornToShare la crée (`analytics-certs/ca.pem`, sauvegardée par
      `make backup`) et signe les certificats (`worker-certs/`) ; rien à fournir ;
-   - ou de la **PKI de l'entreprise** (AD CS ou autre) : la chaîne de l'autorité et le certificat de Redis (pour le nom
+   - ou de la **PKI de l'entreprise** (AD CS ou autre) : la chaîne de l'autorité et le certificat de Valkey (pour le nom
      de ce serveur vu du worker) sur ce serveur, le certificat de l'agent (pour le nom du worker) sur le serveur du
-     worker (`B2S_TLS_CA_FILE`, `B2S_REDIS_TLS_CERT`, `B2S_REDIS_TLS_KEY`, `B2S_WORKER_TLS_CERT`, `B2S_WORKER_TLS_KEY`) ;
+     worker (`B2S_TLS_CA_FILE`, `B2S_VALKEY_TLS_CERT`, `B2S_VALKEY_TLS_KEY`, `B2S_WORKER_TLS_CERT`, `B2S_WORKER_TLS_KEY`) ;
      ils sont vérifiés au déploiement (clé, nom, date, chaîne).
 
    Le déploiement envoie au serveur du worker son paquet par SSH (`scripts/worker/push-worker.sh`), qui y installe le
    worker en root (`install-worker.sh` : service `b2s-worker` en conteneur, ou `b2s-worker-agent`, `-jobs`, `-scans`
    sans conteneur) et ouvre le port 8443 à ce serveur seulement. Le serveur du worker reçoit seulement son compte
-   Redis, son jeton, `INTERNAL_TOKEN` (appels au core, preuve de son agent) et ses certificats : jamais la clé maître ni
+   Valkey, son jeton, `INTERNAL_TOKEN` (appels au core, preuve de son agent) et ses certificats : jamais la clé maître ni
    les mots de passe des bases. `make uninstall` l'en retire.
 8. **Administrateur** : le premier compte local, mot de passe provisoire changé à la première connexion.
 9. **Ce qui va être installé** : serveur par serveur.
@@ -419,7 +419,7 @@ serveur chiffrée. Contenu, sauvegarde de chaque nuit et restauration : [exploit
 ```bash
 make uninstall                       # dit ce qui serait retiré, sans rien toucher
 CONFIRM=yes make uninstall           # retire BornToShare de ce serveur
-CONFIRM=yes PURGE=1 make uninstall   # et aussi les secrets, les données de Redis, les images, les comptes système
+CONFIRM=yes PURGE=1 make uninstall   # et aussi les secrets, les données de Valkey, les images, les comptes système
 ```
 
 Retirés : les services (conteneurs ou unités systemd `b2s-*`), le code (`/opt/borntoshare/app`), l'interface web
@@ -431,8 +431,8 @@ sont plus lisibles. `make deploy` (ou `make wizard`) réinstalle ensuite sur les
 ## 6. Vérifier
 
 ```bash
-make ps              # tous les services « healthy » : /health vérifie la base et Redis (core), Redis (auth),
-                     # Redis et les processus Dramatiq (worker) ; un service « unhealthy » dit pourquoi dans /health
+make ps              # tous les services « healthy » : /health vérifie la base et Valkey (core), Valkey (auth),
+                     # Valkey et les processus Dramatiq (worker) ; un service « unhealthy » dit pourquoi dans /health
 make logs-core-service
 ```
 

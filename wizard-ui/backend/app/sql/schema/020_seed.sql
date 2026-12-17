@@ -16,7 +16,7 @@ INSERT INTO infra_services (component_key, label, category, check_kind, target, 
   ('web', 'Web interface', 'web', 'http', 'http://frontend-service:3000/login', 1),
   ('auth', 'Authentication service', 'service', 'http', 'http://auth-service:8000/health', 1),
   ('core', 'Core service', 'service', 'http', 'http://core-service:8000/health', 1),
-  ('redis', 'Job queue (Redis)', 'queue', 'tcp', 'redis:6379', 1)
+  ('valkey', 'Job queue (Valkey)', 'queue', 'tcp', 'valkey:6379', 1)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO infra_schedules (task, is_enabled, interval_minutes, options_json, next_run_at) VALUES

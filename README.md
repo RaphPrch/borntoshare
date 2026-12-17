@@ -106,11 +106,11 @@ flowchart LR
   user([Navigateur]) -- HTTPS 3000 --> front[frontend-service<br/>interface + BFF]
   front --> auth[auth-service<br/>connexion, sessions]
   front --> core[core-service<br/>API, gouvernance, planificateur]
-  core -- travaux --> redis[(Redis)]
-  redis --> worker[capsule-runner<br/>actions AD, SMB, DFS]
+  core -- travaux --> valkey[(Valkey)]
+  valkey --> worker[capsule-runner<br/>actions AD, SMB, DFS]
   worker -- API interne --> core
   core --> db[(PostgreSQL<br/>borntoshare + borntoshare_logging)]
-  auth --> redis
+  auth --> valkey
   worker -- LDAPS, Kerberos, SMB, WinRM, DNS --> ad[[Active Directory<br/>serveurs de fichiers, DFS]]
   auth -- LDAPS --> ad
   front --> fives[fives-service<br/>module 5S]
@@ -126,7 +126,7 @@ flowchart LR
 | auth-service | Connexion (comptes locaux, AD, SSO Keycloak), sessions | [auth-service/README.md](auth-service/README.md) |
 | core-service | Données, gouvernance, audit, coffre des secrets, planificateur | [core-service/README.md](core-service/README.md) |
 | capsule-runner | Worker : toutes les actions sur l'AD et les serveurs | [capsule-runner/README.md](capsule-runner/README.md) |
-| redis | File des travaux et sessions | [docs/architecture.md](docs/architecture.md) |
+| valkey | File des travaux et sessions | [docs/architecture.md](docs/architecture.md) |
 | wizard-ui | Installation (bases, administrateur, licence, module 5S), une seule fois | [wizard-ui/README.md](wizard-ui/README.md) |
 | fives-service, fives-scanner, fives-analytics | Module 5S, sous licence, livré dans un dépôt privé à part : mesures, doublons, archives, scores ; l'inventaire dans DuckDB (fives-analytics) | [docs/module-5s.md](docs/module-5s.md) |
 | mailpit | Laboratoire seulement : serveur SMTP de test (`make mail-up`) | [docs/notifications.md](docs/notifications.md) |

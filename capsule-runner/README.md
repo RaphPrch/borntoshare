@@ -1,7 +1,7 @@
 # capsule-runner (worker)
 
 Le seul conteneur qui agit sur l'Active Directory, et (avec le scanner du module 5S) sur les serveurs de fichiers et le DFS. Il lit les travaux
-publiés par core-service dans Redis, résout le mot de passe nécessaire auprès de core-service, exécute l'action,
+publiés par core-service dans Valkey, résout le mot de passe nécessaire auprès de core-service, exécute l'action,
 puis rend le résultat. Un agent HTTP(S) répond aux vérifications de santé de core-service.
 
 | | |
@@ -9,8 +9,8 @@ puis rend le résultat. Un agent HTTP(S) répond aux vérifications de santé de
 | Image | `b2s-capsule-runner` (Python 3.14, Dramatiq, `ldap3`, `pypsrp` ; `smbclient`, `rpcclient`, `smbcacls`, `krb5-user`), utilisateur 10003 |
 | Processus | `start.sh` : l'agent (uvicorn) et le worker Dramatiq ; l'un qui s'arrête arrête le conteneur |
 | Ports | Agent 8443 en HTTPS (avec `certs/agent.crt` et `agent.key`), sinon 8080 en HTTP (réseau interne uniquement) |
-| Santé | `GET /health` de l'agent : 503 sans processus Dramatiq ou sans Redis ; sonde `python -m app.healthcheck` |
-| Réseaux | `b2s-app` (vers core-service et l'extérieur), `b2s-jobs` (Redis) |
+| Santé | `GET /health` de l'agent : 503 sans processus Dramatiq ou sans Valkey ; sonde `python -m app.healthcheck` |
+| Réseaux | `b2s-app` (vers core-service et l'extérieur), `b2s-jobs` (Valkey) |
 | Files | `capsule_identity` (annuaire), `capsule_provisioning` (groupes et membres), `capsule_probes` (tests, lectures), `capsule_acl` (ACL, dossiers, partages, DFS), `capsule_scans` (mesures et sensibilité, sur leurs propres fils : un test n'attend jamais derrière un scan) |
 | Sorties | LDAPS 636 / LDAP 389, Kerberos 88, DNS 53, SMB 445, WinRM 5985 (voir [docs/architecture.md](../docs/architecture.md#flux-à-ouvrir-vers-lextérieur)) |
 

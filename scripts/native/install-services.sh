@@ -6,7 +6,7 @@
 #   B2S_STAGE=/some/dir …                           writes every file under that directory, starts nothing (review, tests)
 #
 # Layout: /opt/borntoshare/app/<service> (code + venv; <service>.previous = the rollback point),
-# /etc/borntoshare/env/<service>.env (0640 root:b2s), /etc/borntoshare/secrets (0400 b2s), /var/lib/borntoshare/redis.
+# /etc/borntoshare/env/<service>.env (0640 root:b2s), /etc/borntoshare/secrets (0400 b2s), /var/lib/borntoshare/valkey.
 # Every service listens on 127.0.0.1, except auth, core and 5S when the web interface is on an annex server
 # (then on 0.0.0.0; the firewall opens them to that server only: scripts/web/firewall.sh).
 set -euo pipefail
@@ -27,11 +27,11 @@ ANALYTICS_PORT=$(env_value B2S_ANALYTICS_PORT 8460)
 CORE_PORT=$(env_value B2S_CORE_PORT 8102)
 FIVES_PORT=$(env_value B2S_FIVES_PORT 8105)
 AGENT_PORT=$(env_value B2S_AGENT_PORT 8180)
-# A worker on another server (B2S_WORKER_LOCATION=remote): not installed here; Redis and the core open to it
+# A worker on another server (B2S_WORKER_LOCATION=remote): not installed here; Valkey and the core open to it
 REMOTE_WORKER=""
 if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ]; then REMOTE_WORKER=1; fi
-REDIS_TLS=$(env_value B2S_REDIS_TLS 0)
-REDIS_PORT=$(redis_port)
+VALKEY_TLS=$(env_value B2S_VALKEY_TLS 0)
+VALKEY_PORT=$(valkey_port)
 API_BIND=127.0.0.1
 if [ "$(web_location)" = annex ] || [ -n "$REMOTE_WORKER" ] || fives_remote || lake_remote; then API_BIND=0.0.0.0; fi
 
@@ -60,20 +60,20 @@ do_secrets() {
     shred -u "$file" 2>/dev/null || rm -f "$file"
     echo "secret $name : importé de secrets/"
   done
-  # 2. Generated when missing (key of the stored passwords, Redis)
+  # 2. Generated when missing (key of the stored passwords, Valkey)
   umask 077
   if [ ! -f "$SECRETS/b2s_master_key" ]; then
     random_key > "$SECRETS/b2s_master_key"
     echo "secret b2s_master_key : généré (à sauvegarder à part : /etc/borntoshare/secrets/b2s_master_key)"
   fi
-  if [ ! -f "$SECRETS/b2s_redis" ]; then
-    random_token 40 > "$SECRETS/b2s_redis"
-    echo "secret b2s_redis : généré"
+  if [ ! -f "$SECRETS/b2s_valkey" ]; then
+    random_token 40 > "$SECRETS/b2s_valkey"
+    echo "secret b2s_valkey : généré"
   fi
-  # The Redis account of a worker on another server: the job queue only
-  if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ] && [ ! -f "$SECRETS/b2s_redis_worker" ]; then
-    random_token 40 > "$SECRETS/b2s_redis_worker"
-    echo "secret b2s_redis_worker : généré"
+  # The Valkey account of a worker on another server: the job queue only
+  if [ "$(env_value B2S_WORKER_LOCATION local)" = remote ] && [ ! -f "$SECRETS/b2s_valkey_worker" ]; then
+    random_token 40 > "$SECRETS/b2s_valkey_worker"
+    echo "secret b2s_valkey_worker : généré"
   fi
   # The token between the 5S module and fives-analytics (its inventory in DuckDB): with the module only
   if [ -f "$SECRETS/b2s_db_fives" ] && [ ! -f "$SECRETS/b2s_analytics_token" ]; then
@@ -145,7 +145,7 @@ unit() {  # unit description command service-dir [env-name] [writable-path]
   cat > "$UNITS/$1.service" <<UNIT
 [Unit]
 Description=BornToShare : $2
-After=network-online.target b2s-redis.service
+After=network-online.target b2s-valkey.service
 Wants=network-online.target
 PartOf=borntoshare.target
 
@@ -175,8 +175,8 @@ do_services() {
   if [ -f "$SECRETS/b2s_db_fives" ] && ! fives_remote; then fives=1; fi
   services="auth-service core-service${REMOTE_WORKER:- capsule-runner}${fives:+ fives-service fives-scanner}"
   install -d -m 0755 "$APP" "$CERTS"
-  install -d -m 0750 "$VAR/redis"
-  owner "$USER_NAME:$USER_NAME" "$VAR" "$VAR/redis"
+  install -d -m 0750 "$VAR/valkey"
+  owner "$USER_NAME:$USER_NAME" "$VAR" "$VAR/valkey"
 
   # Code and environments: built beside the running ones, then swapped (the running one becomes .previous)
   # The units run « venv/bin/python -m … », never the scripts of venv/bin: their first line names the .next directory
@@ -202,10 +202,10 @@ PYTHONUNBUFFERED=1"
 $common
 PRINCIPAL_SIGNING_KEY=$(env_value PRINCIPAL_SIGNING_KEY)
 B2S_SERVICE_TOKEN=$(env_value B2S_TOKEN_AUTH)
-SESSION_STORE_BACKEND=redis
-REDIS_HOST=127.0.0.1
-REDIS_DB=1
-REDIS_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_redis
+SESSION_STORE_BACKEND=valkey
+VALKEY_HOST=127.0.0.1
+VALKEY_DB=1
+VALKEY_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_valkey
 CORE_URL=http://127.0.0.1:$CORE_PORT
 ENV
   env_file core-service <<ENV
@@ -225,7 +225,7 @@ LOGGING_DB_NAME=$(env_value LOGGING_DB_NAME borntoshare_logging)
 DB_MIGRATE_USER=$(env_value DB_MIGRATE_USER b2s_migrate)
 ${REMOTE_WORKER:+B2S_LOCAL_WORKER_HOST=$(env_value B2S_WORKER_HOST)}
 CAPSULE_BROKER_URL=redis://127.0.0.1:6379/2
-REDIS_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_redis
+VALKEY_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_valkey
 B2S_AUTH_URL=http://127.0.0.1:$AUTH_PORT
 B2S_FIVES_URL=$(if fives_remote; then echo "http://$(env_value B2S_FIVES_HOST):$FIVES_PORT"; else echo "http://127.0.0.1:$FIVES_PORT"; fi)
 FRONTEND_PUBLIC_ORIGIN=$(env_value FRONTEND_PUBLIC_ORIGIN)
@@ -238,7 +238,7 @@ ENV
   env_file capsule-runner <<ENV
 $common
 CAPSULE_BROKER_URL=redis://127.0.0.1:6379/2
-REDIS_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_redis
+VALKEY_PASSWORD_FILE=/etc/borntoshare/secrets/b2s_valkey
 RUNNER_MAX_SCOPE=$(env_value RUNNER_MAX_SCOPE write)
 B2S_SERVICE_TOKEN=$(env_value B2S_TOKEN_CAPSULE)
 CORE_URL=http://127.0.0.1:$CORE_PORT
@@ -282,33 +282,33 @@ ENV
     fi
   fi
 
-  # Redis of the system, its own instance (its password in a file only b2s reads)
+  # Valkey of the system, its own instance (its password in a file only b2s reads)
   if [ -z "$REMOTE_WORKER" ]; then
-    (umask 077; printf 'bind 127.0.0.1\nport 6379\nprotected-mode yes\nrequirepass %s\ndir /var/lib/borntoshare/redis\nappendonly yes\nappendfsync everysec\n' \
-      "$(cat "$SECRETS/b2s_redis")" > "$ETC/redis.conf")
+    (umask 077; printf 'bind 127.0.0.1\nport 6379\nprotected-mode yes\nrequirepass %s\ndir /var/lib/borntoshare/valkey\nappendonly yes\nappendfsync everysec\n' \
+      "$(cat "$SECRETS/b2s_valkey")" > "$ETC/valkey.conf")
   else
-    # A worker on another server: Redis on the network (scripts/firewall.sh opens B2S_REDIS_PORT to the worker only),
-    # the worker with its own account (the job queue only), in TLS with B2S_REDIS_TLS=1 (scripts/worker/certs.sh)
+    # A worker on another server: Valkey on the network (scripts/firewall.sh opens B2S_VALKEY_PORT to the worker only),
+    # the worker with its own account (the job queue only), in TLS with B2S_VALKEY_TLS=1 (scripts/worker/certs.sh)
     (umask 077
      printf 'user default on >%s ~* &* +@all\nuser b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' \
-       "$(cat "$SECRETS/b2s_redis")" "$(cat "$SECRETS/b2s_redis_worker")" > "$ETC/redis.users.acl"
-     # The services of this server stay on 6379 (127.0.0.1); the worker uses 6379 too, or the TLS port B2S_REDIS_PORT
-     printf 'bind 0.0.0.0\nport 6379\nprotected-mode yes\naclfile /etc/borntoshare/redis.users.acl\ndir /var/lib/borntoshare/redis\nappendonly yes\nappendfsync everysec\n' > "$ETC/redis.conf")
-    if [ "$REDIS_TLS" = 1 ]; then
-      install -d -m 0750 "$ETC/redis-tls"
-      install -m 0444 worker-certs/redis.pem "$ETC/redis-tls/redis.pem"
-      install -m 0400 worker-certs/redis.key "$ETC/redis-tls/redis.key"
-      install -m 0444 worker-certs/trust.pem "$ETC/redis-tls/ca.pem"
-      owner -R "root:$USER_NAME" "$ETC/redis-tls"
-      owner "$USER_NAME" "$ETC/redis-tls/redis.key"
-      printf 'tls-port %s\ntls-cert-file %s\ntls-key-file %s\ntls-ca-cert-file %s\ntls-auth-clients no\n' "$REDIS_PORT" \
-        /etc/borntoshare/redis-tls/redis.pem /etc/borntoshare/redis-tls/redis.key /etc/borntoshare/redis-tls/ca.pem >> "$ETC/redis.conf"
+       "$(cat "$SECRETS/b2s_valkey")" "$(cat "$SECRETS/b2s_valkey_worker")" > "$ETC/valkey.users.acl"
+     # The services of this server stay on 6379 (127.0.0.1); the worker uses 6379 too, or the TLS port B2S_VALKEY_PORT
+     printf 'bind 0.0.0.0\nport 6379\nprotected-mode yes\naclfile /etc/borntoshare/valkey.users.acl\ndir /var/lib/borntoshare/valkey\nappendonly yes\nappendfsync everysec\n' > "$ETC/valkey.conf")
+    if [ "$VALKEY_TLS" = 1 ]; then
+      install -d -m 0750 "$ETC/valkey-tls"
+      install -m 0444 worker-certs/valkey.pem "$ETC/valkey-tls/valkey.pem"
+      install -m 0400 worker-certs/valkey.key "$ETC/valkey-tls/valkey.key"
+      install -m 0444 worker-certs/trust.pem "$ETC/valkey-tls/ca.pem"
+      owner -R "root:$USER_NAME" "$ETC/valkey-tls"
+      owner "$USER_NAME" "$ETC/valkey-tls/valkey.key"
+      printf 'tls-port %s\ntls-cert-file %s\ntls-key-file %s\ntls-ca-cert-file %s\ntls-auth-clients no\n' "$VALKEY_PORT" \
+        /etc/borntoshare/valkey-tls/valkey.pem /etc/borntoshare/valkey-tls/valkey.key /etc/borntoshare/valkey-tls/ca.pem >> "$ETC/valkey.conf"
     fi
-    chmod 0400 "$ETC/redis.users.acl"
-    owner "$USER_NAME:$USER_NAME" "$ETC/redis.users.acl"
+    chmod 0400 "$ETC/valkey.users.acl"
+    owner "$USER_NAME:$USER_NAME" "$ETC/valkey.users.acl"
   fi
-  chmod 0400 "$ETC/redis.conf"
-  owner "$USER_NAME:$USER_NAME" "$ETC/redis.conf"
+  chmod 0400 "$ETC/valkey.conf"
+  owner "$USER_NAME:$USER_NAME" "$ETC/valkey.conf"
 
   # Units: one per process, grouped by borntoshare.target (systemctl restart borntoshare.target)
   install -d "$UNITS"
@@ -319,7 +319,7 @@ Description=BornToShare : tous les services
 [Install]
 WantedBy=multi-user.target
 UNIT
-  cat > "$UNITS/b2s-redis.service" <<UNIT
+  cat > "$UNITS/b2s-valkey.service" <<UNIT
 [Unit]
 Description=BornToShare : Valkey (file des travaux, sessions)
 PartOf=borntoshare.target
@@ -327,12 +327,12 @@ PartOf=borntoshare.target
 [Service]
 User=$USER_NAME
 Group=$USER_NAME
-ExecStart=$(command -v valkey-server || command -v redis-server || echo /usr/bin/valkey-server) /etc/borntoshare/redis.conf
+ExecStart=$(command -v valkey-server || echo /usr/bin/valkey-server) /etc/borntoshare/valkey.conf
 Restart=on-failure
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/borntoshare/redis
+ReadWritePaths=/var/lib/borntoshare/valkey
 
 [Install]
 WantedBy=borntoshare.target
@@ -342,7 +342,7 @@ UNIT
   unit b2s-core "API" "$bin/core-service/venv/bin/python -m uvicorn app.main:app --host $API_BIND --port $CORE_PORT" core-service
   # The worker: its agent (declared in Infrastructure › Workers as 127.0.0.1:$AGENT_PORT) and its two job queues; on
   # another server, installed there (scripts/worker/push-worker.sh): its units of before are stopped here
-  units="b2s-redis b2s-auth b2s-core"
+  units="b2s-valkey b2s-auth b2s-core"
   if [ -n "$REMOTE_WORKER" ]; then
     for u in b2s-agent b2s-jobs b2s-scans; do
       run systemctl disable --now "$u" 2>/dev/null || true
@@ -373,17 +373,17 @@ UNIT
     if [ -d "$APP/$svc" ]; then rm -rf "$APP/$svc.previous"; mv "$APP/$svc" "$APP/$svc.previous"; fi
     mv "$APP/$svc.next" "$APP/$svc"
   done
-  # SELinux: redis-server and valkey-server run confined (redis_t). Their data directory gets the type they may write,
-  # and the TLS port of a worker on another server the type of a Redis port (6379 has it already)
+  # SELinux: valkey-server runs confined (redis_t, the type of the policy of the system). Their data directory gets the type they may write,
+  # and the TLS port of a worker on another server the type of a Valkey port (6379 has it already)
   if [ -z "$STAGE" ] && command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
-    semanage fcontext -a -t redis_var_lib_t '/var/lib/borntoshare/redis(/.*)?' 2>/dev/null ||
-      semanage fcontext -m -t redis_var_lib_t '/var/lib/borntoshare/redis(/.*)?' 2>/dev/null || true
-    restorecon -R /var/lib/borntoshare/redis
-    if [ -n "$REMOTE_WORKER" ] && [ "$REDIS_TLS" = 1 ]; then
-      semanage port -a -t redis_port_t -p tcp "$REDIS_PORT" 2>/dev/null ||
-        semanage port -m -t redis_port_t -p tcp "$REDIS_PORT" 2>/dev/null || true
+    semanage fcontext -a -t redis_var_lib_t '/var/lib/borntoshare/valkey(/.*)?' 2>/dev/null ||
+      semanage fcontext -m -t redis_var_lib_t '/var/lib/borntoshare/valkey(/.*)?' 2>/dev/null || true
+    restorecon -R /var/lib/borntoshare/valkey
+    if [ -n "$REMOTE_WORKER" ] && [ "$VALKEY_TLS" = 1 ]; then
+      semanage port -a -t redis_port_t -p tcp "$VALKEY_PORT" 2>/dev/null ||
+        semanage port -m -t redis_port_t -p tcp "$VALKEY_PORT" 2>/dev/null || true
     fi
-    echo "  SELinux : données de Redis (redis_var_lib_t)${REMOTE_WORKER:+, port $REDIS_PORT (redis_port_t)}"
+    echo "  SELinux : données de Valkey (redis_var_lib_t)${REMOTE_WORKER:+, port $VALKEY_PORT (redis_port_t)}"
   fi
   run systemctl daemon-reload
   # shellcheck disable=SC2086

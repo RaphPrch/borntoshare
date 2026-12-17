@@ -19,7 +19,7 @@ MODE=$(deploy_mode)
 case "$MODE" in containers|hybrid|native) ;; *) echo "B2S_DEPLOY_MODE inconnu : $MODE (containers, hybrid, native)" >&2; exit 1 ;; esac
 WEB=""
 [ "$MODE" != containers ] && WEB=$(web_location)
-# A worker on another server (B2S_WORKER_LOCATION=remote): installed there by SSH, not here; Redis and the core open to it
+# A worker on another server (B2S_WORKER_LOCATION=remote): installed there by SSH, not here; Valkey and the core open to it
 REMOTE_WORKER=""
 worker_remote && REMOTE_WORKER=1
 # The 5S module on another server (B2S_FIVES_LOCATION=remote): its packs played from here, its services there
@@ -69,6 +69,8 @@ phase() {  # phase key detail
 
 # ---- secrets --------------------------------------------------------------------------------------------------
 phase secrets "$MODE"
+# An installation of before under the names of Redis: those of Valkey, once (nothing kept of its queue)
+scripts/valkey-switch.sh
 ensure_service_tokens
 if [ "$MODE" = native ]; then as_root scripts/native/install-services.sh secrets; else scripts/secrets.sh; fi
 
@@ -78,16 +80,16 @@ COMPOSE="podman-compose -f podman-compose.yml"
 [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
 if [ -n "$REMOTE_WORKER" ]; then
   SERVICES="${SERVICES/ capsule-runner/}"
-  # Redis with the account of the worker, published (TLS with B2S_REDIS_TLS=1); the core published in containers
+  # Valkey with the account of the worker, published (TLS with B2S_VALKEY_TLS=1); the core published in containers
   COMPOSE="$COMPOSE -f podman-compose.worker.yml"
-  [ "$(env_value B2S_REDIS_TLS 0)" = 1 ] && COMPOSE="$COMPOSE -f podman-compose.worker-tls.yml"
+  [ "$(env_value B2S_VALKEY_TLS 0)" = 1 ] && COMPOSE="$COMPOSE -f podman-compose.worker-tls.yml"
   [ "$MODE" = containers ] && COMPOSE="$COMPOSE -f podman-compose.worker-core.yml"
-  export B2S_REDIS_TLS B2S_REDIS_PORT B2S_REDIS_INNER_PORT B2S_LOCAL_WORKER_HOST
-  B2S_REDIS_TLS="$(env_value B2S_REDIS_TLS 0)"
-  B2S_REDIS_PORT="$(redis_port)"
-  B2S_REDIS_INNER_PORT=$([ "$B2S_REDIS_TLS" = 1 ] && echo 6380 || echo 6379)
+  export B2S_VALKEY_TLS B2S_VALKEY_PORT B2S_VALKEY_INNER_PORT B2S_LOCAL_WORKER_HOST
+  B2S_VALKEY_TLS="$(env_value B2S_VALKEY_TLS 0)"
+  B2S_VALKEY_PORT="$(valkey_port)"
+  B2S_VALKEY_INNER_PORT=$([ "$B2S_VALKEY_TLS" = 1 ] && echo 6380 || echo 6379)
   B2S_LOCAL_WORKER_HOST="$(env_value B2S_WORKER_HOST)"
-  # Its certificates (authority of this installation, or the PKI of the company): before Redis reads them
+  # Its certificates (authority of this installation, or the PKI of the company): before Valkey reads them
   scripts/worker/certs.sh
 fi
 FIVES=""
@@ -188,13 +190,8 @@ else
   { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && export B2S_API_BIND=0.0.0.0
   # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
   prebuilt_images || scripts/images.sh build $SERVICES
-  # Redis → Valkey, once: Valkey does not read the files of Redis 8, so the queue starts empty (sessions to open again)
-  if podman container exists redis && [[ "$(podman container inspect redis --format '{{.ImageName}}' 2>/dev/null)" == */library/redis:* ]]; then
-    podman rm -f -t 30 redis >/dev/null && { podman volume rm b2s-redis-data >/dev/null 2>&1 || true; }
-    echo "Redis remplacé par Valkey : file des travaux et sessions repartent à vide"
-  fi
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
-  $COMPOSE up -d --force-recreate --no-deps redis
+  $COMPOSE up -d --force-recreate --no-deps valkey
   # fives-analytics before the module (it reads and writes its inventory there)
   if [ -n "$FIVES" ]; then
     [ -n "$ANALYTICS_HOST" ] || $COMPOSE up -d --force-recreate --no-deps fives-analytics
@@ -297,7 +294,7 @@ else
 Rollback:
   for s in $SERVICES; do podman tag localhost/b2s-\$s:rollback-$TS localhost/b2s-\$s:latest; done
   # The job queue is not rebuilt, but nothing works without it
-$COMPOSE up -d --no-deps redis
+$COMPOSE up -d --no-deps valkey
 $COMPOSE up -d --force-recreate --no-deps $SERVICES
 ROLLBACK
 fi

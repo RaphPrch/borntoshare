@@ -81,11 +81,11 @@ def test_a_name_the_usual_resolver_does_not_know_is_not_asked_again_at_once(monk
 
     monkeypatch.setattr(nr.socket, "getaddrinfo", unknown)
     monkeypatch.setattr(nr, "_system_misses", {})
-    assert nr._system("redis.corp.local") is None
-    assert nr._system("REDIS.corp.local") is None
-    assert calls == ["redis.corp.local"]
-    monkeypatch.setattr(nr, "_system_misses", {"redis.corp.local": 0.0})  # the delay passed
-    assert nr._system("redis.corp.local") is None
+    assert nr._system("valkey.corp.local") is None
+    assert nr._system("VALKEY.corp.local") is None
+    assert calls == ["valkey.corp.local"]
+    monkeypatch.setattr(nr, "_system_misses", {"valkey.corp.local": 0.0})  # the delay passed
+    assert nr._system("valkey.corp.local") is None
     assert len(calls) == 2
 
 
@@ -93,8 +93,8 @@ def test_a_short_name_the_usual_resolver_knows_stays_out_of_a_proposed_domain(mo
     proposed = [{"domain": "corp.local", "servers": ["10.0.0.2"], "fallback": True}]
     asked: list[str] = []
     monkeypatch.setattr(nr, "query_a", lambda name, server, timeout=3.0: asked.append(name) or "10.9.9.9")
-    monkeypatch.setattr(nr, "_system", lambda name: "10.89.0.14" if name == "redis" else None)
-    assert nr.domain_resolve("redis", proposed) is None
+    monkeypatch.setattr(nr, "_system", lambda name: "10.89.0.14" if name == "valkey" else None)
+    assert nr.domain_resolve("valkey", proposed) is None
     assert asked == []
     # A domain set by an administrator keeps its DNS first, even for a short name
-    assert nr.domain_resolve("redis", [{"domain": "corp.local", "servers": ["10.0.0.2"]}]) == ("10.9.9.9", "redis.corp.local", "10.0.0.2")
+    assert nr.domain_resolve("valkey", [{"domain": "corp.local", "servers": ["10.0.0.2"]}]) == ("10.9.9.9", "valkey.corp.local", "10.0.0.2")

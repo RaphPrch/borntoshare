@@ -3,7 +3,7 @@
 # interface (here or on the annex web server), the firewall rules it opened.
 #   make uninstall                    says what would be removed, removes nothing
 #   CONFIRM=yes make uninstall        removes it
-#   CONFIRM=yes PURGE=1 make uninstall   also the secrets, the data of Redis, the images and the system accounts
+#   CONFIRM=yes PURGE=1 make uninstall   also the secrets, the data of Valkey, the images and the system accounts
 #
 # Never removed: the databases (on the PostgreSQL server: the SQL to drop them is printed), this working copy and its .env.
 # Kept unless PURGE=1: the secrets, the key of the stored passwords (b2s_master_key) included. Without that key the
@@ -38,12 +38,12 @@ if [ "$MODE" = native ]; then
     # shellcheck disable=SC2086
     act as_root sh -c "cd /etc/systemd/system && rm -f $units && systemctl daemon-reload"
   fi
-  say "- code et environnements Python : /opt/borntoshare/app ; réglages : /etc/borntoshare/env, redis.conf"
-  act as_root rm -rf /opt/borntoshare/app /etc/borntoshare/env /etc/borntoshare/redis.conf
+  say "- code et environnements Python : /opt/borntoshare/app ; réglages : /etc/borntoshare/env, valkey.conf"
+  act as_root rm -rf /opt/borntoshare/app /etc/borntoshare/env /etc/borntoshare/valkey.conf
 else
   COMPOSE="podman-compose -f podman-compose.yml"
   [ "$MODE" = hybrid ] && COMPOSE="$COMPOSE -f podman-compose.hybrid.yml"
-  say "- conteneurs et réseaux de BornToShare (podman-compose down)$([ "$PURGE" = 1 ] && echo ", avec le volume de Redis")"
+  say "- conteneurs et réseaux de BornToShare (podman-compose down)$([ "$PURGE" = 1 ] && echo ", avec le volume de Valkey")"
   # Every profile, so that the 5S module (fives-analytics on this server included) and the wizard go too
   # shellcheck disable=SC2086
   act $COMPOSE --profile fives --profile fives-analytics-local --profile wizard down $([ "$PURGE" = 1 ] && echo -v)
@@ -99,11 +99,11 @@ fi
 # ---- worker on another server ---------------------------------------------------------------------------------------------
 if worker_remote; then
   HOST=$(env_value B2S_WORKER_HOST)
-  say "- worker du serveur $HOST (par SSH, $(env_value B2S_WORKER_SSH_USER)), et les règles du pare-feu ouvrant Redis et le core à $(env_value B2S_WORKER_IP)"
+  say "- worker du serveur $HOST (par SSH, $(env_value B2S_WORKER_SSH_USER)), et les règles du pare-feu ouvrant Valkey et le core à $(env_value B2S_WORKER_IP)"
   if [ "$DO" = 1 ]; then
     scripts/worker/push-worker.sh remove || echo "  le serveur $HOST n'a pas pu être nettoyé : y lancer install-worker.sh remove en root" >&2
     if systemctl is-active -q firewalld 2>/dev/null; then
-      for port in $(env_value B2S_CORE_PORT 8102) $(redis_port); do
+      for port in $(env_value B2S_CORE_PORT 8102) $(valkey_port); do
         act as_root firewall-cmd -q --permanent --remove-rich-rule="rule family=\"ipv4\" source address=\"$(env_value B2S_WORKER_IP)\" port port=\"$port\" protocol=\"tcp\" accept"
       done
       act as_root firewall-cmd -q --reload
@@ -114,7 +114,7 @@ fi
 # ---- purge --------------------------------------------------------------------------------------------------------------
 if [ "$PURGE" = 1 ]; then
   if [ "$MODE" = native ]; then
-    say "- secrets /etc/borntoshare/secrets, données de Redis /var/lib/borntoshare, certificats /etc/b2s/certs, compte b2s"
+    say "- secrets /etc/borntoshare/secrets, données de Valkey /var/lib/borntoshare, certificats /etc/b2s/certs, compte b2s"
     act as_root rm -rf /etc/borntoshare/secrets /var/lib/borntoshare /etc/b2s/certs
     act as_root sh -c 'id b2s >/dev/null 2>&1 && userdel b2s || true; rmdir /etc/borntoshare /opt/borntoshare /etc/b2s 2>/dev/null || true'
   else
@@ -128,7 +128,7 @@ if [ "$PURGE" = 1 ]; then
     [ -n "$images" ] && act podman rmi -f $images
   fi
 else
-  say "- conservés : les secrets (dont la clé b2s_master_key), les données de Redis, les images (PURGE=1 pour les retirer)"
+  say "- conservés : les secrets (dont la clé b2s_master_key), les données de Valkey, les images (PURGE=1 pour les retirer)"
 fi
 
 # ---- databases: never removed here ------------------------------------------------------------------------------------

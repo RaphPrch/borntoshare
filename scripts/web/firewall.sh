@@ -2,7 +2,7 @@
 # The ports of this server open to the other servers of BornToShare only (firewalld rich rules, permanent). Run as root
 # by scripts/deploy.sh. Rules of an earlier address are removed.
 #   annex web server (B2S_WEB_LOCATION=annex, B2S_WEB_IP): auth, core (and 5S);
-#   worker on another server (B2S_WORKER_LOCATION=remote, B2S_WORKER_IP): core and Redis (TLS port with B2S_REDIS_TLS=1);
+#   worker on another server (B2S_WORKER_LOCATION=remote, B2S_WORKER_IP): core and Valkey (TLS port with B2S_VALKEY_TLS=1);
 #   5S module and its Parquet lake on other servers (B2S_FIVES_IP, B2S_LAKE_IP): core.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -26,7 +26,7 @@ if fives_remote; then add "$(env_value B2S_FIVES_IP)" "$(env_value B2S_CORE_PORT
 # The Parquet lake of the module on its own server: it reads the sites from the core
 if lake_remote; then add "$(env_value B2S_LAKE_IP)" "$(env_value B2S_CORE_PORT 8102)"; fi
 if worker_remote; then
-  add "$(env_value B2S_WORKER_IP)" "$(env_value B2S_CORE_PORT 8102)" "$(redis_port)"
+  add "$(env_value B2S_WORKER_IP)" "$(env_value B2S_CORE_PORT 8102)" "$(valkey_port)"
 fi
 [ ${#allowed[@]} -gt 0 ] || exit 0
 
