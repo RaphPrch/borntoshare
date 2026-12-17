@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs BornToShare from its offline bundle, on a server WITHOUT Internet (run as root, from the unpacked bundle).
-# Nothing is downloaded: the RPM comes from repo/ beside this script; what the system provides (Python, Redis, httpd,
+# Nothing is downloaded: the RPM comes from repo/ beside this script; what the system provides (Python, Valkey, httpd,
 # Podman…) comes from the repositories already configured on the server (DVD, Satellite, local mirror). PostgreSQL is
 # never installed: the database is external, already installed and configured.
 #
@@ -75,12 +75,12 @@ fi
 PACKAGES=""
 # Valkey (the job queue and the sessions) and Python 3.14 (« python3.14 »), from the AppStream of EL 9 and EL 10 alike
 # (a kit built for 3.12 on EL 10 takes « python3 », its Python of the system)
-PY_PACKAGE="python$PYTHON"; REDIS_PACKAGE=valkey
+PY_PACKAGE="python$PYTHON"; VALKEY_PACKAGE=valkey
 if [ "${EL:-}" = 10 ]; then
   [ "$PYTHON" = 3.12 ] && PY_PACKAGE=python3
 fi
 case "$MODE" in
-  native) PACKAGES="$PY_PACKAGE $REDIS_PACKAGE httpd mod_ssl libatomic krb5-workstation samba-client policycoreutils-python-utils" ;;
+  native) PACKAGES="$PY_PACKAGE $VALKEY_PACKAGE httpd mod_ssl libatomic krb5-workstation samba-client policycoreutils-python-utils" ;;
   containers) PACKAGES="podman" ;;
   hybrid) PACKAGES="podman httpd mod_ssl policycoreutils-python-utils" ;;
 esac

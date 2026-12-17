@@ -7,7 +7,7 @@
 # native (the package holds the code, and the wheels of the offline kit when there is one): Python 3.14, the
 #   account b2s-worker, the services b2s-worker-agent, b2s-worker-jobs and b2s-worker-scans.
 # Both: /etc/borntoshare-worker (its settings and its secrets, root and the worker only), the agent in HTTPS on 8443
-# open to the server of BornToShare only (firewalld). The worker reaches Redis and the core of that server, and the
+# open to the server of BornToShare only (firewalld). The worker reaches Valkey and the core of that server, and the
 # directories and file servers (LDAP, Kerberos, SMB, WinRM): nothing else is installed.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,7 +19,7 @@ echo "== $(date -Is) install-worker ${*:-}"
 
 ETC=/etc/borntoshare-worker
 APP=/opt/borntoshare-worker
-CERTS=/etc/b2s/certs   # where the worker reads the certificate of its agent and the trust for Redis
+CERTS=/etc/b2s/certs   # where the worker reads the certificate of its agent and the trust for Valkey
 UNITS=/etc/systemd/system
 USER_NAME=b2s-worker
 CONTAINER_UID=10003    # the user of the image (capsule-runner/Containerfile)
@@ -84,7 +84,9 @@ install -m 0600 worker.env "$ETC/worker.env"
 for secret in secrets/*; do install -m 0400 "$secret" "$ETC/secrets/$(basename "$secret")"; done
 chown -R "root:$OWNER" "$ETC/secrets" "$CERTS" 2>/dev/null || chown -R "$OWNER" "$ETC/secrets" "$CERTS"
 [ "$MODE" = containers ] && chown "$OWNER" "$ETC/secrets"/* "$CERTS"
-install -m 0644 certs/trust.pem "$CERTS/redis-ca.pem"
+install -m 0644 certs/trust.pem "$CERTS/valkey-ca.pem"
+# Files of an installation of before, under the names of Redis (renamed Valkey)
+rm -f "$ETC/secrets/b2s_redis_worker" "$CERTS/redis-ca.pem"
 # The certificate of the agent: from the package (authority of the installation), or already on this server (PKI of
 # the company: AGENT_CERT and AGENT_KEY in worker.conf)
 if [ -f certs/agent.pem ]; then

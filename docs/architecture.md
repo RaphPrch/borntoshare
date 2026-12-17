@@ -5,10 +5,10 @@
 | Conteneur | Image | Port | Réseaux | Rôle |
 |---|---|---|---|---|
 | frontend-service | `b2s-frontend-service` (Node, SvelteKit adapter-node) | 3000, **publié** | app | Interface et BFF : toutes les requêtes du navigateur passent par lui |
-| auth-service | `b2s-auth-service` (Python, FastAPI) | 8000, interne | app, jobs | Connexion : comptes locaux, AD (LDAP/LDAPS), SSO Keycloak (OIDC) ; sessions dans Redis |
+| auth-service | `b2s-auth-service` (Python, FastAPI) | 8000, interne | app, jobs | Connexion : comptes locaux, AD (LDAP/LDAPS), SSO Keycloak (OIDC) ; sessions dans Valkey |
 | core-service | `b2s-core-service` (Python, FastAPI) | 8000, interne | app, data, jobs | API métier, gouvernance, audit, coffre des secrets, planificateur ; publie les travaux |
 | capsule-runner | `b2s-capsule-runner` (Python, Dramatiq + agent) | 8443 ou 8080, interne | app, jobs | Worker : exécute toutes les actions sur l'AD, les serveurs de fichiers et le DFS |
-| redis | `valkey/valkey:9.2` (Valkey) | 6379, interne | jobs | File des travaux (base 2) et sessions (base 1), persistée (AOF) |
+| valkey | `valkey/valkey:9.2` (Valkey) | 6379, interne | jobs | File des travaux (base 2) et sessions (base 1), persistée (AOF) |
 | wizard-ui | sur l'hôte, jamais en conteneur (Python, FastAPI) | 8080, **publié** le temps de l'installation | — | Crée les bases et les comptes (application, audit, module 5S), applique les paquets SQL, crée le premier administrateur, enregistre la licence |
 | fives-service | `b2s-fives-service` (Python, FastAPI) | 8000, interne | app, data | Module 5S (sous licence, profil `fives`) : API `/modules/fives/*` derrière le BFF |
 | fives-scanner | `b2s-fives-scanner` (Python) | aucun | app, data | Module 5S : parcourt les dossiers sur leurs serveurs Windows (WinRM), déplace doublons et archives |
@@ -35,7 +35,7 @@ flowchart TB
       wizard[wizard-ui :8080]
     end
     subgraph jobs[b2s-jobs · interne]
-      redis[(redis :6379)]
+      valkey[(valkey :6379)]
     end
     subgraph data[b2s-data · interne]
     end
@@ -43,7 +43,7 @@ flowchart TB
   browser([Navigateurs]) -- 3000 --> front
   admin([Poste d'installation]) -. 8080 le temps du wizard .-> wizard
   front --> auth & core
-  core & auth & worker --> redis
+  core & auth & worker --> valkey
   worker --> core
   core --> worker
   core & wizard --> postgres[(PostgreSQL :5432)]
@@ -53,7 +53,7 @@ flowchart TB
 ```
 
 - `b2s-app` : réseau des services ; c'est par lui que les conteneurs sortent vers l'extérieur (PostgreSQL, AD, Keycloak).
-- `b2s-jobs` (interne, sans sortie) : Redis n'est joignable que par auth-service, core-service et capsule-runner.
+- `b2s-jobs` (interne, sans sortie) : Valkey n'est joignable que par auth-service, core-service et capsule-runner.
 - `b2s-data` (interne) : réservé aux échanges avec une base hébergée dans un conteneur sur le même hôte.
 
 ## Flux entre conteneurs
@@ -63,9 +63,9 @@ flowchart TB
 | Navigateur | frontend-service | 3000 (HTTPS via le proxy) | Pages, `/api/*` du BFF | Cookie de session signé |
 | frontend-service | auth-service | 8000 | Connexion, session, SSO | Jeton interne |
 | frontend-service | core-service | 8000 `/api` | Toutes les routes métier | Jeton de l'interface (`B2S_TOKEN_FRONTEND`) + identité signée de l'utilisateur |
-| core-service | Redis | 6379 base 2 | Publication des travaux (Dramatiq) | Mot de passe Redis |
-| auth-service | Redis | 6379 base 1 | Sessions | Mot de passe Redis |
-| capsule-runner | Redis | 6379 base 2 | Lecture des travaux | Mot de passe Redis |
+| core-service | Valkey | 6379 base 2 | Publication des travaux (Dramatiq) | Mot de passe Valkey |
+| auth-service | Valkey | 6379 base 1 | Sessions | Mot de passe Valkey |
+| capsule-runner | Valkey | 6379 base 2 | Lecture des travaux | Mot de passe Valkey |
 | capsule-runner | core-service | 8000 `/api/internal/*` | Début et fin de travail, résolution d'un secret, DNS des domaines | Jeton du worker (`B2S_TOKEN_CAPSULE`), limité à ses routes |
 | core-service | capsule-runner | 8443 (HTTPS) ou 8080 | Agent : santé du worker | Preuve dérivée de `INTERNAL_TOKEN` |
 | core-service, wizard-ui | PostgreSQL | 5432 | Données et audit | Compte SQL de l'application |
@@ -110,7 +110,7 @@ flowchart LR
   (`provisioning_jobs`), planifications (`infra_schedules`), secrets chiffrés (`secret_items`), alertes.
 - `borntoshare_logging` : `audit_event`, chaîné par hachage (`hash_prev`, `hash_current`) ; une ligne ne se
   réécrit jamais.
-- Redis : file des travaux et sessions ; un redémarrage ne perd ni l'une ni les autres (AOF).
+- Valkey : file des travaux et sessions ; un redémarrage ne perd ni l'une ni les autres (AOF).
 
 - `b2s_fives` (module 5S) : file des parcours, réglages, quarantaine ; l'inventaire (fichiers, empreintes,
   historiques) est dans DuckDB, tenu par fives-analytics.
@@ -126,8 +126,8 @@ partager un même serveur.
 
 | Composant | Où | Comment |
 |---|---|---|
-| Authentification, core, Redis | ce serveur, ou un **autre serveur** que celui du wizard | toujours ensemble ; sur un autre serveur, le wizard (sur un poste de pilotage) prépare l'installation, l'y envoie par SSH et l'y déploie (`scripts/remote/push-install.sh`) : ce serveur est ensuite autonome (sauvegardes, mises à jour), le poste ne garde que `.env` et la clé du déploiement |
-| Worker | ce serveur, ou un **autre serveur** (près des contrôleurs de domaine et des serveurs de fichiers) | installé par SSH dans le même mode (conteneur Podman, ou Python et systemd) ; il joint ici le core (8102) et Redis (6380 en TLS, ou 6379), ouverts à son adresse seulement, avec un compte Redis limité à la file des travaux ; ce serveur joint son agent en HTTPS (8443). Il ne reçoit ni la clé maître, ni les mots de passe des bases |
+| Authentification, core, Valkey | ce serveur, ou un **autre serveur** que celui du wizard | toujours ensemble ; sur un autre serveur, le wizard (sur un poste de pilotage) prépare l'installation, l'y envoie par SSH et l'y déploie (`scripts/remote/push-install.sh`) : ce serveur est ensuite autonome (sauvegardes, mises à jour), le poste ne garde que `.env` et la clé du déploiement |
+| Worker | ce serveur, ou un **autre serveur** (près des contrôleurs de domaine et des serveurs de fichiers) | installé par SSH dans le même mode (conteneur Podman, ou Python et systemd) ; il joint ici le core (8102) et Valkey (6380 en TLS, ou 6379), ouverts à son adresse seulement, avec un compte Valkey limité à la file des travaux ; ce serveur joint son agent en HTTPS (8443). Il ne reçoit ni la clé maître, ni les mots de passe des bases |
 | Interface web | ce serveur, ou un **serveur web annexe** (hybride, sans conteneur) | installée par SSH ou par un paquet à copier ; les ports de l'authentification, du core et du 5S (8101, 8102, 8105) sont publiés ici et ouverts à l'adresse de l'annexe seulement |
 | Bases PostgreSQL | un serveur à part, ou ce serveur | un autre serveur par son nom ou son adresse ; ce serveur par `host.containers.internal` en conteneurs et en hybride (ni `localhost` ni son adresse ne le joignent depuis un conteneur Podman sans root) |
 | Module 5S (API, scanner, et l'inventaire quand il n'a pas son serveur) | avec le core, ou un **autre serveur** | ensemble, installés par SSH dans le même mode (`scripts/fives/`) ; ses paquets SQL joués depuis le serveur BornToShare ; il joint le core (8102, ouvert à son adresse) et la base ; son API (8105) est ouverte au serveur BornToShare et à l'annexe seulement ; il ne reçoit que ses secrets (son compte SQL, le jeton de son inventaire, son jeton de service) |
@@ -148,7 +148,7 @@ donne leur adresse IP.
 ```mermaid
 flowchart LR
   users([Navigateurs]) -- 443 --> web[Serveur annexe<br/>httpd + interface]
-  web -- 8101, 8102, 8105 --> app[Ce serveur<br/>auth, core, Redis, worker, 5S]
+  web -- 8101, 8102, 8105 --> app[Ce serveur<br/>auth, core, Valkey, worker, 5S]
   app -- 5432 --> db[(Serveur de la base<br/>PostgreSQL + inventaire 5S)]
   app -- 8460 HTTPS --> db
 ```
@@ -161,7 +161,7 @@ Une action sur l'AD ou un serveur suit toujours le même chemin :
 sequenceDiagram
   participant UI as Interface
   participant C as core-service
-  participant R as Redis
+  participant R as Valkey
   participant W as capsule-runner
   participant X as AD / serveur
   UI->>C: action (ex. valider une demande)

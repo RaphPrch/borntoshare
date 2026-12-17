@@ -3,7 +3,7 @@
 ## Principes
 
 - **Une seule entrée publique** : frontend-service (3000, derrière un proxy HTTPS). auth-service, core-service,
-  le worker et Redis ne sont joignables que sur les réseaux Podman ; Redis est sur un réseau interne sans sortie.
+  le worker et Valkey ne sont joignables que sur les réseaux Podman ; Valkey est sur un réseau interne sans sortie.
 - **Le worker est le seul à agir** sur l'AD et les serveurs de fichiers. core-service décide, trace et publie
   un travail ; il ne détient jamais de session LDAP ou SMB.
 - **Moindre privilège** : chaque capacité a son compte (lecture de l'annuaire, connexion des utilisateurs,
@@ -17,12 +17,12 @@
 |---|---|---|---|
 | Jeton de chaque service (`B2S_TOKEN_FRONTEND`, `_AUTH`, `_CAPSULE`, `_FIVES`) | Appels vers core-service | En-tête `X-Service-Token` : core-service reconnaît son appelant à son jeton, jamais à un nom déclaré, et lui fixe ses droits (routes, portées) | Créés par `make deploy` dans `.env` ; le worker et le module 5S n'atteignent que leurs routes (`SERVICE_PATH_FORBIDDEN` sinon) ; l'interface n'est jamais un « service interne » |
 | `INTERNAL_TOKEN` | Appels vers auth-service, le worker et le module 5S | En-tête `X-Internal-Token` | Comparaison à temps constant ; n'ouvre plus core-service une fois les jetons par service en place ; jamais exposé au navigateur |
-| Cookie `b2s_session` | Navigateur ↔ frontend | Session de l'utilisateur, stockée dans Redis (base 1) | `HttpOnly`, `Secure` en HTTPS, `SameSite=Lax` ; durées réglables (Réglages › Sessions utilisateur) ; révocable |
+| Cookie `b2s_session` | Navigateur ↔ frontend | Session de l'utilisateur, stockée dans Valkey (base 1) | `HttpOnly`, `Secure` en HTTPS, `SameSite=Lax` ; durées réglables (Réglages › Sessions utilisateur) ; révocable |
 | Cookie `b2s_principal` | Navigateur ↔ frontend | Identité et rôles de l'utilisateur, signés par `PRINCIPAL_SIGNING_KEY` | Signature vérifiée à chaque requête ; durée de 60 s : un changement de droits ou une révocation s'applique en une minute |
 | Identité de l'utilisateur | frontend, auth-service → core (relayée par le module 5S) | Assertion signée `X-B2S-Actor` (identité, rôles, nom, audience « core », 60 s), par `PRINCIPAL_SIGNING_KEY` | core-service ne croit qu'elle : les en-têtes `X-Identity-Id` / `X-Roles` reçus sont remplacés par ses valeurs ; le worker et le module 5S n'ont pas la clé et ne peuvent se faire passer pour personne ; le navigateur ne peut rien poser (le BFF les retire) |
 | Clé `b2s_master_key` | core-service | Chiffre les mots de passe stockés (AES-256-GCM, la référence du secret comme donnée associée) | Secret podman (fichier 0400 dans core-service seul, ni dans `.env` ni dans l'environnement) ; jamais en base ; à sauvegarder à part |
 | Identifiants d'agent | core → worker | Vérification de la santé du worker | HTTPS avec `certs/agent.crt` et `agent.key` ; autorité privée `certs/agent-ca.pem` |
-| Mot de passe Redis | auth, core, worker | Accès à la file et aux sessions | Secret podman `b2s_redis` ; réseau `b2s-jobs` interne |
+| Mot de passe Valkey | auth, core, worker | Accès à la file et aux sessions | Secret podman `b2s_valkey` ; réseau `b2s-jobs` interne |
 | Comptes SQL | core, module 5S, `make deploy` | Un compte par usage : `b2s_core` et `b2s_fives` lisent et écrivent leurs bases seulement (aucun changement de schéma), `b2s_migrate` change le schéma (déploiement, sauvegarde) | Mots de passe générés par le wizard, secrets podman ; le compte d'installation PostgreSQL (b2s_admin, CREATEDB CREATEROLE) ne sert qu'au wizard, jamais enregistré |
 
 Une installation d'avant ces jetons garde le jeton partagé et les en-têtes d'identité jusqu'à `make deploy` (Santé ›
@@ -103,8 +103,8 @@ politique de la distribution (`targeted`), au moment où il en a besoin. Ces ré
 | Interface publiée par httpd (ce serveur ou l'annexe) | booléen `httpd_can_network_connect` à `on` | `install-web.sh` | httpd transmet les requêtes au service Node.js de l'interface sur `127.0.0.1:3000` |
 | idem, port HTTPS autre que 443 | port ajouté à `http_port_t` | `install-web.sh` | httpd ne peut écouter que sur les ports de ce type |
 | idem, avec certificat | `restorecon` du certificat et de sa clé | `install-web.sh` | httpd ne lit que les fichiers de type certificat (`cert_t`) : un fichier copié depuis un autre dossier garde un mauvais type |
-| Sans conteneur : serveur BornToShare | `/var/lib/borntoshare/redis(/.*)?` en `redis_var_lib_t`, puis `restorecon` | `install-services.sh` | `valkey-server` tourne confiné (`redis_t`) : ils n'écrivent que dans les dossiers de ce type (persistance) |
-| idem, worker sur un autre serveur, Redis en TLS | port TLS (6380 par défaut) ajouté à `redis_port_t` | `install-services.sh` | Redis confiné n'écoute que sur les ports de ce type (6379 l'est déjà) |
+| Sans conteneur : serveur BornToShare | `/var/lib/borntoshare/valkey(/.*)?` en `redis_var_lib_t`, puis `restorecon` | `install-services.sh` | `valkey-server` tourne confiné (`redis_t`, type de la politique du système) : il n'écrit que dans les dossiers de ce type (persistance) |
+| idem, worker sur un autre serveur, Valkey en TLS | port TLS (6380 par défaut) ajouté à `redis_port_t` | `install-services.sh` | Valkey confiné n'écoute que sur les ports de ce type (6379 l'est déjà) |
 | Compte de déploiement des autres serveurs | `restorecon -R ~/.ssh` | l'installateur (`ssh-setup.sh`) | sshd ne lit `authorized_keys` que s'il a le bon type |
 | Worker en conteneur sur un autre serveur | volumes montés en `:Z` | `install-worker.sh` | seul le conteneur du worker lit ses secrets et ses certificats |
 
@@ -119,9 +119,9 @@ gardent l'étiquetage de Podman (`container_t`).
 getenforce                                            # Enforcing
 sudo ausearch -m AVC,USER_AVC -ts today | tail        # aucun refus (« denied ») lié à BornToShare
 getsebool httpd_can_network_connect                   # on, là où httpd publie l'interface
-sudo semanage fcontext -l | grep borntoshare          # /var/lib/borntoshare/redis(/.*)? … redis_var_lib_t
-sudo semanage port -l | grep -E '^(redis|http)_port_t'
-ls -Zd /var/lib/borntoshare/redis                      # … redis_var_lib_t …
+sudo semanage fcontext -l | grep borntoshare          # /var/lib/borntoshare/valkey(/.*)? … redis_var_lib_t
+sudo semanage port -l | grep -E '^(valkey|http)_port_t'
+ls -Zd /var/lib/borntoshare/valkey                      # … redis_var_lib_t …
 ```
 
 Un refus s'explique avec `sudo ausearch -m AVC -ts recent | audit2why`. Ne pas le contourner par
@@ -131,7 +131,7 @@ BornToShare.
 **Retirer ces réglages**, après `make uninstall` (ils ne gênent rien s'ils restent) :
 
 ```bash
-sudo semanage fcontext -d '/var/lib/borntoshare/redis(/.*)?'
+sudo semanage fcontext -d '/var/lib/borntoshare/valkey(/.*)?'
 sudo semanage port -d -t redis_port_t -p tcp 6380     # seulement si BornToShare l'avait ajouté
 sudo setsebool -P httpd_can_network_connect off       # seulement si aucune autre application ne s'en sert
 ```

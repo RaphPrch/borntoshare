@@ -329,11 +329,11 @@ def _core_side_checks() -> list[dict[str, Any]]:
 
     started = time.monotonic()
     try:
-        from redis import Redis
+        from valkey import Valkey
 
-        Redis.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=3, socket_connect_timeout=3).ping()
+        Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=3, socket_connect_timeout=3).ping()
         latency = int((time.monotonic() - started) * 1000)
-        out.append({"component": "job_queue", "label": "Job queue", "category": "queue", "status": "healthy", "latency_ms": latency, "message": "Redis answers"})
+        out.append({"component": "job_queue", "label": "Job queue", "category": "queue", "status": "healthy", "latency_ms": latency, "message": "Valkey answers"})
     except Exception as exc:
         out.append({"component": "job_queue", "label": "Job queue", "category": "queue", "status": "down", "latency_ms": None, "message": str(exc)[:250]})
     return out

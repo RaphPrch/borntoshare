@@ -96,7 +96,7 @@ def query_a(name: str, server: str, timeout: float = 3.0) -> str | None:
 
 
 # Names the usual resolver did not know, kept a while: its answer can take 5 s (a DNS of the host that never answers
-# for the domain), paid by every health check of redis or a file server once a directory proposed its domain
+# for the domain), paid by every health check of valkey or a file server once a directory proposed its domain
 _SYSTEM_MISS_SECONDS = 600
 _system_misses: dict[str, float] = {}
 
@@ -124,7 +124,7 @@ def domain_resolve(host: str, dns_map: list[dict[str, Any]] | None = None) -> tu
         # A short name (FILER01) is tried in each domain; a full name only in its own
         candidates = [f"{name}.{domain}"] if "." not in name else [name] if lowered == domain or lowered.endswith("." + domain) else []
         if entry.get("fallback") and "." not in name and _system(name):
-            # Proposed by a directory: the usual resolver goes first, for the short name too (redis, core-service:
+            # Proposed by a directory: the usual resolver goes first, for the short name too (valkey, core-service:
             # names of the containers, never sent to the domain)
             return None
         for candidate in candidates:

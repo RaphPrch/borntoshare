@@ -14,7 +14,7 @@ const state = {
   annexCheck: null, networkCheck: null,
   // The worker: on this server, or on another one (« Vérifier le serveur du worker »), and the source of its certificates
   worker: "local", workerCheck: null, tlsSource: "ca",
-  // Authentication, core and Redis: here, or on another server that this one installs over SSH
+  // Authentication, core and Valkey: here, or on another server that this one installs over SSH
   core: "local", coreCheck: null,
   // The 5S module: with the core, or on another server
   fivesServer: "local", fivesCheck: null,
@@ -186,7 +186,7 @@ function valid(id) {
 }
 
 /* ---------- Memory and processors of a server, for what it carries ---------- */
-// MB of memory and processors: [minimum, advised]; memory below the minimum is a warning only (the installation goes on). This server: auth, core, Redis (and the interface, the worker, the
+// MB of memory and processors: [minimum, advised]; memory below the minimum is a warning only (the installation goes on). This server: auth, core, Valkey (and the interface, the worker, the
 // 5S module when they stay here); the annex: httpd and Node.js; the worker server: the worker alone
 function sizing(role) {
   if (role === "annex") return { mem: [512, 1024], cpus: [1, 1] };
@@ -292,7 +292,7 @@ function prereqs() {
     } else {
       add("Python 3.14", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
     }
-    add("Valkey", "file des travaux et sessions (valkey-server)", h.redis || "absent : dnf install valkey", h.redis ? "ok" : "bad");
+    add("Valkey", "file des travaux et sessions (valkey-server)", h.valkey || "absent : dnf install valkey", h.valkey ? "ok" : "bad");
     if (!(kit && kit.web)) add("npm", "construit l’interface sur ce serveur", h.npm || "absent : dnf module install nodejs:26", h.npm ? "ok" : "bad");
     add("Droits root", "le déploiement crée le compte de service et les services système", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "à donner au déploiement", sudo ? "ok" : "warn");
   }
@@ -426,7 +426,7 @@ function workerPrereqs(add) {
   add("Port 8443 (worker)", "l’agent du worker, que ce serveur surveille", w.port_8443 === "free" ? "libre" : "déjà pris (une installation précédente du worker est remplacée)", w.port_8443 === "free" ? "ok" : "warn");
   add("firewalld (worker)", "ouvre le port de l’agent à ce serveur seulement", w.firewalld, w.firewalld === "active" ? "ok" : "warn");
 }
-const PKI_FIELDS = () => ["k_ca", "k_agent_cert", "k_agent_key"].concat($("k_tls").checked ? ["k_redis_cert", "k_redis_key"] : []);
+const PKI_FIELDS = () => ["k_ca", "k_agent_cert", "k_agent_key"].concat($("k_tls").checked ? ["k_valkey_cert", "k_valkey_key"] : []);
 function workerNetwork() {
   if (state.tlsSource === "pki" && !PKI_FIELDS().map((f) => mark(f, PATH.test(val(f)))).every(Boolean)) return false;
   return !state.workerApiCheck || !!state.workerApiCheck.api;
@@ -439,9 +439,9 @@ function refreshWorkerNetwork() {
   $("n_fw").hidden = !annex();
   if (!annex()) $("n_list").hidden = true;
   if (!remoteWorker()) return;
-  const redis = $("k_tls").checked ? "6380 (TLS)" : "6379";
+  const valkey = $("k_tls").checked ? "6380 (TLS)" : "6379";
   $("k_name").textContent = val("k_host");
-  $("k_flow").textContent = `Le worker joint ici le core (${val("n_core")}) et Redis (${redis}), ouverts à ${val("k_ip")} seulement ; ce serveur joint son agent en HTTPS sur 8443, ouvert à ce serveur seulement.`;
+  $("k_flow").textContent = `Le worker joint ici le core (${val("n_core")}) et Valkey (${valkey}), ouverts à ${val("k_ip")} seulement ; ce serveur joint son agent en HTTPS sur 8443, ouvert à ce serveur seulement.`;
   $$("[data-tls-source]").forEach((b) => b.classList.toggle("is-on", b.dataset.tlsSource === state.tlsSource));
   $$("[data-tls-for]").forEach((el) => (el.hidden = el.dataset.tlsFor !== state.tlsSource));
   $$("[data-if-tls]").forEach((el) => (el.hidden = !$("k_tls").checked));
@@ -852,8 +852,8 @@ function corePlan() {
 function workerPlan() {
   if (!remoteWorker()) return { location: "local" };
   return { location: "remote", host: val("k_host"), ip: val("k_ip"), ssh_user: val("k_user"), api_host: val("n_api"),
-    redis_tls: $("k_tls").checked, tls_source: state.tlsSource, ca_file: val("k_ca"), agent_cert: val("k_agent_cert"), agent_key: val("k_agent_key"),
-    redis_cert: val("k_redis_cert"), redis_key: val("k_redis_key") };
+    valkey_tls: $("k_tls").checked, tls_source: state.tlsSource, ca_file: val("k_ca"), agent_cert: val("k_agent_cert"), agent_key: val("k_agent_key"),
+    valkey_cert: val("k_valkey_cert"), valkey_key: val("k_valkey_key") };
 }
 function deployPlan() {
   if (state.mode === "containers") return { mode: "containers", web: { origin: val("c_origin"), published_port: Number($("c_port").value) }, worker: workerPlan(), core: corePlan(), fives_server: fivesServerPlan() };
@@ -896,15 +896,15 @@ function originOf() {
 }));
 function refreshReady() {
   const p = plan();
-  const services = (remoteWorker() ? "auth, core, Redis" : "auth, core, worker, Redis") + (p.fives ? ", 5S" : "");
-  const here = state.mode === "containers" ? `Podman : ${services}, interface` : state.mode === "hybrid" ? `Podman : ${services}` : `systemd : ${services} (Redis du système)`;
+  const services = (remoteWorker() ? "auth, core, Valkey" : "auth, core, worker, Valkey") + (p.fives ? ", 5S" : "");
+  const here = state.mode === "containers" ? `Podman : ${services}, interface` : state.mode === "hybrid" ? `Podman : ${services}` : `systemd : ${services} (Valkey du système)`;
   const ports = [val("n_auth"), val("n_core")].concat(p.fives ? [val("n_fives")] : []).join(", ");
   const card = (title, host, rows) => `<div class="card"><div class="card__h"><span>${title}</span><span class="mono">${escape(host)}</span></div>${rows.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const hereRows = [["Services", escape(here)]];
   if (state.mode === "containers") hereRows.push(["Interface", `publiée sur :${escape($("c_port").value)}`]);
   else if (!annex()) hereRows.push(["Interface", `Node.js + httpd :${escape($("h_port").value)}`]);
   else hereRows.push(["Ports ouverts", `${escape(ports)} (à ${escape(val("n_ip"))} seulement)`]);
-  if (remoteWorker()) hereRows.push(["Pour le worker", `core ${escape(val("n_core"))}, Redis ${$("k_tls").checked ? "6380 en TLS" : "6379"} (à ${escape(val("k_ip"))} seulement)`]);
+  if (remoteWorker()) hereRows.push(["Pour le worker", `core ${escape(val("n_core"))}, Valkey ${$("k_tls").checked ? "6380 en TLS" : "6379"} (à ${escape(val("k_ip"))} seulement)`]);
   $("r_cards").innerHTML =
     card(coreRemote() ? "Serveur BornToShare" : "Ce serveur", coreRemote() ? val("r_host") : state.host.host || "", hereRows)
     + (fivesRemote() ? card("Serveur du module 5S", val("v_host"), [["Module 5S", workerMode() === "native" ? "services b2s-fives, -scanner, -analytics" : "Podman : fives-service, fives-scanner, fives-analytics"],
@@ -1073,9 +1073,9 @@ function followDeploy() {
     // The addresses of an earlier installation, shown under their field
     if (val("n_ip")) $("n_addr").textContent = `→ ${val("n_ip")}`;
     if (val("k_ip")) $("k_addr").textContent = `→ ${val("k_ip")}`;
-    $("k_tls").checked = wk.redis_tls !== false; state.tlsSource = wk.tls_source === "pki" ? "pki" : "ca";
+    $("k_tls").checked = wk.valkey_tls !== false; state.tlsSource = wk.tls_source === "pki" ? "pki" : "ca";
     $("k_ca").value = wk.ca_file || ""; $("k_agent_cert").value = wk.agent_cert || ""; $("k_agent_key").value = wk.agent_key || "";
-    $("k_redis_cert").value = wk.redis_cert || ""; $("k_redis_key").value = wk.redis_key || "";
+    $("k_valkey_cert").value = wk.valkey_cert || ""; $("k_valkey_key").value = wk.valkey_key || "";
     state.web = web.location === "annex" ? "annex" : "local";
     state.push = net.push === "bundle" ? "bundle" : "ssh";
     state.host = d.host || {};

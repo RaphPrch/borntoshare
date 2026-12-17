@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from app.services.session_store import RedisSessionStore, get_session_store
+from app.services.session_store import ValkeySessionStore, get_session_store
 
 router = APIRouter(tags=["health"])
 
@@ -14,10 +14,10 @@ def health_live():
 
 @router.get("/health")
 def health():
-    """Container healthcheck: answers 503 when the session store (Redis) cannot be reached."""
+    """Container healthcheck: answers 503 when the session store (Valkey) cannot be reached."""
     checks: dict[str, str] = {}
     store = get_session_store()
-    if isinstance(store, RedisSessionStore):
+    if isinstance(store, ValkeySessionStore):
         try:
             store.ping()
             checks["sessions"] = "ok"

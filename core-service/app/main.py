@@ -214,9 +214,9 @@ def health_live():
 def health():
     """Container healthcheck: answers 503 when the database or the job queue cannot be reached."""
     from fastapi.responses import JSONResponse
-    from redis import Redis
-    from redis.backoff import NoBackoff
-    from redis.retry import Retry
+    from valkey import Valkey
+    from valkey.backoff import NoBackoff
+    from valkey.retry import Retry
     from sqlalchemy import text
 
     checks: dict[str, str] = {}
@@ -230,7 +230,7 @@ def health():
     except Exception as exc:
         checks["database"] = str(getattr(exc, "orig", exc))[:200]
     try:
-        Redis.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
+        Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
         checks["job_queue"] = "ok"
     except Exception as exc:
         checks["job_queue"] = str(exc)[:200]

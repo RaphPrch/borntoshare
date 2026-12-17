@@ -1,13 +1,13 @@
-# Worker on another server with Redis in TLS (B2S_REDIS_TLS=1), added by scripts/deploy.sh after
-# podman-compose.worker.yml: the certificate of Redis, signed by the authority of this installation (scripts/worker/certs.sh)
+# Worker on another server with Valkey in TLS (B2S_VALKEY_TLS=1), added by scripts/deploy.sh after
+# podman-compose.worker.yml: the certificate of Valkey, signed by the authority of this installation (scripts/worker/certs.sh)
 services:
-  redis:
+  valkey:
     secrets:
-      - {source: b2s_redis_tls_cert, uid: "999", gid: "999", mode: "0400"}
-      - {source: b2s_redis_tls_key, uid: "999", gid: "999", mode: "0400"}
-      - {source: b2s_redis_tls_ca, uid: "999", gid: "999", mode: "0400"}
+      - {source: b2s_valkey_tls_cert, uid: "999", gid: "999", mode: "0400"}
+      - {source: b2s_valkey_tls_key, uid: "999", gid: "999", mode: "0400"}
+      - {source: b2s_valkey_tls_ca, uid: "999", gid: "999", mode: "0400"}
 
 secrets:
-  b2s_redis_tls_cert: {external: true}
-  b2s_redis_tls_key: {external: true}
-  b2s_redis_tls_ca: {external: true}
+  b2s_valkey_tls_cert: {external: true}
+  b2s_valkey_tls_key: {external: true}
+  b2s_valkey_tls_ca: {external: true}

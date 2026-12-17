@@ -34,7 +34,7 @@ report() {
 
 | Composant | Serveur | Comment |
 |---|---|---|
-| Authentification, core, Redis | $HERE | $( [ "$MODE" = native ] && echo "services systemd b2s-auth, b2s-core, b2s-redis" || echo "conteneurs auth-service, core-service, redis") |
+| Authentification, core, Valkey | $HERE | $( [ "$MODE" = native ] && echo "services systemd b2s-auth, b2s-core, b2s-valkey" || echo "conteneurs auth-service, core-service, valkey") |
 | Worker | $( [ -n "$WORKER_REMOTE" ] && v B2S_WORKER_HOST || echo "$HERE") | $( if [ -n "$WORKER_REMOTE" ]; then [ "$MODE" = native ] && echo "services b2s-worker-agent, -jobs, -scans, installés par SSH (compte $(v B2S_WORKER_SSH_USER))" || echo "service b2s-worker (Podman), installé par SSH (compte $(v B2S_WORKER_SSH_USER))"; else [ "$MODE" = native ] && echo "services b2s-agent, b2s-jobs, b2s-scans" || echo "conteneur capsule-runner"; fi ) |
 | Interface web | $( [ "$WEB" = annex ] && v B2S_WEB_HOST || echo "$HERE") | $( [ "$WEB" = containers ] && echo "conteneur frontend-service, port $(v FRONTEND_PUBLISHED_PORT 3000)" || echo "service b2s-web derrière httpd ($(v B2S_WEB_SERVER_NAME))$( [ "$WEB" = annex ] && echo ", installé par SSH (compte $(v B2S_WEB_SSH_USER))")") |
 | Bases PostgreSQL | $(v DB_HOST):$(v DB_PORT 5432) | $(v DB_NAME borntoshare), $(v LOGGING_DB_NAME borntoshare_logging)$( [ -n "$FIVES" ] && echo ", $(v FIVES_DB_NAME b2s_fives)") |
@@ -55,7 +55,7 @@ EOF
   fi
   if [ -n "$WORKER_REMOTE" ]; then
     echo "| $HERE | $(v B2S_CORE_PORT 8102) | $(v B2S_WORKER_IP) (worker) | le worker appelle le core |"
-    echo "| $HERE | $(redis_port) | $(v B2S_WORKER_IP) (worker) | la file des travaux$( [ "$(v B2S_REDIS_TLS 0)" = 1 ] && echo " (TLS)"), compte Redis b2s_worker |"
+    echo "| $HERE | $(valkey_port) | $(v B2S_WORKER_IP) (worker) | la file des travaux$( [ "$(v B2S_VALKEY_TLS 0)" = 1 ] && echo " (TLS)"), compte Valkey b2s_worker |"
     echo "| $(v B2S_WORKER_HOST) | 8443 | $HERE | l'agent du worker (HTTPS), surveillé par le core |"
   fi
   if [ -n "$FIVES" ] && [ -n "$(v B2S_ANALYTICS_HOST)" ]; then
@@ -92,7 +92,7 @@ serveur ($( [ "$MODE" = native ] && echo "/etc/borntoshare/secrets, 0400" || ech
 
 | | |
 |---|---|
-| Certificats (Redis, agent du worker) | $( [ -n "$WORKER_REMOTE" ] && { [ "$(v B2S_TLS_SOURCE ca)" = pki ] && echo "PKI de l'entreprise ($(v B2S_TLS_CA_FILE))" || echo "autorité de l'installation (analytics-certs/ca.pem)"; } || echo "sans objet (worker sur ce serveur)") |
+| Certificats (Valkey, agent du worker) | $( [ -n "$WORKER_REMOTE" ] && { [ "$(v B2S_TLS_SOURCE ca)" = pki ] && echo "PKI de l'entreprise ($(v B2S_TLS_CA_FILE))" || echo "autorité de l'installation (analytics-certs/ca.pem)"; } || echo "sans objet (worker sur ce serveur)") |
 | Interface | $( [ -n "$(v B2S_WEB_CERT)" ] && echo "HTTPS, $(v B2S_WEB_CERT)" || echo "HTTP (HTTPS : docs/installation.md, « Passer l'interface en HTTPS »)") |
 | SELinux | $(getenforce 2>/dev/null || echo "?") ; réglages de BornToShare : docs/securite.md, « SELinux » |
 

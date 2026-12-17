@@ -1,5 +1,5 @@
 """One version per Python library in the whole product: a library pinned in several services (fastapi, pydantic,
-redis…) has the same version in each, so that the services, the offline kit (one set of wheels) and the images agree.
+valkey…) has the same version in each, so that the services, the offline kit (one set of wheels) and the images agree.
 Dependabot bumps them together (.github/dependabot.yml, one group for every Python directory)."""
 from __future__ import annotations
 

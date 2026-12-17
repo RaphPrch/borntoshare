@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the offline bundle of BornToShare, on a machine WITH Internet and Podman (the CI: .github/workflows/
 # offline-bundle.yml). The server that installs it needs no Internet: only the repositories of its distribution (DVD,
-# Satellite, local mirror) for what the system provides (Python, Redis, httpd, Podman…). PostgreSQL is never in it.
+# Satellite, local mirror) for what the system provides (Python, Valkey, httpd, Podman…). PostgreSQL is never in it.
 #
 #   packaging/offline/build-kit.sh [--images] [--sign KEY_ID]
 #     B2S_VERSION=1.2.0 B2S_RELEASE=1   the version of the RPM (default: the tag vX.Y.Z or vX.Y.Z-beta.N of HEAD, else 0.<date>.<time UTC>,
@@ -18,7 +18,7 @@
 #   3. offline/web: the interface out of its image (scripts/images.sh: the one build of the interface, shared with
 #      --images); offline/node: the Node.js runtime that serves it
 #   4. the RPM (packaging/rpm/borntoshare.spec), signed with --sign
-#   5. --images: the images of every service and Redis (scripts/images.sh, as make deploy builds them), one archive
+#   5. --images: the images of every service and Valkey (scripts/images.sh, as make deploy builds them), one archive
 #   6. the bundle: dist/borntoshare-<version>-el<N>-x86_64-offline[-images].tar.gz = repo/ (RPM + repodata),
 #      images/ (with --images), install.sh, SHA256SUMS (+ SHA256SUMS.asc and the public key with --sign)
 set -euo pipefail

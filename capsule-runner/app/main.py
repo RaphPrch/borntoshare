@@ -87,13 +87,13 @@ def _dramatiq_processes() -> int:
 
 
 def _broker_state() -> dict:
-    from redis import Redis
+    from valkey import Valkey
 
     from b2s_common.job_contracts import QUEUE_ACL, QUEUE_IDENTITY, QUEUE_PROBES, QUEUE_PROVISIONING
 
     started = time.monotonic()
     try:
-        client = Redis.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=3, socket_connect_timeout=3)
+        client = Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=3, socket_connect_timeout=3)
         client.ping()
         latency = int((time.monotonic() - started) * 1000)
         # Dramatiq keeps the waiting messages of a queue in the list "dramatiq:<queue>"
@@ -112,13 +112,13 @@ def health_live():
 @app.get("/health")
 def health():
     """Container healthcheck: answers 503 when no Dramatiq process runs or the job queue cannot be reached."""
-    from redis import Redis
-    from redis.backoff import NoBackoff
-    from redis.retry import Retry
+    from valkey import Valkey
+    from valkey.backoff import NoBackoff
+    from valkey.retry import Retry
 
     checks: dict[str, str] = {"workers": "ok" if _dramatiq_processes() else "no Dramatiq process"}
     try:
-        Redis.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
+        Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
         checks["job_queue"] = "ok"
     except Exception as exc:
         checks["job_queue"] = str(exc)[:200]

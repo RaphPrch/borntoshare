@@ -5,7 +5,7 @@ Three ways to install, each checked here and turned into .env lines (read by scr
 - containers  every service and the web interface in Podman on this host (the web interface on a published port);
 - hybrid      the services in Podman; the web interface a Node.js service published by Apache httpd, on this host or
               on an annex web server (then the ports of auth and core are published here, open to that server only);
-- native      every service a systemd unit with its own Python environment, Redis of the system, the web interface
+- native      every service a systemd unit with its own Python environment, Valkey of the system, the web interface
               published by httpd (on this host or an annex web server).
 """
 from __future__ import annotations
@@ -210,7 +210,7 @@ def validate_fives_server(raw: dict[str, Any] | None, fives: bool) -> dict[str, 
 
 
 def validate_core(raw: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Authentication, core and Redis on another server than the one of the wizard (None: here). The wizard prepares the
+    """Authentication, core and Valkey on another server than the one of the wizard (None: here). The wizard prepares the
     installation here, then sends it there and deploys it there (scripts/remote/push-install.sh)."""
     if not raw or raw.get("location") != "remote":
         return None
@@ -228,8 +228,8 @@ def validate_core(raw: dict[str, Any] | None) -> dict[str, Any] | None:
 def validate_worker(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     """A worker on another server (None: on this server). Its server, its address (firewall of this server), the SSH
     account of the deployment (its key installed by « Vérifier le serveur du worker »), this server as the worker names
-    it, Redis in TLS or not, and the source of the certificates: the authority of this installation, or the PKI of the
-    company (the files given: on this server for Redis and the chain, on the worker server for its agent)."""
+    it, Valkey in TLS or not, and the source of the certificates: the authority of this installation, or the PKI of the
+    company (the files given: on this server for Valkey and the chain, on the worker server for its agent)."""
     if not raw or raw.get("location") != "remote":
         return None
     host = _host(raw.get("host"), "Serveur du worker")
@@ -242,14 +242,14 @@ def validate_worker(raw: dict[str, Any] | None) -> dict[str, Any] | None:
         raise PlanError("Compte SSH du worker : un nom de compte (root, ou un compte avec sudo).")
     out: dict[str, Any] = {"host": host, "ip": str(ipaddress.ip_address(str(raw["ip"]).strip())), "ssh_user": user,
                            "api_host": _host(raw.get("api_host"), "Ce serveur, vu du worker"),
-                           "redis_tls": bool(raw.get("redis_tls")), "tls_source": "pki" if raw.get("tls_source") == "pki" else "ca"}
+                           "valkey_tls": bool(raw.get("valkey_tls")), "tls_source": "pki" if raw.get("tls_source") == "pki" else "ca"}
     if out["tls_source"] == "pki":
         out["ca_file"] = _abs_path(raw.get("ca_file"), "Chaîne de l'autorité de l'entreprise")
         out["agent_cert"] = _abs_path(raw.get("agent_cert"), "Certificat de l'agent (sur le serveur du worker)")
         out["agent_key"] = _abs_path(raw.get("agent_key"), "Clé de l'agent (sur le serveur du worker)")
-        if out["redis_tls"]:
-            out["redis_cert"] = _abs_path(raw.get("redis_cert"), "Certificat de Redis (sur ce serveur)")
-            out["redis_key"] = _abs_path(raw.get("redis_key"), "Clé de Redis (sur ce serveur)")
+        if out["valkey_tls"]:
+            out["valkey_cert"] = _abs_path(raw.get("valkey_cert"), "Certificat de Valkey (sur ce serveur)")
+            out["valkey_key"] = _abs_path(raw.get("valkey_key"), "Clé de Valkey (sur ce serveur)")
     return out
 
 
@@ -259,11 +259,11 @@ def worker_env_lines(worker: dict[str, Any] | None) -> list[list[str]]:
         return [["B2S_WORKER_LOCATION", "local"]]
     lines = [["B2S_WORKER_LOCATION", "remote"], ["B2S_WORKER_HOST", worker["host"]], ["B2S_WORKER_IP", worker["ip"]],
              ["B2S_WORKER_SSH_USER", worker["ssh_user"]], ["B2S_API_HOST", worker["api_host"]],
-             ["B2S_REDIS_TLS", "1" if worker["redis_tls"] else "0"], ["B2S_TLS_SOURCE", worker["tls_source"]]]
+             ["B2S_VALKEY_TLS", "1" if worker["valkey_tls"] else "0"], ["B2S_TLS_SOURCE", worker["tls_source"]]]
     if worker["tls_source"] == "pki":
         lines += [["B2S_TLS_CA_FILE", worker["ca_file"]], ["B2S_WORKER_TLS_CERT", worker["agent_cert"]], ["B2S_WORKER_TLS_KEY", worker["agent_key"]]]
-        if worker["redis_tls"]:
-            lines += [["B2S_REDIS_TLS_CERT", worker["redis_cert"]], ["B2S_REDIS_TLS_KEY", worker["redis_key"]]]
+        if worker["valkey_tls"]:
+            lines += [["B2S_VALKEY_TLS_CERT", worker["valkey_cert"]], ["B2S_VALKEY_TLS_KEY", worker["valkey_key"]]]
     return lines
 
 

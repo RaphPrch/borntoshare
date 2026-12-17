@@ -20,7 +20,7 @@ help:
 	@echo "make wizard-check   read the prerequisites again (shown by the wizard)"
 	@echo "make wizard-down    stop the wizard"
 	@echo "make reset-admin    lost password of a local account (ACCOUNT=admin): a temporary one, to change at sign-in"
-	@echo "make clean          stop, then remove unused images and the Redis queue"
+	@echo "make clean          stop, then remove unused images and the Valkey queue"
 	@echo "make deploy         database packs, rollback point, build and recreate the services"
 	@echo "make uninstall      what removing BornToShare would remove; CONFIRM=yes to do it (PURGE=1: secrets, data too)"
 	@echo "make lint           Python lint of the four services (Ruff, rules in ruff.toml)"
@@ -119,7 +119,7 @@ mail-down:
 	podman-compose --profile mail -f podman-compose.yml stop mailpit
 
 clean: down
-	podman volume rm -f b2s-redis-data
+	podman volume rm -f b2s-valkey-data
 	podman image prune -f
 
 # ------------------------------------------------------------

@@ -132,7 +132,7 @@ for k in ("host", "user", "dir"):
     (umask 077; scripts/worker/check-worker.sh "${request[0]:-}" "${request[1]:-}" native "" "${request[2]:-}" > "$DIR/.$role-check.json.tmp" 2>/dev/null) &&
       mv "$DIR/.$role-check.json.tmp" "$DIR/.$role-check.json" && log_check "vérification du serveur $([ "$role" = lake ] && echo "du lac Parquet" || echo "de l'inventaire") 5S" "$DIR/.$role-check.json"
   done
-  # « Vérifier le serveur BornToShare »: the server of auth, core and Redis, when the wizard runs elsewhere
+  # « Vérifier le serveur BornToShare »: the server of auth, core and Valkey, when the wizard runs elsewhere
   if [ -f "$DIR/.core-check.request" ]; then
     mapfile -t request < <(python3 -c 'import json, sys
 r = json.load(open(sys.argv[1]))

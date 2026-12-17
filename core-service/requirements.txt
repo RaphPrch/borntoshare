@@ -9,5 +9,7 @@ psycopg2-binary==2.9.13
 cryptography==51.0.1
 bcrypt==5.1.0
 dramatiq==2.2.1
+# redis-py: only for the broker of Dramatiq (dramatiq.brokers.redis); the code uses the valkey client
 redis==8.2.0
+valkey==6.2.0
 httpx==0.29.0

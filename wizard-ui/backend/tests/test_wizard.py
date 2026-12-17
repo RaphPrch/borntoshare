@@ -565,7 +565,7 @@ def test_the_server_check_says_when_citext_is_missing_and_what_the_databases_hol
 # ---- worker on another server ----------------------------------------------------------------------------------------
 
 WORKER = {"location": "remote", "host": "worker01.corp.local", "ip": "10.0.0.31", "ssh_user": "b2s-deploy",
-          "api_host": "b2s01.corp.local", "redis_tls": True, "tls_source": "ca"}
+          "api_host": "b2s01.corp.local", "valkey_tls": True, "tls_source": "ca"}
 
 
 def test_containers_with_a_worker_on_another_server_writes_its_lines_and_no_password():
@@ -573,7 +573,7 @@ def test_containers_with_a_worker_on_another_server_writes_its_lines_and_no_pass
     env = dict(deploy_plan.env_lines(install.validate(_plan(deploy=raw))["deploy"]))
     assert (env["B2S_WORKER_LOCATION"], env["B2S_WORKER_HOST"], env["B2S_WORKER_IP"], env["B2S_API_HOST"]) == \
         ("remote", "worker01.corp.local", "10.0.0.31", "b2s01.corp.local")
-    assert (env["B2S_REDIS_TLS"], env["B2S_TLS_SOURCE"], env["B2S_WORKER_SSH_USER"]) == ("1", "ca", "b2s-deploy")
+    assert (env["B2S_VALKEY_TLS"], env["B2S_TLS_SOURCE"], env["B2S_WORKER_SSH_USER"]) == ("1", "ca", "b2s-deploy")
     assert "B2S_TLS_CA_FILE" not in env and not any("PASSWORD" in name for name in env)
 
 
@@ -585,14 +585,14 @@ def test_the_worker_on_this_server_says_so():
 
 def test_the_pki_of_the_company_needs_its_files():
     pki = {**WORKER, "tls_source": "pki", "ca_file": "/etc/pki/corp-ca.pem", "agent_cert": "/etc/pki/w.pem", "agent_key": "/etc/pki/w.key",
-           "redis_cert": "/etc/pki/r.pem", "redis_key": "/etc/pki/r.key"}
+           "valkey_cert": "/etc/pki/r.pem", "valkey_key": "/etc/pki/r.key"}
     env = dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker(pki)))
-    assert (env["B2S_TLS_CA_FILE"], env["B2S_REDIS_TLS_CERT"], env["B2S_WORKER_TLS_KEY"]) == ("/etc/pki/corp-ca.pem", "/etc/pki/r.pem", "/etc/pki/w.key")
+    assert (env["B2S_TLS_CA_FILE"], env["B2S_VALKEY_TLS_CERT"], env["B2S_WORKER_TLS_KEY"]) == ("/etc/pki/corp-ca.pem", "/etc/pki/r.pem", "/etc/pki/w.key")
     with pytest.raises(deploy_plan.PlanError):
-        deploy_plan.validate_worker({**pki, "redis_key": "relative/r.key"})
-    # Without TLS for Redis, its certificate is not asked
-    plain = {k: v for k, v in pki.items() if not k.startswith("redis_")}
-    assert "B2S_REDIS_TLS_CERT" not in dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker({**plain, "redis_tls": False})))
+        deploy_plan.validate_worker({**pki, "valkey_key": "relative/r.key"})
+    # Without TLS for Valkey, its certificate is not asked
+    plain = {k: v for k, v in pki.items() if not k.startswith("valkey_")}
+    assert "B2S_VALKEY_TLS_CERT" not in dict(deploy_plan.worker_env_lines(deploy_plan.validate_worker({**plain, "valkey_tls": False})))
 
 
 @pytest.mark.parametrize("bad", [{"host": "localhost"}, {"ip": "not-an-ip"}, {"ssh_user": "a b"}, {"api_host": "b2s01;id"}])
@@ -751,13 +751,13 @@ def test_the_core_check_goes_through_the_host(monkeypatch, tmp_path) -> None:
                 seen.update(_json.loads(request.read_text()))
                 seen["password"] = (tmp_path / ".ssh-password").read_text()
                 request.unlink()
-                (tmp_path / ".core-check.json").write_text('{"reachable": true, "redis": "8.1.12"}')
+                (tmp_path / ".core-check.json").write_text('{"reachable": true, "valkey": "8.1.12"}')
                 return
             _time.sleep(0.05)
 
     threading.Thread(target=host).start()
     response = client.post("/api/core/check", json={"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"})
-    assert response.status_code == 200 and response.json()["redis"] == "8.1.12"
+    assert response.status_code == 200 and response.json()["valkey"] == "8.1.12"
     assert seen == {"host": "b2s01", "user": "b2s-deploy", "password": "Once-2"}
 
 

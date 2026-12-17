@@ -40,8 +40,8 @@ NODE=$(has node && version_of node --version)
 NPM=$(has npm && version_of npm --version)
 HTTPD=$( (has httpd && version_of httpd -v) || true)
 MOD_SSL=$( [ -e /etc/httpd/conf.modules.d/00-ssl.conf ] || [ -e /usr/lib64/httpd/modules/mod_ssl.so ] && echo yes)
-# Redis, or Valkey (EL 10: the same protocol and configuration)
-REDIS=$( (has valkey-server && version_of valkey-server --version) || (has redis-server && version_of redis-server --version) || true)
+# Valkey: the job queue and the sessions
+VALKEY=$( (has valkey-server && version_of valkey-server --version) || true)
 PG_CLIENT=$( (has pg_dump && version_of pg_dump --version) || true)
 FIREWALLD=$(systemctl is-active firewalld 2>/dev/null | head -1)
 SELINUX=$(getenforce 2>/dev/null || echo Disabled)
@@ -79,7 +79,7 @@ SECRETS_OK=$( [ -w secrets ] && echo yes)
 # Its addresses: a database or an annex « elsewhere » that is in fact this server is recognised by the wizard
 ADDRESSES=$(hostname -I 2>/dev/null || true)
 
-export PODMAN COMPOSE DOCKER PODMAN_INFO PODMAN_ROOTLESS CGROUPS NET_BACKEND STORAGE STORAGE_GB SUBIDS LINGER CONTAINER_SELINUX PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL REDIS PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
+export PODMAN COMPOSE DOCKER PODMAN_INFO PODMAN_ROOTLESS CGROUPS NET_BACKEND STORAGE STORAGE_GB SUBIDS LINGER CONTAINER_SELINUX PYTHON PYTHON_BIN PYTHON_ANY NODE NPM HTTPD MOD_SSL VALKEY PG_CLIENT FIREWALLD SELINUX HTTPD_NET SUDO DISK_GB MEM_MB CPUS \
   PORT_3000 PORT_443 SSH SECRETS_OK NTP NET_IMAGES NET_PYPI NET_NPM ADDRESSES \
   KIT KIT_VERSION KIT_EL KIT_PYTHON KIT_PYTHON_FOUND KIT_WEB KIT_NODE KIT_IMAGES
 # The values go through the environment, never pasted into code
@@ -96,7 +96,7 @@ print(json.dumps({
                     "subids": {"yes": True, "no": False}.get(e("SUBIDS")), "linger": {"yes": True, "no": False}.get(e("LINGER")),
                     "container_selinux": e("CONTAINER_SELINUX") == "yes"} if e("PODMAN") else None,
     "python": e("PYTHON"), "python_bin": e("PYTHON_BIN"), "python_any": e("PYTHON_ANY"),
-    "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "redis": e("REDIS"), "pg_client": e("PG_CLIENT"),
+    "node": e("NODE"), "npm": e("NPM"), "httpd": e("HTTPD"), "mod_ssl": e("MOD_SSL") == "yes", "valkey": e("VALKEY"), "pg_client": e("PG_CLIENT"),
     "firewalld": e("FIREWALLD") or "inactive", "selinux": e("SELINUX"), "httpd_can_network_connect": e("HTTPD_NET"),
     "sudo": e("SUDO"), "disk_free_gb": int(e("DISK_GB") or 0), "memory_mb": int(e("MEM_MB") or 0), "cpus": int(e("CPUS") or 0), "port_frontend": e("PORT_3000"), "port_443": e("PORT_443"),
     "ssh": e("SSH") == "yes", "secrets_writable": e("SECRETS_OK") == "yes",

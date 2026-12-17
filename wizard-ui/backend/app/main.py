@@ -79,10 +79,10 @@ def defaults() -> dict[str, Any]:
             "fives_server": {"location": _env("B2S_FIVES_LOCATION", "local"), "host": _env("B2S_FIVES_HOST", ""), "ip": _env("B2S_FIVES_IP", ""),
                              "ssh_user": _env("B2S_FIVES_SSH_USER", "b2s-deploy")},
             "worker": {"location": _env("B2S_WORKER_LOCATION", "local"), "host": _env("B2S_WORKER_HOST", ""), "ip": _env("B2S_WORKER_IP", ""),
-                       "ssh_user": _env("B2S_WORKER_SSH_USER", "b2s-deploy"), "redis_tls": _env("B2S_REDIS_TLS", "1") == "1",
+                       "ssh_user": _env("B2S_WORKER_SSH_USER", "b2s-deploy"), "valkey_tls": _env("B2S_VALKEY_TLS", "1") == "1",
                        "tls_source": _env("B2S_TLS_SOURCE", "ca"), "ca_file": _env("B2S_TLS_CA_FILE", ""),
                        "agent_cert": _env("B2S_WORKER_TLS_CERT", ""), "agent_key": _env("B2S_WORKER_TLS_KEY", ""),
-                       "redis_cert": _env("B2S_REDIS_TLS_CERT", ""), "redis_key": _env("B2S_REDIS_TLS_KEY", "")},
+                       "valkey_cert": _env("B2S_VALKEY_TLS_CERT", ""), "valkey_key": _env("B2S_VALKEY_TLS_KEY", "")},
         },
         "host": host_check(),
     }
@@ -289,7 +289,7 @@ class WorkerServer(BaseModel):
     user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
     password: Optional[str] = Field(default=None, max_length=512)
     mode: str = Field(pattern=r"^(containers|native)$")
-    # This server, as the worker names it (Redis and the core): checked there when given
+    # This server, as the worker names it (Valkey and the core): checked there when given
     api: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9.-]{1,253}$")
 
 

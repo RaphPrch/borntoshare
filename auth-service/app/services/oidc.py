@@ -93,40 +93,40 @@ class PendingLogin:
 
 
 class _StateStore:
-    """Pending sign-ins for 10 minutes: Redis when sessions are in Redis, memory otherwise. Read once."""
+    """Pending sign-ins for 10 minutes: Valkey when sessions are in Valkey, memory otherwise. Read once."""
 
     def __init__(self) -> None:
         self._memory: dict[str, tuple[float, str]] = {}
-        self._redis = None
-        if str(settings.SESSION_STORE_BACKEND or "").lower() == "redis":
-            import redis
+        self._valkey = None
+        if str(settings.SESSION_STORE_BACKEND or "").lower() == "valkey":
+            import valkey
 
-            self._redis = redis.Redis(
-                host=settings.REDIS_HOST,
-                port=int(settings.REDIS_PORT),
-                db=int(settings.REDIS_DB),
-                username=settings.REDIS_USERNAME,
-                password=settings.REDIS_PASSWORD,
-                ssl=bool(settings.REDIS_TLS),
-                socket_timeout=float(settings.REDIS_TIMEOUT_SECONDS),
+            self._valkey = valkey.Valkey(
+                host=settings.VALKEY_HOST,
+                port=int(settings.VALKEY_PORT),
+                db=int(settings.VALKEY_DB),
+                username=settings.VALKEY_USERNAME,
+                password=settings.VALKEY_PASSWORD,
+                ssl=bool(settings.VALKEY_TLS),
+                socket_timeout=float(settings.VALKEY_TIMEOUT_SECONDS),
                 decode_responses=True,
             )
 
     def _key(self, state: str) -> str:
-        return f"{settings.REDIS_KEY_PREFIX}:oidc_state:{state}"
+        return f"{settings.VALKEY_KEY_PREFIX}:oidc_state:{state}"
 
     def put(self, state: str, pending: PendingLogin) -> None:
         payload = json.dumps(pending.__dict__)
-        if self._redis is not None:
-            self._redis.set(self._key(state), payload, ex=STATE_TTL_SECONDS)
+        if self._valkey is not None:
+            self._valkey.set(self._key(state), payload, ex=STATE_TTL_SECONDS)
             return
         now = time.time()
         self._memory = {k: v for k, v in self._memory.items() if v[0] > now}
         self._memory[state] = (now + STATE_TTL_SECONDS, payload)
 
     def pop(self, state: str) -> PendingLogin | None:
-        if self._redis is not None:
-            payload = self._redis.getdel(self._key(state))
+        if self._valkey is not None:
+            payload = self._valkey.getdel(self._key(state))
         else:
             expires, payload = self._memory.pop(state, (0.0, None))
             if expires < time.time():
