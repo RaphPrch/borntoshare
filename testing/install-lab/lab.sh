@@ -47,7 +47,7 @@ LAB="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$LAB" rev-parse --show-toplevel)"
 CACHE="${B2S_LAB_CACHE:-$HOME/.cache/b2s-install-lab}"
 PRODUCT_IMAGES=(localhost/b2s-core-service:latest localhost/b2s-auth-service:latest localhost/b2s-capsule-runner:latest
-  localhost/b2s-frontend-service:latest docker.io/library/redis:8.10 docker.io/library/postgres:17)
+  localhost/b2s-frontend-service:latest docker.io/valkey/valkey:9.2 docker.io/library/postgres:17)
 CONTROLLER_IMAGE="${B2S_LAB_CONTROLLER_IMAGE:-localhost/b2s-pw:latest}"
 # Scenario « fives »: the licensed 5S module (its code beside this one, gitignored here: fives-service, fives-scanner,
 # wizard-ui/backend/app/sql/fives) and its lab license (B2S_LAB_LICENSE, a file; the key of the CORP lab by default)
@@ -88,7 +88,7 @@ images() {
   # The images the product takes as they are (Redis, and PostgreSQL for lab-db): pulled when this machine has none
   # (a fresh one, a CI runner)
   local image
-  for image in docker.io/library/redis:8.10 docker.io/library/postgres:17; do
+  for image in docker.io/valkey/valkey:9.2 docker.io/library/postgres:17; do
     podman image exists "$image" || podman pull -q "$image" >/dev/null
   done
   # The product images under test, saved once per set of image ids (the archive is reloaded in each simulated host)
@@ -344,7 +344,7 @@ up() {
     for _ in $(seq 1 30); do app systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 2; done
     app sh -c 'install -d -m 0755 /etc/pki/lab && openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=lab-app \
       -addext subjectAltName=DNS:lab-app -keyout /etc/pki/lab/web.key -out /etc/pki/lab/web.crt 2>/dev/null && chmod 0600 /etc/pki/lab/web.key'
-    check "hôte lab-app (natif) : systemd, Python, Redis, httpd, Node.js" app sh -c 'systemctl is-system-running; python3.12 --version; redis-server --version | cut -c1-40; httpd -v | head -1; node --version'
+    check "hôte lab-app (natif) : systemd, Python, Valkey, httpd, Node.js" app sh -c 'systemctl is-system-running; python3.12 --version; valkey-server --version | cut -c1-40; httpd -v | head -1; node --version'
     if [ -n "$CORE" ]; then
       # The pilot: the code (as an administrator unpacks it), the wizard only; lab-app gets the installation over SSH
       podman run -d --name "$P-pilot" --hostname lab-pilot --network "$NET:ip=$IP_PILOT,alias=lab-pilot" \

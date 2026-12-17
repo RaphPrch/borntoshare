@@ -17,7 +17,7 @@ services() {
   [ -d "$SRC/fives-scanner" ] && echo fives-scanner
   return 0
 }
-redis_image() { grep -oE 'docker\.io/library/redis:[0-9.]+' "$SRC/podman-compose.yml" | head -1; }
+redis_image() { grep -oE 'docker\.io/valkey/valkey:[0-9.]+' "$SRC/podman-compose.yml" | head -1; }
 image_of() { echo "localhost/b2s-$1:latest"; }
 
 build_one() {

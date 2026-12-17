@@ -29,7 +29,7 @@ Source0:        borntoshare-%{version}.tar.gz
 ExclusiveArch:  x86_64
 
 # What every way to install needs (scripts, make, wizard prerequisites). The rest depends on the way chosen and comes
-# from the repositories of the distribution (install.sh of the kit installs it): Python %{b2s_python}, Redis, httpd,
+# from the repositories of the distribution (install.sh of the kit installs it): Python %{b2s_python}, Valkey, httpd,
 # mod_ssl, krb5-workstation, samba-client without containers; Podman with them.
 # /usr/bin/curl: curl or curl-minimal (the one of a minimal EL install; asking for « curl » would conflict with it)
 Requires:       bash coreutils findutils grep sed gawk tar gzip xz make openssl /usr/bin/curl util-linux procps-ng iproute

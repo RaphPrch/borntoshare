@@ -188,6 +188,11 @@ else
   { [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && export B2S_API_BIND=0.0.0.0
   # Built the one way of scripts/images.sh (the same as the offline kit and the lab)
   prebuilt_images || scripts/images.sh build $SERVICES
+  # Redis → Valkey, once: Valkey does not read the files of Redis 8, so the queue starts empty (sessions to open again)
+  if podman container exists redis && [[ "$(podman container inspect redis --format '{{.ImageName}}' 2>/dev/null)" == */library/redis:* ]]; then
+    podman rm -f -t 30 redis >/dev/null && { podman volume rm b2s-redis-data >/dev/null 2>&1 || true; }
+    echo "Redis remplacé par Valkey : file des travaux et sessions repartent à vide"
+  fi
   # The job queue is not rebuilt, but nothing works without it (recreated: its password is a secret, its data a volume)
   $COMPOSE up -d --force-recreate --no-deps redis
   # fives-analytics before the module (it reads and writes its inventory there)

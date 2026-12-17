@@ -62,13 +62,15 @@ b2s-ctl setup                           # le wizard, sans conteneur : ouvrir le 
 ```
 
 `install.sh --mode native` installe depuis les dépôts du serveur : Python 3.12 (`python3.12` en EL 9, `python3` en
-EL 10), Redis (`redis` en EL 9) ou **Valkey** (`valkey` en EL 10), `httpd`, `mod_ssl`, `libatomic`,
+EL 10), **Valkey** (`valkey`, en EL 9 comme en EL 10), `httpd`, `mod_ssl`, `libatomic`,
 `krb5-workstation`, `samba-client` et `policycoreutils-python-utils`.
 
-**Valkey en EL 10** : Red Hat a retiré Redis d'EL 10 après le changement de sa licence (2024) et fournit Valkey, le
-fork de Redis 7.2 maintenu par la Linux Foundation (licence BSD) : même protocole, même configuration. BornToShare
-n'utilise que ce que les deux offrent (comptes ACL, TLS, persistance, file des travaux) : rien à régler, le
-déploiement prend `valkey-server` quand `redis-server` n'est pas là. S'ils sont déjà installés (ou à installer
+**Valkey partout** : BornToShare utilise Valkey, le fork de Redis 7.2 maintenu par la Linux Foundation (licence BSD),
+dans les trois modes : l'image `valkey/valkey` en conteneurs et hybride, le paquet `valkey` de l'AppStream en natif
+(EL 9 et EL 10 ; Red Hat a retiré Redis d'EL 10). Même protocole, même configuration : les noms internes (service
+`redis`, unité `b2s-redis`, secrets `b2s_redis*`) restent. Un serveur natif qui n'a que `redis-server` le garde.
+En conteneurs et hybride, la mise à jour d'une installation sous Redis 8 repart d'une file vide (Valkey ne lit pas
+ses fichiers) : les travaux en attente et les sessions sont perdus, se reconnecter. S'ils sont déjà installés (ou à installer
 par vous), `--no-system-packages` : seul le dépôt du bundle est alors lu.
 
 Le wizard affiche « Kit hors ligne » dans ses prérequis : il ne demande ni npm, ni Node.js, ni accès aux dépôts.

@@ -23,11 +23,11 @@ services:
         { printf 'user default on >%s ~* &* +@all\n' "$$(cat /run/secrets/b2s_redis)"
           printf 'user b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' "$$(cat /run/secrets/b2s_redis_worker)"; } > /tmp/users.acl
         if [ "$$B2S_REDIS_TLS" = 1 ]; then
-          exec redis-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl --port 6379 --tls-port 6380 \
+          exec valkey-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl --port 6379 --tls-port 6380 \
             --tls-cert-file /run/secrets/b2s_redis_tls_cert --tls-key-file /run/secrets/b2s_redis_tls_key \
             --tls-ca-cert-file /run/secrets/b2s_redis_tls_ca --tls-auth-clients no
         fi
-        exec redis-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl
+        exec valkey-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl
     ports:
       - "0.0.0.0:${B2S_REDIS_PORT:-6379}:${B2S_REDIS_INNER_PORT:-6379}"
     # The job network is internal: Podman publishes no port from it. Redis alone joins a second network, only to be

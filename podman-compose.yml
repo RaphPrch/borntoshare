@@ -44,20 +44,20 @@ services:
   redis:
     <<: *hardening
     container_name: redis
-    image: docker.io/library/redis:8.10
+    image: docker.io/valkey/valkey:9.2
     secrets:
       - {source: b2s_redis, uid: "999", gid: "999", mode: "0400"}
     command:
       - sh
       - -c
-      - exec redis-server --appendonly yes --appendfsync everysec --requirepass "$$(cat /run/secrets/b2s_redis)"
+      - exec valkey-server --appendonly yes --appendfsync everysec --requirepass "$$(cat /run/secrets/b2s_redis)"
     read_only: false              # writes its append-only file to /data
     volumes:
       - redis-data:/data
-    user: "999:999"               # "redis" user of the official image
+    user: "999:999"               # "valkey" user of the official image
     healthcheck:
       <<: *healthcheck
-      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/b2s_redis) redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "VALKEYCLI_AUTH=$$(cat /run/secrets/b2s_redis) valkey-cli ping | grep -q PONG"]
     networks: [jobs]
 
   auth-service:
