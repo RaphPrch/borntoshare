@@ -110,7 +110,7 @@ Containers:
 
 Offline installation (`packaging/`, `docs/hors-ligne.md`):
 - Nothing may be downloaded at install or deploy time when the offline kit is there (`offline/`: wheels, web, node): Python environments go through `pip_install` (`scripts/lib.sh`, `--no-index` with the kit), images are never built when `B2S_PREBUILT_IMAGES=1`.
-- A new Python dependency must have a wheel or build for Python 3.12 on EL 9 (the kit is built for it); a new system tool needed at runtime goes to the `Requires` of `packaging/rpm/borntoshare.spec` or to the packages of `packaging/offline/install.sh`.
+- A new Python dependency must have a wheel or build for Python 3.14 on EL 9 (the kit is built for it); a new system tool needed at runtime goes to the `Requires` of `packaging/rpm/borntoshare.spec` or to the packages of `packaging/offline/install.sh`.
 - The RPM is read-only (`/usr/share/borntoshare`); state lives in the installation directory of `b2s-ctl init`, never touched by an upgrade.
 
 ## Checks

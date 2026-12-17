@@ -43,7 +43,7 @@ Où : avec le module (par défaut, conteneur `fives-analytics`, volume `b2s-five
 
 1. Dans le wizard : son serveur, le dossier de ses données (`/var/lib/borntoshare-fives/analytics` par défaut), un
    compte SSH (`root` ou un compte avec sudo) et son mot de passe une fois ; « Vérifier le serveur de l'inventaire »
-   lit Python 3.12+, sudo, la mémoire et **l'espace libre** du dossier (10 Go au moins, 50 conseillés).
+   lit Python 3.14, sudo, la mémoire et **l'espace libre** du dossier (10 Go au moins, 50 conseillés).
 2. `make deploy` y installe le code du module **sans conteneur** (Python, unité `b2s-fives-analytics`, compte
    `b2s-fives`) : dossier créé avec son propriétaire et son étiquette SELinux (`var_lib_t`, aussi hors de `/var/lib`),
    espace vérifié de nouveau avant tout changement ; HTTPS sur 8460 avec l'autorité de cette installation

@@ -10,7 +10,7 @@
 
 %{!?b2s_version: %global b2s_version 0.0.0}
 %{!?b2s_release: %global b2s_release 1}
-%{!?b2s_python: %global b2s_python 3.12}
+%{!?b2s_python: %global b2s_python 3.14}
 
 # The payload is installed as built: no debug package, no strip of Node.js, no byte-compilation with the Python of
 # the build, no rewriting of shebangs, no requirement generated from the files (wheels and Node.js are self-contained)

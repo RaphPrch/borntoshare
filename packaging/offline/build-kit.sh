@@ -35,10 +35,10 @@ while [ $# -gt 0 ]; do
 done
 
 EL="${B2S_EL:-9}"
-PYTHON="${B2S_PYTHON:-3.12}"
+PYTHON="${B2S_PYTHON:-3.14}"
 BUILD_IMAGE="docker.io/library/almalinux:$EL"
-# The packages of that Python in the distribution: EL 10 has it as « python3 » (its python3.12 is that one), EL 9
-# beside its 3.9 as « python3.12 »
+# The packages of that Python in the distribution: « python3.14 » in the AppStream of EL 9 and EL 10 (a kit built for
+# 3.12 on EL 10 takes « python3 », its Python of the system)
 py_packages() { if [ "$1" = 10 ] && [ "$PYTHON" = 3.12 ]; then echo "python3 python3-pip python3-devel"; else echo "python$PYTHON python$PYTHON-pip python$PYTHON-devel"; fi; }
 # The other Enterprise Linux versions a worker may run on (another server than the one of the kit): the Kerberos
 # wheels compiled for them too (gssapi and krb5 link the Kerberos of the system: no wheel of PyPI fits)

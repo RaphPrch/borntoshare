@@ -6,10 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p dist
 podman run --rm -v "$PWD/wizard-ui:/src:ro,z" -v "$PWD/dist:/out:z" docker.io/library/almalinux:9 bash -ec '
-  dnf -y -q install python3.12 python3.12-pip binutils >/dev/null
-  python3.12 -m pip install -q --disable-pip-version-check -r /src/requirements.txt pyinstaller==6.11.1
+  dnf -y -q install python3.14 python3.14-pip binutils >/dev/null
+  python3.14 -m pip install -q --disable-pip-version-check -r /src/requirements.txt pyinstaller==6.22.3
   cp -r /src /tmp/w && cd /tmp/w
-  python3.12 -m PyInstaller --onefile --name b2s-wizard --log-level WARN \
+  python3.14 -m PyInstaller --onefile --name b2s-wizard --log-level WARN \
     --add-data backend/app/static:backend/app/static --add-data backend/app/sql:backend/app/sql \
     --collect-submodules uvicorn --collect-all psycopg2 binary/entry.py
   install -m 0755 dist/b2s-wizard /out/b2s-wizard'

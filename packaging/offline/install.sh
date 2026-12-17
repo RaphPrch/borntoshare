@@ -73,8 +73,8 @@ fi
 
 # ---- system packages, from the repositories of this server (never from Internet by this script) ----
 PACKAGES=""
-# Valkey (the job queue and the sessions), from the AppStream of EL 9 and EL 10 alike; the Python 3.12 of EL 10 is
-# « python3 » (EL 9: « python3.12 » beside the 3.9 of the system)
+# Valkey (the job queue and the sessions) and Python 3.14 (« python3.14 »), from the AppStream of EL 9 and EL 10 alike
+# (a kit built for 3.12 on EL 10 takes « python3 », its Python of the system)
 PY_PACKAGE="python$PYTHON"; REDIS_PACKAGE=valkey
 if [ "${EL:-}" = 10 ]; then
   [ "$PYTHON" = 3.12 ] && PY_PACKAGE=python3

@@ -186,7 +186,7 @@ function valid(id) {
 }
 
 /* ---------- Memory and processors of a server, for what it carries ---------- */
-// MB of memory and processors: [minimum, advised]. This server: auth, core, Redis (and the interface, the worker, the
+// MB of memory and processors: [minimum, advised]; memory below the minimum is a warning only (the installation goes on). This server: auth, core, Redis (and the interface, the worker, the
 // 5S module when they stay here); the annex: httpd and Node.js; the worker server: the worker alone
 function sizing(role) {
   if (role === "annex") return { mem: [512, 1024], cpus: [1, 1] };
@@ -222,9 +222,9 @@ function podmanPrereqs(add, h) {
 function resources(add, role, found, suffix = "") {
   if (!found || !found.memory_mb) return;
   const need = sizing(role);
-  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : role === "fives" ? (duckRemote() ? "API et scanner du 5S" : "API, scanner et inventaire du 5S") : role === "analytics" ? "l’inventaire DuckDB du 5S" : role === "lake" ? "l’export Parquet du 5S" : ["authentification, core, Redis", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
+  const what = role === "annex" ? "httpd et l’interface" : role === "worker" ? "le worker" : role === "fives" ? (duckRemote() ? "API et scanner du 5S" : "API, scanner et inventaire du 5S") : role === "analytics" ? "l’inventaire DuckDB du 5S" : role === "lake" ? "l’export Parquet du 5S" : ["authentification, core, Valkey", !remoteWorker() && "worker", state.mode !== "containers" && !annex() && "interface", fivesOn() && "module 5S"].filter(Boolean).join(", ");
   const m = found.memory_mb, c = found.cpus;
-  add(`Mémoire${suffix}`, `${what} : ${gb(need.mem[0])} au moins, ${gb(need.mem[1])} conseillés`, gb(m), m < need.mem[0] ? "bad" : m < need.mem[1] ? "warn" : "ok");
+  add(`Mémoire${suffix}`, `${what} : ${gb(need.mem[0])} au moins, ${gb(need.mem[1])} conseillés`, m < need.mem[0] ? `${gb(m)} : sous le minimum, l’installation peut continuer` : gb(m), m < need.mem[1] ? "warn" : "ok");
   add(`Processeurs${suffix}`, `${need.cpus[0]} au moins, ${need.cpus[1]} conseillés`, String(c), c < need.cpus[0] ? "bad" : c < need.cpus[1] ? "warn" : "ok");
 }
 
@@ -290,7 +290,7 @@ function prereqs() {
       // The wheels of the kit are built for one version of Python: that one, from the repository of the distribution
       add(`Python ${kit.python}`, "un environnement par service, depuis les paquets du kit", kit.python_found || `absent : dnf install python${kit.python}`, kit.python_found ? "ok" : "bad");
     } else {
-      add("Python 3.12 ou plus", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
+      add("Python 3.14", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
     }
     add("Valkey", "file des travaux et sessions (valkey-server)", h.redis || "absent : dnf install valkey", h.redis ? "ok" : "bad");
     if (!(kit && kit.web)) add("npm", "construit l’interface sur ce serveur", h.npm || "absent : dnf module install nodejs:26", h.npm ? "ok" : "bad");
@@ -366,7 +366,7 @@ function fivesPrereqs(add) {
   resources(add, "fives", f, " (module 5S)");
   if (workerMode() === "containers") add("Podman (module 5S)", "les conteneurs du module", f.podman || "absent : dnf install podman", f.podman ? "ok" : "bad");
   else {
-    add("Python 3.12 ou plus (module 5S)", "les environnements du module", f.python || "absent : dnf install python3.12", f.python ? "ok" : "bad");
+    add("Python 3.14 (module 5S)", "les environnements du module", f.python || "absent : dnf install python3.14", f.python ? "ok" : "bad");
     add("kinit (module 5S)", "Kerberos vers les serveurs Windows (scanner)", f.kinit ? "présent" : "absent : dnf install krb5-workstation", f.kinit ? "ok" : "bad");
   }
   add("Heure synchronisée (module 5S)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", f.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", f.ntp_synchronized ? "ok" : "warn");
@@ -389,7 +389,7 @@ function storagePrereqs(add, prefix) {
   add(`Connexion SSH${s.suffix}`, `${c.user}@${c.host} (${c.address}), avec la clé de BornToShare`, c.hostname || "joint", "ok");
   add(`sudo sans mot de passe${s.suffix}`, "le déploiement y installe en root", c.sudo === "nopasswd" ? "oui" : "mot de passe demandé", c.sudo === "nopasswd" ? "ok" : "bad");
   resources(add, s.role, c, s.suffix);
-  add(`Python 3.12 ou plus${s.suffix}`, "l’environnement du module, sans conteneur", c.python || "absent : dnf install python3.12", c.python ? "ok" : "bad");
+  add(`Python 3.14${s.suffix}`, "l’environnement du module, sans conteneur", c.python || "absent : dnf install python3.14", c.python ? "ok" : "bad");
   const f = c.folder || {};
   add(`Espace libre${s.suffix}`, `${f.path || val(`${prefix}_dir`)} (${f.exists ? "existe" : "créé par le déploiement"}, sur ${f.on || "?"}) : ${s.minGb} Go au moins, ${s.goodGb} Go conseillés`,
     `${f.free_gb || 0} Go libres`, (f.free_gb || 0) < s.minGb ? "bad" : (f.free_gb || 0) < s.goodGb ? "warn" : "ok");
@@ -419,7 +419,7 @@ function workerPrereqs(add) {
   if (workerMode() === "containers") {
     add("Podman (worker)", "le conteneur du worker", w.podman || "absent : dnf install podman", w.podman ? "ok" : "bad");
   } else {
-    add("Python 3.12 ou plus (worker)", "l’environnement du worker", w.python || "absent : dnf install python3.12", w.python ? "ok" : "bad");
+    add("Python 3.14 (worker)", "l’environnement du worker", w.python || "absent : dnf install python3.14", w.python ? "ok" : "bad");
     add("kinit (worker)", "Kerberos vers les serveurs Windows", w.kinit ? "présent" : "absent : dnf install krb5-workstation", w.kinit ? "ok" : "bad");
   }
   add("Heure synchronisée (worker)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", w.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", w.ntp_synchronized ? "ok" : "warn");

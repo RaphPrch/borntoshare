@@ -44,8 +44,8 @@ echo "R_ADDRESSES=$(hostname -I 2>/dev/null)"
 echo "R_EL=$(rpm -E %rhel 2>/dev/null)"
 echo "R_PODMAN=$(has podman && version_of podman --version)"
 echo "R_COMPOSE=$(has podman-compose && version_of podman-compose --version)"
-# Every Python 3.12+ there: the offline kit needs the one its wheels were built for
-pys=""; for py in python3.14 python3.13 python3.12; do has "$py" && pys="$pys $(version_of "$py" --version)"; done
+# Every Python 3.14 there: the offline kit needs the one its wheels were built for
+pys=""; for py in python3.14; do has "$py" && pys="$pys $(version_of "$py" --version)"; done
 echo "R_PYTHONS=${pys# }"
 echo "R_NODE=$(has node && version_of node --version)"
 echo "R_HTTPD=$( (has httpd && version_of httpd -v) || ([ -x /usr/sbin/httpd ] && version_of /usr/sbin/httpd -v) )"

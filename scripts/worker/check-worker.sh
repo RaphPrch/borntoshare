@@ -2,7 +2,7 @@
 # The server of a worker read from this server (« Vérifier le serveur du worker » in the wizard), as
 # scripts/web/check-annex.sh reads an annex web server:
 #   scripts/worker/check-worker.sh <worker host> <SSH account> <containers|native> [<this server, seen from it>] [<folder>]
-#   → JSON on stdout: Podman (containers) or Python 3.12+ and kinit (native), sudo, time synchronized (Kerberos), port
+#   → JSON on stdout: Podman (containers) or Python 3.14 and kinit (native), sudo, time synchronized (Kerberos), port
 #   8443 free, the name of this server resolved there; with a folder (the storage of the 5S module: its inventory, its
 #   lake), the free space where it is or will be, and SELinux. Also for the servers of the 5S module and its storage.
 # With a password typed in the wizard (secrets/.ssh-password), scripts/remote/ssh-setup.sh first installs the key of
@@ -50,8 +50,8 @@ echo "R_HOSTNAME=$(hostname -f 2>/dev/null || hostname)"
 echo "R_MEM=$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null)"
 echo "R_CPUS=$(nproc 2>/dev/null)"
 echo "R_PODMAN=$(command -v podman >/dev/null && version_of podman --version)"
-for py in python3.14 python3.13 python3.12 python3; do
-  if command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then echo "R_PYTHON=$(version_of "$py" --version)"; break; fi
+for py in python3.14 python3; do
+  if command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 14))' 2>/dev/null; then echo "R_PYTHON=$(version_of "$py" --version)"; break; fi
 done
 command -v kinit >/dev/null && echo "R_KINIT=yes"
 echo "R_SUDO=$(sudo -n true 2>/dev/null && echo nopasswd || echo password)"

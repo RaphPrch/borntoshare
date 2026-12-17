@@ -3,7 +3,7 @@
 # from the package made by scripts/fives/build-fives.sh (sent by scripts/fives/push-fives.sh), its role in fives.conf:
 #   fives      the module: b2s-fives (API), b2s-fives-scanner and, unless it has a server of its own,
 #              b2s-fives-analytics. containers: Podman (podman run, read-only, no capability) on the network b2s-fives;
-#              native: Python 3.12+ and kinit.
+#              native: Python 3.14 and kinit.
 #   analytics  the inventory in DuckDB alone, without container, in HTTPS on its port.
 #   lake       the Parquet lake alone, without container: b2s-lake exports every day into a local folder.
 #   install-fives.sh                install or update
@@ -68,9 +68,9 @@ if [ "$MODE" = containers ]; then
   command -v podman >/dev/null || { echo "Podman absent : dnf install podman" >&2; exit 1; }
 else
   PY=""
-  for candidate in python3.14 python3.13 python3.12; do command -v "$candidate" >/dev/null && { PY=$(command -v "$candidate"); break; }; done
+  for candidate in python3.14; do command -v "$candidate" >/dev/null && { PY=$(command -v "$candidate"); break; }; done
   if [ -f app/wheels/PYTHON ]; then want=$(cat app/wheels/PYTHON); PY=$(command -v "python$want" || true); fi
-  [ -n "$PY" ] || { echo "Python ${want:-3.12} absent : dnf install python3.12 (EL 10 : python3)" >&2; exit 1; }
+  [ -n "$PY" ] || { echo "Python ${want:-3.14} absent : dnf install python${want:-3.14}" >&2; exit 1; }
   if [ "$ROLE" = fives ]; then
     command -v kinit >/dev/null || { echo "kinit absent (Kerberos des serveurs Windows) : dnf install krb5-workstation" >&2; exit 1; }
   fi
