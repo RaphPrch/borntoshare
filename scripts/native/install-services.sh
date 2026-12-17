@@ -253,7 +253,7 @@ FIVES_DB_NAME=$(env_value FIVES_DB_NAME b2s_fives)
 FIVES_INVENTORY_DB_NAME=$(env_value FIVES_INVENTORY_DB_NAME b2s_fives_inventory)
 ANALYTICS_URL=$(if analytics_remote; then echo "https://$(env_value B2S_ANALYTICS_HOST):$ANALYTICS_PORT"; else echo "http://127.0.0.1:$ANALYTICS_PORT"; fi)
 ANALYTICS_TOKEN_FILE=/etc/borntoshare/secrets/b2s_analytics_token
-ANALYTICS_CA=$(analytics_remote && echo /etc/borntoshare/secrets/b2s_analytics_ca)"
+ANALYTICS_CA=$(if analytics_remote; then echo /etc/borntoshare/secrets/b2s_analytics_ca; fi)"
     env_file fives-service <<ENV
 $common
 B2S_CORE_URL=http://127.0.0.1:$CORE_PORT
