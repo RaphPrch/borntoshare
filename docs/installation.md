@@ -161,7 +161,7 @@ s'il existe :
 ## 2. L'installateur : trois façons d'installer
 
 ```bash
-make wizard                    # affiche le lien http://<hôte>:8080/?token=…
+make wizard                    # affiche le lien http://<hôte>:8080/
 make wizard-binary             # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman)
 WIZARD=binary make wizard      # lance ce binaire
 ```
@@ -177,11 +177,10 @@ quand SELinux est appliqué. Docker n'est pas pris en charge : « Docker trouvé
 Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
 paquets SQL ; il peut être livré seul à côté du dépôt. 
 
-Le wizard ne s'ouvre qu'avec le lien que `make wizard` affiche (un jeton propre à ce lancement, dans
-`secrets/.wizard-token`, retiré à l'arrêt du wizard) : sans lui, rien ne répond. Un nouveau `make wizard` donne un
-nouveau lien. Le lien ne se diffuse pas : il permet de créer le premier administrateur. Sans installation au bout
-de 24 h, le wizard s'arrête de lui-même et son lien ne sert plus (`B2S_WIZARD_MAX_AGE` en secondes dans `.env`) :
-relancer `make wizard`.
+Le wizard ne demande pas de jeton : son accès tient au pare-feu, ouvert au seul poste de l'administrateur (voir
+ci-dessous), le temps de l'installation. Il permet de créer le premier administrateur : sans firewalld, ouvrir le
+port à la main au seul poste de l'administrateur. Sans installation au bout de 24 h, le wizard s'arrête de
+lui-même (`B2S_WIZARD_MAX_AGE` en secondes dans `.env`) : relancer `make wizard`.
 
 Le wizard est en HTTP, sur le port 8080 (`WIZARD_PORT`). Avec firewalld, `make wizard` (et donc `b2s-ctl setup`)
 **l'ouvre au seul poste de l'administrateur** : l'adresse d'où vient la session SSH qui le lance, ou celle donnée par

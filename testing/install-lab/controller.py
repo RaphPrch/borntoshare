@@ -42,8 +42,6 @@ def step(name: str, fn) -> object:
 def http(method: str, url: str, body: dict | None = None, timeout: int = 60) -> tuple[int, object]:
     data = json.dumps(body).encode() if body is not None else None
     headers = {"content-type": "application/json"}
-    if url.startswith(run["wizard_url"]):  # the wizard answers only who has its link (make wizard)
-        headers["X-Wizard-Token"] = run.get("wizard_token", "")
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout, context=CTX) as response:
@@ -284,8 +282,7 @@ def drive_screens() -> None:
             shown(sid).wait_for()
 
         def choose_mode():
-            # The link make wizard printed: the token, then a cookie
-            page.goto(f"{wizard}/?token={run.get('wizard_token', '')}", wait_until="load")
+            page.goto(f"{wizard}/", wait_until="load")
             page.click(f'button.mode[data-mode="{deploy_plan["mode"]}"]')
             shown("modules").wait_for()
             return page.locator("#w_mode").inner_text()

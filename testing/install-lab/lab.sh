@@ -441,14 +441,14 @@ plan_json() {
   db_password=$(cat "$RUN/db-root.pw")
   if [ -n "$DB_LOCAL" ]; then db_user=b2s_admin; db_password=$(podman exec "$P-app" cat /root/b2s_admin.pw); fi
   jq -n --arg root "$db_password" --arg db_user "$db_user" --arg db_host "$DB_HOST_NAME" --arg admin "$(cat "$RUN/admin.pw")" --argjson deploy "$deploy" --arg scen "$SCEN" --arg topo "$TOPO" --arg web_url "$WEB_URL" \
-     --arg token "$(wiz cat secrets/.wizard-token 2>/dev/null)" --arg wizard_url "http://$([ -n "$CORE" ] && echo lab-pilot || echo lab-app):8080" \
+     --arg wizard_url "http://$([ -n "$CORE" ] && echo lab-pilot || echo lab-app):8080" \
      --arg drive "$(case "$SCEN" in faults|upgrade|worker|worker-native|core|fives-remote|fives-storage) echo api ;; *) echo "${B2S_LAB_DRIVE:-screens}" ;; esac)" \
      --argjson storage "$(if [ -n "$STORAGE" ]; then jq -nc --arg duck "$IP_DUCK" --arg lake "$IP_LAKE" '{
         analytics: {location: "remote", host: "lab-duck", ip: $duck, ssh_user: "labops", dir: "/srv/b2s-duck"},
         lake: {location: "remote", host: "lab-lake", ip: $lake, ssh_user: "labops", dir: "/srv/b2s-lake", api_host: "lab-app"}}'; else echo '{"analytics": {"location": "local"}}'; fi)" \
      --argjson first_setup "$(first_setup_played && echo true || echo false)" \
      --arg license "$([ "${LAB_FIVES:-}" = 1 ] && tr -d '[:space:]' < "$LAB_LICENSE")" '{
-    scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: $wizard_url, wizard_token: $token,
+    scenario: $scen, drive: $drive, first_setup: $first_setup, wizard_url: $wizard_url,
     app_url: (if $topo == "containers" then "http://lab-app:3000" elif ($topo == "native" or $topo == "offline") then $web_url else "https://lab-web" end),
     plan: ({server: {host: $db_host, port: 5432, user: $db_user, password: $root},
            app: {db_name: "borntoshare", logging_db_name: "borntoshare_logs", user: "b2s_app", migrate_user: "b2s_migrate"},
@@ -468,7 +468,7 @@ worker_server_checked() {
   # make wizard returns before the wizard listens: wait for it (401 without its token)
   check "wizard : à l'écoute" app sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
   check "wizard : « Vérifier le serveur du worker » avec le mot de passe, une fois" app sh -c \
-    'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/worker-check.json http://127.0.0.1:8080/api/worker/check);
+    'out=$(curl -s --max-time 90 -H "Content-Type: application/json" --data @/tmp/worker-check.json http://127.0.0.1:8080/api/worker/check);
      rm -f /tmp/worker-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and ((.podman | length > 0) or (.python | length > 0))" >/dev/null'
   check "wizard : le mot de passe n'est resté nulle part (ni fichier, ni programme askpass)" app sh -c \
     'left=$(ls -A secrets | grep -E "^\.(ssh-password|askpass)" || true); [ -z "$left" ] && echo "aucun fichier de mot de passe"'
@@ -491,7 +491,7 @@ fives_server_checked() {
   printf '%s' "$body" | podman exec -i -w "$APP_DIR" "$P-app" sh -c 'umask 077; cat > /tmp/fives-check.json'
   check "wizard : à l'écoute" app sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
   check "wizard : « Vérifier le serveur du module 5S » avec le mot de passe, une fois" app sh -c \
-    'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/fives-check.json http://127.0.0.1:8080/api/fives/check);
+    'out=$(curl -s --max-time 90 -H "Content-Type: application/json" --data @/tmp/fives-check.json http://127.0.0.1:8080/api/fives/check);
      rm -f /tmp/fives-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\" and (.podman | length > 0)" >/dev/null'
 }
 
@@ -514,7 +514,7 @@ storage_servers_checked() {
     body=$(jq -n --rawfile pw "$RUN/$h.pw" --arg host "lab-$h" --arg dir "$dir" '{host: $host, user: "labops", password: ($pw | rtrimstr("\n")), dir: $dir}')
     printf '%s' "$body" | podman exec -i -w "$APP_DIR" "$P-app" sh -c "umask 077; cat > /tmp/$role-check.json"
     check "wizard : « Vérifier le serveur » ($role) avec le mot de passe, une fois : Python, sudo, espace libre de $dir" app sh -c \
-      "out=\$(curl -s --max-time 90 -H \"X-Wizard-Token: \$(cat secrets/.wizard-token)\" -H 'Content-Type: application/json' --data @/tmp/$role-check.json http://127.0.0.1:8080/api/storage/$role/check);
+      "out=\$(curl -s --max-time 90 -H 'Content-Type: application/json' --data @/tmp/$role-check.json http://127.0.0.1:8080/api/storage/$role/check);
        rm -f /tmp/$role-check.json; echo \"\$out\"; echo \"\$out\" | jq -e '.reachable and .sudo == \"nopasswd\" and (.python | length > 0) and .folder.free_gb > 0' >/dev/null"
   done
 }
@@ -552,7 +552,7 @@ core_server_checked() {
   printf '%s' "$body" | podman exec -i -w /srv/borntoshare "$P-pilot" sh -c 'umask 077; cat > /tmp/core-check.json'
   check "wizard : à l'écoute (lab-pilot)" pilot sh -c 'for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/); [ "$c" != 000 ] && echo "HTTP $c après $i s" && exit 0; sleep 1; done; exit 1'
   check "wizard : « Vérifier le serveur BornToShare » avec le mot de passe, une fois" pilot sh -c \
-    'out=$(curl -s --max-time 90 -H "X-Wizard-Token: $(cat secrets/.wizard-token)" -H "Content-Type: application/json" --data @/tmp/core-check.json http://127.0.0.1:8080/api/core/check);
+    'out=$(curl -s --max-time 90 -H "Content-Type: application/json" --data @/tmp/core-check.json http://127.0.0.1:8080/api/core/check);
      rm -f /tmp/core-check.json; echo "$out"; echo "$out" | jq -e ".reachable and .sudo == \"nopasswd\"" >/dev/null'
 }
 
@@ -676,10 +676,8 @@ expect_failure() {
 # The wizard's check of a PostgreSQL server, from the host itself; the JSON (with the password) goes on stdin
 server_check_must_fail() {  # json → output; status 0 only when the wizard accepted the server
   local out
-  # The token of the wizard from a header file of the host (never an argument)
-  app sh -c 'umask 077; printf "X-Wizard-Token: %s\n" "$(cat secrets/.wizard-token)" > secrets/.wizard-header'
   out=$(printf '%s' "$1" | podman exec -i -w /srv/borntoshare "$P-app" curl -s -w ' HTTP%{http_code}' -X POST -H 'content-type: application/json' \
-    -H @secrets/.wizard-header --data-binary @- http://127.0.0.1:8080/api/server/check)
+    --data-binary @- http://127.0.0.1:8080/api/server/check)
   echo "$out"
   case "$out" in *HTTP200) return 0 ;; *) return 1 ;; esac
 }

@@ -2,14 +2,13 @@
 the first administrator and records the license. Run once (make wizard), then stopped (make wizard-down)."""
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 from pathlib import Path
 from typing import Annotated, Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,57 +23,14 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="BornToShare — installation", openapi_url=None, docs_url=None, redoc_url=None)
 
-# Who may use the wizard: whoever has the link make wizard printed (secrets/.wizard-token, 0600, a new one at each
-# make wizard, removed when the wizard stops). Its first visit sets a cookie (HttpOnly, SameSite=Strict); the API
-# also takes the header X-Wizard-Token (scripts, tests). Without it: nothing but /health and the static files.
-TOKEN_FILE = ".wizard-token"
-COOKIE = "b2s_wizard"
-_DENIED = """<!doctype html><html lang="fr"><meta charset="utf-8"><title>Installateur BornToShare</title>
-<body style="font-family:system-ui;margin:4rem auto;max-width:36rem;color:#12313d">
-<h1>Accès réservé</h1><p>Ouvrez le lien affiché par <code>make wizard</code> sur le serveur (il se termine par
-<code>?token=…</code>). Pour un nouveau lien : relancer <code>make wizard</code>.</p></body></html>"""
-
-
-def _token() -> str:
-    explicit = os.getenv("WIZARD_TOKEN", "").strip()
-    if explicit:
-        return explicit
-    try:
-        return (install.secrets_dir() / TOKEN_FILE).read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""
-
-
-def _same(given: str, expected: str) -> bool:
-    return bool(given) and bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
-
-
-@app.middleware("http")
-async def _access(request: Request, call_next):
-    path = request.url.path
-    if path == "/health" or path.startswith("/static/"):
-        return await call_next(request)
-    expected = _token()
-    offered = request.query_params.get("token", "")
-    if path == "/" and offered:
-        if not _same(offered, expected):
-            return HTMLResponse(_DENIED, status_code=401)
-        # The token leaves the address bar (history, screenshots): the cookie carries it from now on
-        response = RedirectResponse("/", status_code=303)
-        response.set_cookie(COOKIE, expected, httponly=True, samesite="strict")
-        return response
-    if _same(request.headers.get("x-wizard-token", "") or request.cookies.get(COOKIE, ""), expected):
-        return await call_next(request)
-    if path.startswith("/api/"):
-        return JSONResponse({"detail": "Accès refusé : ouvrir le lien donné par make wizard."}, status_code=401)
-    return HTMLResponse(_DENIED, status_code=401)
+# Who may use the wizard: no token; the port is opened by make wizard to the workstation of the administrator only
+# (scripts/wizard-firewall.sh, WIZARD_FROM), for the time of the installation.
 
 
 @app.middleware("http")
 async def _no_store(request: Request, call_next):
     """Nothing of the wizard is kept by the browser: a new version (make wizard again) is the one shown, and its
-    answers (database, licence, host) are not left in a cache. Declared after _access, so around it (the last one
-    declared is the outermost): its refusals too."""
+    answers (database, licence, host) are not left in a cache."""
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
