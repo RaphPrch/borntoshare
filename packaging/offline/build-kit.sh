@@ -4,8 +4,8 @@
 # Satellite, local mirror) for what the system provides (Python, Redis, httpd, Podman…). PostgreSQL is never in it.
 #
 #   packaging/offline/build-kit.sh [--images] [--sign KEY_ID]
-#     B2S_VERSION=1.2.0 B2S_RELEASE=1   the version of the RPM (default: the tag vX.Y.Z or vX.Y.Z-beta.N of HEAD, else 0.<date>, release
-#                                       1.git<commit>)
+#     B2S_VERSION=1.2.0 B2S_RELEASE=1   the version of the RPM (default: the tag vX.Y.Z or vX.Y.Z-beta.N of HEAD, else 0.<date>.<time UTC>,
+#                                       release 1.git<commit>: rpm orders the builds by their time, never by the commit)
 #     NODE_VERSION=26.x.y               the Node.js of the interface (default: the latest 26.x, its checksum verified)
 #     B2S_EL=9                          the distribution the kit is for (AlmaLinux image of the build: same glibc,
 #                                       same Python B2S_PYTHON)
@@ -51,7 +51,7 @@ elif [[ "$TAG" =~ ^v([0-9]+(\.[0-9]+)*)(-([0-9A-Za-z.]+))?$ ]]; then
   # A pre-release tag (v1.0.0-beta.1) is 1.0.0~beta.1 for rpm: lower than 1.0.0, which comes after it
   VERSION=${BASH_REMATCH[1]}${BASH_REMATCH[4]:+~${BASH_REMATCH[4]}}; RELEASE="${B2S_RELEASE:-1}"
 else
-  VERSION="0.$(date -u +%Y%m%d)"; RELEASE="${B2S_RELEASE:-1.git$COMMIT}"
+  VERSION="0.$(date -u +%Y%m%d.%H%M)"; RELEASE="${B2S_RELEASE:-1.git$COMMIT}"
 fi
 [[ "$VERSION" =~ ^[0-9A-Za-z.+~_]+$ && "$RELEASE" =~ ^[0-9A-Za-z.+~_]+$ ]] || { echo "Version RPM invalide : $VERSION-$RELEASE" >&2; exit 1; }
 NAME="borntoshare-$VERSION"
