@@ -73,11 +73,10 @@ fi
 
 # ---- system packages, from the repositories of this server (never from Internet by this script) ----
 PACKAGES=""
-# The names of the distribution: EL 10 has no « redis » (Valkey, the same protocol and configuration) and its Python
-# 3.12 is « python3 » (EL 9: « python3.12 » beside the 3.9 of the system)
-PY_PACKAGE="python$PYTHON"; REDIS_PACKAGE=redis
+# Valkey (the job queue and the sessions), from the AppStream of EL 9 and EL 10 alike; the Python 3.12 of EL 10 is
+# « python3 » (EL 9: « python3.12 » beside the 3.9 of the system)
+PY_PACKAGE="python$PYTHON"; REDIS_PACKAGE=valkey
 if [ "${EL:-}" = 10 ]; then
-  REDIS_PACKAGE=valkey
   [ "$PYTHON" = 3.12 ] && PY_PACKAGE=python3
 fi
 case "$MODE" in

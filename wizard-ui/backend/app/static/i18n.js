@@ -108,7 +108,7 @@ const EN = {
   "Port de l’interface": "Port of the interface", "publié pour les navigateurs": "published for the browsers", "libre": "free",
   "déjà pris (une installation existante sera remplacée)": "already taken (an existing installation will be replaced)",
   "un environnement par service, depuis les paquets du kit": "one environment per service, from the packages of the kit", "un environnement par service": "one environment per service",
-  "Redis ou Valkey": "Redis or Valkey", "file des travaux et sessions (redis-server, valkey-server en EL 10)": "job queue and sessions (redis-server, valkey-server on EL 10)",
+  "Valkey": "Valkey", "file des travaux et sessions (valkey-server)": "job queue and sessions (valkey-server)",
   "construit l’interface sur ce serveur": "builds the interface on this server", "Droits root": "Root rights", "le déploiement crée le compte de service et les services système": "the deployment creates the service account and the system services",
   "à donner au déploiement": "to give to the deployment", "pg_dump (facultatif)": "pg_dump (optional)",
   "sauvegarde des bases par make backup ; sinon, les sauvegardes du serveur PostgreSQL": "backup of the databases by make backup; otherwise, the backups of the PostgreSQL server",

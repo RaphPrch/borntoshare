@@ -8,7 +8,7 @@
 | auth-service | `b2s-auth-service` (Python, FastAPI) | 8000, interne | app, jobs | Connexion : comptes locaux, AD (LDAP/LDAPS), SSO Keycloak (OIDC) ; sessions dans Redis |
 | core-service | `b2s-core-service` (Python, FastAPI) | 8000, interne | app, data, jobs | API métier, gouvernance, audit, coffre des secrets, planificateur ; publie les travaux |
 | capsule-runner | `b2s-capsule-runner` (Python, Dramatiq + agent) | 8443 ou 8080, interne | app, jobs | Worker : exécute toutes les actions sur l'AD, les serveurs de fichiers et le DFS |
-| redis | `redis:8.10` | 6379, interne | jobs | File des travaux (base 2) et sessions (base 1), persistée (AOF) |
+| redis | `valkey/valkey:9.2` (Valkey) | 6379, interne | jobs | File des travaux (base 2) et sessions (base 1), persistée (AOF) |
 | wizard-ui | sur l'hôte, jamais en conteneur (Python, FastAPI) | 8080, **publié** le temps de l'installation | — | Crée les bases et les comptes (application, audit, module 5S), applique les paquets SQL, crée le premier administrateur, enregistre la licence |
 | fives-service | `b2s-fives-service` (Python, FastAPI) | 8000, interne | app, data | Module 5S (sous licence, profil `fives`) : API `/modules/fives/*` derrière le BFF |
 | fives-scanner | `b2s-fives-scanner` (Python) | aucun | app, data | Module 5S : parcourt les dossiers sur leurs serveurs Windows (WinRM), déplace doublons et archives |
@@ -138,7 +138,7 @@ partager un même serveur.
 
 | Serveur | Ce qu'il porte | Ce qu'il faut y préparer |
 |---|---|---|
-| Serveur BornToShare (EL 9 ou 10) | le wizard (lancé là par `b2s-ctl setup`), authentification, core, Redis ou Valkey, interface (httpd), module 5S | le bundle hors ligne (`install.sh --mode native`) ; 4 Go de RAM, 8 avec le 5S |
+| Serveur BornToShare (EL 9 ou 10) | le wizard (lancé là par `b2s-ctl setup`), authentification, core, Valkey, interface (httpd), module 5S | le bundle hors ligne (`install.sh --mode native`) ; 4 Go de RAM, 8 avec le 5S |
 | Serveur du worker | le worker (`b2s-worker-agent`, `-jobs`, `-scans`), installé par SSH | le compte de déploiement ([installation.md](installation.md#compte-de-déploiement-sur-les-autres-serveurs)), Python 3.12, `krb5-workstation`, l'heure synchronisée ; il doit joindre l'AD et les serveurs de fichiers |
 | Serveur PostgreSQL | les bases | PostgreSQL 17 et `prepare-postgres.sh <adresse du serveur BornToShare>` ([installation.md](installation.md#serveur-postgresql)) |
 

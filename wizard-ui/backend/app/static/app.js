@@ -292,7 +292,7 @@ function prereqs() {
     } else {
       add("Python 3.12 ou plus", "un environnement par service", h.python || `absent (${h.python_any || "aucun"})`, h.python ? "ok" : "bad");
     }
-    add("Redis ou Valkey", "file des travaux et sessions (redis-server, valkey-server en EL 10)", h.redis || "absent : dnf install redis (EL 10 : valkey)", h.redis ? "ok" : "bad");
+    add("Valkey", "file des travaux et sessions (valkey-server)", h.redis || "absent : dnf install valkey", h.redis ? "ok" : "bad");
     if (!(kit && kit.web)) add("npm", "construit l’interface sur ce serveur", h.npm || "absent : dnf module install nodejs:26", h.npm ? "ok" : "bad");
     add("Droits root", "le déploiement crée le compte de service et les services système", h.sudo === "root" ? "root" : h.sudo === "nopasswd" ? "sudo" : "à donner au déploiement", sudo ? "ok" : "warn");
   }

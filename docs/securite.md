@@ -84,7 +84,7 @@ BornToShare ne contourne jamais un refus.
 ## Conteneurs
 
 Chaque service tourne :
-- avec un utilisateur dédié non-root (UID 10001 à 10006, redis 999) ;
+- avec un utilisateur dédié non-root (UID 10001 à 10006, valkey 999) ;
 - avec un système de fichiers en lecture seule, et `/tmp` en tmpfs `noexec` ;
 - sans aucune capacité Linux (`cap_drop: ALL`) et avec `no-new-privileges`.
 
@@ -103,7 +103,7 @@ politique de la distribution (`targeted`), au moment où il en a besoin. Ces ré
 | Interface publiée par httpd (ce serveur ou l'annexe) | booléen `httpd_can_network_connect` à `on` | `install-web.sh` | httpd transmet les requêtes au service Node.js de l'interface sur `127.0.0.1:3000` |
 | idem, port HTTPS autre que 443 | port ajouté à `http_port_t` | `install-web.sh` | httpd ne peut écouter que sur les ports de ce type |
 | idem, avec certificat | `restorecon` du certificat et de sa clé | `install-web.sh` | httpd ne lit que les fichiers de type certificat (`cert_t`) : un fichier copié depuis un autre dossier garde un mauvais type |
-| Sans conteneur : serveur BornToShare | `/var/lib/borntoshare/redis(/.*)?` en `redis_var_lib_t`, puis `restorecon` | `install-services.sh` | `redis-server` et `valkey-server` tournent confinés (`redis_t`) : ils n'écrivent que dans les dossiers de ce type (persistance) |
+| Sans conteneur : serveur BornToShare | `/var/lib/borntoshare/redis(/.*)?` en `redis_var_lib_t`, puis `restorecon` | `install-services.sh` | `valkey-server` tourne confiné (`redis_t`) : ils n'écrivent que dans les dossiers de ce type (persistance) |
 | idem, worker sur un autre serveur, Redis en TLS | port TLS (6380 par défaut) ajouté à `redis_port_t` | `install-services.sh` | Redis confiné n'écoute que sur les ports de ce type (6379 l'est déjà) |
 | Compte de déploiement des autres serveurs | `restorecon -R ~/.ssh` | l'installateur (`ssh-setup.sh`) | sshd ne lit `authorized_keys` que s'il a le bon type |
 | Worker en conteneur sur un autre serveur | volumes montés en `:Z` | `install-worker.sh` | seul le conteneur du worker lit ses secrets et ses certificats |

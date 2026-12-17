@@ -91,7 +91,7 @@ do_images() {
       */b2s-capsule-runner:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common, gssapi, krb5"; echo "code, paquets et Kerberos"') ;;
       */b2s-auth-service:*|*/b2s-core-service:*) check=(sh -ec 'python -m pip check >/dev/null; python -c "import app, b2s_common"; echo "code et paquets"') ;;
       */b2s-*) check=(sh -ec 'python -m pip check >/dev/null; echo "paquets"') ;;
-      */redis:*) check=(redis-server --version) ;;
+      */valkey:*) check=(valkey-server --version) ;;
       *) echo "$image : image inattendue dans le bundle" >&2; exit 1 ;;
     esac
     step "$image, sans réseau"
