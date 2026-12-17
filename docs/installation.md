@@ -61,11 +61,15 @@ de le préparer :
 > mène pas non plus à lui : le wizard refuse les deux et propose ce nom. PostgreSQL doit écouter sur une adresse de
 > ce serveur (`listen_addresses`) et `pg_hba.conf` accepter cette adresse. Sans conteneur, `localhost` convient.
 
-**Par le script** (EL 9 : AlmaLinux, Rocky, RHEL), en root sur le serveur de la base, **une fois PostgreSQL 17
-installé** (`postgresql17-server` et `postgresql17-contrib`, depuis vos dépôts) :
+**Par le script** (EL 9 : AlmaLinux, Rocky, RHEL), en root sur le serveur de la base, **une fois
+PostgreSQL 17 installé** depuis le dépôt PGDG (postgresql.org) ou son miroir chez vous. Le script attend
+l'organisation de PGDG (`/usr/pgsql-17`, service `postgresql-17`) ; l'AppStream d'EL 9 n'a pas de PostgreSQL 17
+(15, 16 et 18 seulement) :
 
 ```bash
-scripts/db/prepare-postgres.sh <adresse du serveur BornToShare> [autres adresses…]
+# le dépôt PGDG déjà déclaré (pgdg-redhat-repo, ou votre miroir)
+dnf install postgresql17-server postgresql17-contrib
+/root/prepare-postgres.sh <adresse du serveur BornToShare> [autres adresses…]
 ```
 
 Le script est dans le dépôt (`scripts/db/`) et dans le RPM (`/usr/share/borntoshare/scripts/db/prepare-postgres.sh`)
@@ -77,7 +81,9 @@ autre serveur, celle-ci n'est pas nécessaire : seul le core ouvre la base.
 Il n'installe aucun paquet (il s'arrête s'ils manquent) ; il initialise le serveur en UTF-8,
 le fait écouter sur le réseau avec des mots de passe SCRAM-SHA-256 seulement, n'ouvre le port 5432 (pg_hba.conf et
 firewalld) qu'aux adresses données, et crée le compte du wizard `b2s_admin` (`CREATEDB CREATEROLE`, pas
-superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamais affiché. Il peut être relancé.
+superutilisateur) : son mot de passe est dans `/root/b2s_admin.pw` (0600), jamais affiché. Il peut être relancé ;
+les adresses données s'ajoutent à celles déjà autorisées. **Sans firewalld
+actif**, il le dit : seul `pg_hba.conf` filtre alors, le port 5432 reste joignable du réseau (votre pare-feu).
 
 **À la main**, sur n'importe quel serveur PostgreSQL 16 ou plus récent :
 

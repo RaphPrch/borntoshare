@@ -64,6 +64,9 @@ if systemctl is-active -q firewalld; then
     firewall-cmd -q --permanent --query-rich-rule="$rule" || firewall-cmd -q --permanent --add-rich-rule="$rule"
     firewall-cmd -q --query-rich-rule="$rule" || firewall-cmd -q --add-rich-rule="$rule"
   done
+  FIREWALL="pg_hba.conf et firewalld"
+else
+  FIREWALL="pg_hba.conf seulement : firewalld inactif, le port 5432 reste joignable du réseau, à filtrer par votre pare-feu"
 fi
 
 # ---- the account of the wizard: creates the databases and the accounts of BornToShare, nothing more ----
@@ -79,5 +82,5 @@ SQL
 } | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 -d postgres
 
 echo "PostgreSQL $VERSION prêt : $(runuser -u postgres -- psql -At -c 'SHOW server_version' -d postgres)"
-echo "- écoute sur le port 5432, ouvert à : $*"
+echo "- écoute sur le port 5432, ouvert à : $* ($FIREWALL)"
 echo "- compte du wizard : $ADMIN, mot de passe dans $ADMIN_PW (root seulement) ; écran « Serveur PostgreSQL » du wizard"
