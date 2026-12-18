@@ -115,6 +115,13 @@ elif has_secret b2s_db_fives; then
     COMPOSE="${COMPOSE/--profile fives /--profile fives --profile fives-analytics-local }"
   fi
 fi
+# The compose files and variables of this deployment, for make up/down/ps/logs (scripts/stack.sh): no secret
+if [ "$MODE" != native ]; then
+  { printf 'COMPOSE=%q\n' "$COMPOSE"
+    for v in B2S_VALKEY_TLS B2S_VALKEY_PORT B2S_VALKEY_INNER_PORT B2S_LOCAL_WORKER_HOST B2S_FIVES_URL B2S_ANALYTICS_URL B2S_ANALYTICS_CA_IN_CONTAINER; do
+      [ -z "${!v:-}" ] || printf 'export %s=%q\n' "$v" "${!v}"
+    done; } > .deploy-compose
+fi
 # A 5S measure running would be cut by the restart (its walk is lost, its result may not reach the core): wait
 # for it, or FORCE=1 make deploy (the scanner queues the interrupted measure again at its start)
 if [ -n "$FIVES" ] && [ "${FORCE:-0}" != "1" ]; then

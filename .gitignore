@@ -14,6 +14,7 @@ venv/
 # Secrets locaux
 .env
 .env.*
+.deploy-compose
 !.env.example
 *.env
 !*.env.example

@@ -2,7 +2,6 @@
 # BornToShare — podman-compose.yml + .env (same directory)
 # ============================================================
 
-COMPOSE := podman-compose -f podman-compose.yml
 # The way chosen by the wizard: native runs systemd units (borntoshare.target), the others Podman
 MODE := $(shell sed -n 's/^B2S_DEPLOY_MODE=//p' .env 2>/dev/null | tail -1)
 
@@ -61,23 +60,23 @@ logs:
 logs-%:
 	journalctl -f -n 200 -u 'b2s-$*'
 else
+# The compose files of the last make deploy (hybrid, remote worker, 5S module): scripts/stack.sh
 up: .env
-	scripts/images.sh build
-	$(COMPOSE) up -d
+	scripts/stack.sh up
 
 down:
-	$(COMPOSE) down
+	scripts/stack.sh down
 
 restart: down up
 
 ps:
-	$(COMPOSE) ps
+	scripts/stack.sh ps
 
 logs:
-	$(COMPOSE) logs -f --tail=200
+	scripts/stack.sh logs
 
 logs-%:
-	$(COMPOSE) logs -f --tail=200 $*
+	scripts/stack.sh logs $*
 endif
 
 backup: .env
