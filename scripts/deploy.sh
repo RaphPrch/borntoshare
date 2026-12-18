@@ -281,6 +281,22 @@ phase check "$MODE"
 wait_healthy
 [ "$MODE" != native ] && { podman image prune -f >/dev/null 2>&1 || true; }
 
+# Started again at boot (containers, hybrid): Podman has no daemon, podman-restart.service starts the containers of
+# « restart: unless-stopped »; rootless, the account also needs linger (its services without an open session).
+# Native: borntoshare.target, enabled by scripts/native/install-services.sh.
+if [ "$MODE" != native ]; then
+  if [ "$(id -u)" = 0 ]; then
+    systemctl enable podman-restart.service >/dev/null 2>&1 || echo "Attention : podman-restart.service non activé, les services ne redémarreront pas avec le serveur" >&2
+  else
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    systemctl --user enable podman-restart.service >/dev/null 2>&1 || echo "Attention : podman-restart.service non activé (systemctl --user enable podman-restart.service), les services ne redémarreront pas avec le serveur" >&2
+    if [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]; then
+      sudo -n loginctl enable-linger "$(id -un)" 2>/dev/null ||
+        echo "Attention : sans « sudo loginctl enable-linger $(id -un) », les services ne redémarrent pas avec le serveur" >&2
+    fi
+  fi
+fi
+
 if [ "$MODE" = native ]; then
   cat <<ROLLBACK
 

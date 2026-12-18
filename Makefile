@@ -3,6 +3,8 @@
 # ============================================================
 
 COMPOSE := podman-compose -f podman-compose.yml
+# The way chosen by the wizard: native runs systemd units (borntoshare.target), the others Podman
+MODE := $(shell sed -n 's/^B2S_DEPLOY_MODE=//p' .env 2>/dev/null | tail -1)
 
 .PHONY: backup help build up down restart ps logs logs-% wizard wizard-check wizard-down reset-admin uninstall otel-up otel-logs otel-down mail-up mail-down clean ad-lab-up ad-lab-down ad-lab-reset ad-lab-logs deploy lint test restore
 
@@ -12,7 +14,7 @@ help:
 	@echo "make down           stop the stack"
 	@echo "make restart        down + up"
 	@echo "make ps             containers status"
-	@echo "make logs           follow all logs   (make logs-auth-service: one service)"
+	@echo "make logs           follow all logs   (make logs-auth-service: one service; native: make logs-auth, systemd units b2s-*)"
 	@echo "make backup         save the databases, .env, certificates and secrets to backups/<date> (B2S_BACKUP_PASSPHRASE_FILE: encrypted)"
 	@echo "make restore FROM=backups/<date>   what restoring would do; CONFIRM=yes to restore, then deploy"
 	@echo "make wizard         start the database wizard (http://<host>:\$$WIZARD_PORT)"
@@ -40,6 +42,25 @@ uninstall: .env
 build: .env
 	scripts/images.sh build
 
+ifeq ($(MODE),native)
+up: .env
+	systemctl start borntoshare.target
+
+down:
+	systemctl stop borntoshare.target
+
+restart:
+	systemctl restart borntoshare.target
+
+ps:
+	@systemctl --no-pager list-units --all 'b2s-*' borntoshare.target
+
+logs:
+	journalctl -f -n 200 -u 'b2s-*'
+
+logs-%:
+	journalctl -f -n 200 -u 'b2s-$*'
+else
 up: .env
 	scripts/images.sh build
 	$(COMPOSE) up -d
@@ -57,6 +78,7 @@ logs:
 
 logs-%:
 	$(COMPOSE) logs -f --tail=200 $*
+endif
 
 backup: .env
 	./scripts/backup.sh

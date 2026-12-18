@@ -431,5 +431,10 @@ make ps              # tous les services « healthy » : /health vérifie la bas
 make logs-core-service
 ```
 
+Les mêmes commandes dans tous les modes (`b2s-ctl ps`, `b2s-ctl logs`, `b2s-ctl restart` avec le RPM) : sans
+conteneur, elles passent par systemd (`borntoshare.target`, unités `b2s-*` : `make logs-core`). Au redémarrage du
+serveur, tout repart seul : `borntoshare.target` sans conteneur ; en conteneurs et en hybride, `make deploy` active
+`podman-restart.service` et le linger du compte (avec `sudo`, sinon il affiche la commande à lancer).
+
 Dans l'application : Réglages › Infrastructure (bases, file, workers, composants), et Supervision.
 Tests de bout en bout sur un AD de test : [ad-lab.md](ad-lab.md).
