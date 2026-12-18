@@ -11,11 +11,10 @@ Puis il déploie de lui-même et s'arrête : les mises à jour passent par `make
 
 | | |
 |---|---|
-| Où il tourne | sur l'hôte, jamais en conteneur (Python, FastAPI ; page statique `backend/app/static`) : un environnement Python (`scripts/wizard-native.sh`), ou `make wizard-binary` → `dist/b2s-wizard`, un seul exécutable |
+| Où il tourne | sur l'hôte, jamais en conteneur (Python, FastAPI ; page statique `backend/app/static`) : son environnement Python `.wizard-venv` (`scripts/wizard-native.sh`, paquets du kit hors ligne), lancé par `make wizard` ou `b2s-ctl setup` |
 | Port | 8080, **publié** (`WIZARD_PORT`) le temps de l'installation |
-| Profil | `wizard` : ne démarre pas avec `make up` |
 | Appelle | PostgreSQL (compte d'installation saisi à l'écran, jamais enregistré) |
-| Outil des scripts | `python -m backend.app.db_tool` (ou `b2s-wizard db`) : paquets SQL de `make deploy`, mot de passe provisoire de `make reset-admin`, version du serveur pour `make backup` ; aucun client PostgreSQL |
+| Outil des scripts | `python -m backend.app.db_tool` : paquets SQL de `make deploy`, mot de passe provisoire de `make reset-admin`, version du serveur pour `make backup` ; aucun client PostgreSQL |
 
 ## Utilisation
 
@@ -49,7 +48,7 @@ Le wizard s'ouvre sur la façon d'installer, puis n'affiche que les étapes util
 
 ![Prérequis : où tourne chaque composant](../docs/img/wizard-prerequis.png)
 
-Les champs partent des noms déjà dans `.env` (`podman-compose.yml` les passe au wizard). Seul le mot de passe
+Les champs partent des noms déjà dans `.env` (`scripts/wizard-native.sh` les passe au wizard). Seul le mot de passe
 du compte d'installation PostgreSQL se saisit : il sert à créer les bases et les comptes, jamais enregistré.
 
 ## Comptes SQL
@@ -126,6 +125,5 @@ python -m backend.app.db_tool --host H [--port P] --user U --password-file F COM
 
 Le mot de passe est lu dans un fichier (`/etc/borntoshare/secrets`, ou le secret podman copié le temps de l'outil
 dans un fichier temporaire 0600), jamais en argument. `scripts/lib.sh` (`b2s_dbtool`) le lance avec l'environnement
-Python du wizard sur l'hôte dans tous les modes (`.wizard-venv`, depuis le kit hors ligne quand il est là, ou
-`b2s-wizard db`). `host.containers.internal` (PostgreSQL de ce serveur, vu des conteneurs) y devient l'adresse de ce
+Python du wizard sur l'hôte dans tous les modes (`.wizard-venv`, depuis le kit hors ligne quand il est là). `host.containers.internal` (PostgreSQL de ce serveur, vu des conteneurs) y devient l'adresse de ce
 serveur.

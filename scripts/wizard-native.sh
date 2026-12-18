@@ -1,23 +1,14 @@
 #!/bin/bash
-# The wizard without container (from the RPM, a host without podman, WIZARD=native or WIZARD=binary make wizard):
-# the single executable dist/b2s-wizard with WIZARD=binary (make wizard-binary: no Python needed), otherwise its own
-# Python environment in .wizard-venv (from the offline kit when there is one: offline/wheels). On WIZARD_PORT, the
+# The wizard on the host, never in a container (make wizard, b2s-ctl setup): its own Python environment in
+# .wizard-venv (from the offline kit when there is one: offline/wheels, nothing downloaded). On WIZARD_PORT, the
 # secrets of the accounts in secrets/ as with the container; scripts/after-wizard.sh follows it by its process
 # (B2S_WIZARD_PID).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 
-# The single executable only when asked (WIZARD=binary make wizard): one built earlier may hold an older wizard
-BINARY=""
-if [ "${B2S_WIZARD_BINARY:-}" = 1 ]; then
-  [ -x dist/b2s-wizard ] || { echo "dist/b2s-wizard absent : make wizard-binary d'abord" >&2; exit 1; }
-  BINARY="$PWD/dist/b2s-wizard"
-fi
 # Its Python environment (.wizard-venv): from the wheels of the offline kit when there is one (nothing downloaded)
-if [ -z "$BINARY" ]; then
-  ensure_wizard_venv || { echo "ou le binaire : make wizard-binary" >&2; exit 1; }
-fi
+ensure_wizard_venv
 
 # The fields of the wizard start from .env (names only, never a password)
 for name in DB_HOST DB_PORT DB_NAME DB_USER DB_MIGRATE_USER LOGGING_DB_NAME FIVES_DB_NAME FIVES_INVENTORY_DB_NAME FIVES_DB_USER \
@@ -29,13 +20,6 @@ for name in DB_HOST DB_PORT DB_NAME DB_USER DB_MIGRATE_USER LOGGING_DB_NAME FIVE
 done
 PORT=$(env_value WIZARD_PORT 8080)
 export SECRETS_DIR="$PWD/secrets"
-if [ -n "$BINARY" ]; then
-  WIZARD_PORT="$PORT" setsid -f "$BINARY" > secrets/.wizard.log 2>&1 < /dev/null
-  sleep 3
-  pgrep -f "^$BINARY" | head -1 > secrets/.wizard.pid
-  echo "Wizard démarré (binaire, processus $(cat secrets/.wizard.pid)), port $PORT."
-  exit 0
-fi
 cd wizard-ui
 setsid -f ../.wizard-venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT" > ../secrets/.wizard.log 2>&1 < /dev/null
 sleep 2

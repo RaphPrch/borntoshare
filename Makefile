@@ -4,7 +4,7 @@
 
 COMPOSE := podman-compose -f podman-compose.yml
 
-.PHONY: backup help build up down restart ps logs logs-% wizard wizard-check wizard-down reset-admin uninstall wizard-binary otel-up otel-logs otel-down mail-up mail-down clean ad-lab-up ad-lab-down ad-lab-reset ad-lab-logs deploy lint test restore
+.PHONY: backup help build up down restart ps logs logs-% wizard wizard-check wizard-down reset-admin uninstall otel-up otel-logs otel-down mail-up mail-down clean ad-lab-up ad-lab-down ad-lab-reset ad-lab-logs deploy lint test restore
 
 help:
 	@echo "make build          build the images"
@@ -15,8 +15,7 @@ help:
 	@echo "make logs           follow all logs   (make logs-auth-service: one service)"
 	@echo "make backup         save the databases, .env, certificates and secrets to backups/<date> (B2S_BACKUP_PASSPHRASE_FILE: encrypted)"
 	@echo "make restore FROM=backups/<date>   what restoring would do; CONFIRM=yes to restore, then deploy"
-	@echo "make wizard         start the database wizard (http://<host>:\$$WIZARD_PORT); WIZARD=binary: the executable"
-	@echo "make wizard-binary  build the wizard as a single executable (dist/b2s-wizard)"
+	@echo "make wizard         start the database wizard (http://<host>:\$$WIZARD_PORT)"
 	@echo "make wizard-check   read the prerequisites again (shown by the wizard)"
 	@echo "make wizard-down    stop the wizard"
 	@echo "make reset-admin    lost password of a local account (ACCOUNT=admin): a temporary one, to change at sign-in"
@@ -68,22 +67,16 @@ restore:
 
 # What this server offers (podman, Python, Node.js, httpd, SELinux…) is read first: the step « Prérequis » shows it.
 # The wizard never runs in a container (it installs the containers, hybrid and native modes alike): its own Python
-# environment (.wizard-venv, from the wheels of the offline kit: nothing downloaded), or with WIZARD=binary (or
-# B2S_WIZARD=binary in .env) the single executable dist/b2s-wizard.
+# environment (.wizard-venv, from the wheels of the offline kit: nothing downloaded).
 # After the installation, without a command: .env, make deploy, then the stop of the wizard (scripts/after-wizard.sh)
 wizard: .env
 	install -d -m 700 secrets
 	@scripts/host-check.sh
-	@way="$(WIZARD)"; [ -n "$$way" ] || way=$$(sed -n 's/^B2S_WIZARD=//p' .env | tail -1); \
-	B2S_WIZARD_BINARY=$$([ "$$way" = binary ] && echo 1) scripts/wizard-native.sh && \
+	@scripts/wizard-native.sh && \
 	B2S_WIZARD_PID="$$(cat secrets/.wizard.pid)" setsid -f scripts/after-wizard.sh >> secrets/.after-wizard.log 2>&1 < /dev/null
 	@echo "Wizard started. Once the installation is done, the deployment follows by itself."
 	@scripts/wizard-firewall.sh open
 	@scripts/wizard-links.sh
-
-# The wizard as a single executable (dist/b2s-wizard: no Python, no Podman to run it); WIZARD=binary make wizard uses it
-wizard-binary:
-	./wizard-ui/binary/build.sh
 
 # Read the prerequisites again (after installing httpd, Node.js…), then « Relire » in the wizard
 wizard-check:

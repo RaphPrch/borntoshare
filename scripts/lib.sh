@@ -131,13 +131,8 @@ b2s_dbtool() {
 }
 
 # The Python of the database tool on the host (every mode): the environment of the wizard (.wizard-venv, made here
-# when missing: from the wheels of the offline kit when there is one, never PyPI then), or its single executable when
-# asked (B2S_WIZARD=binary in .env) or when this server has no Python for it. Not by default: one built earlier may
-# hold an older tool (as scripts/wizard-native.sh)
+# when missing: from the wheels of the offline kit when there is one, never PyPI then)
 wizard_python() {
-  if [ -x dist/b2s-wizard ] && { [ "$(env_value B2S_WIZARD)" = binary ] || ! python_for_venv >/dev/null 2>&1; }; then
-    echo "$PWD/dist/b2s-wizard db"; return
-  fi
   ensure_wizard_venv >&2 || return 1
   echo "$PWD/.wizard-venv/bin/python -m backend.app.db_tool"
 }

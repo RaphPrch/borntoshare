@@ -29,11 +29,14 @@ Source0:        borntoshare-%{version}.tar.gz
 ExclusiveArch:  x86_64
 
 # What every way to install needs (scripts, make, wizard prerequisites). The rest depends on the way chosen and comes
-# from the repositories of the distribution (install.sh of the kit installs it): Python %{b2s_python}, Valkey, httpd,
-# mod_ssl, krb5-workstation, samba-client without containers; Podman with them.
+# from the repositories of the distribution (install.sh of the kit installs it): Valkey, httpd, mod_ssl,
+# krb5-workstation, samba-client without containers; Podman with them.
 # /usr/bin/curl: curl or curl-minimal (the one of a minimal EL install; asking for « curl » would conflict with it)
 Requires:       bash coreutils findutils grep sed gawk tar gzip xz make openssl /usr/bin/curl util-linux procps-ng iproute
 Requires:       hostname diffutils python3 sudo
+# The wizard and the database tool of the scripts run on the host in every mode, with the Python the wheels of the kit
+# were built for: its executable (python3.14 in the AppStream of EL 9 and EL 10; python3 provides python3.12 on EL 10)
+Requires:       /usr/bin/python%{b2s_python}
 # The Node.js of the kit (official build) needs libatomic, in BaseOS
 Requires:       libatomic
 
