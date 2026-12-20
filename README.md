@@ -184,7 +184,6 @@ make deploy            mise à jour : paquets SQL, point de retour, reconstructi
 make backup            sauvegarde complète dans backups/<date> : bases, .env, secrets dont la clé des mots de passe
 make restore           FROM=backups/<date> : contrôle ; CONFIRM=yes pour restaurer
 make wizard            wizard d'installation (lien affiché) ; make wizard-down pour l'arrêter
-make wizard-binary     le wizard en un seul exécutable (dist/b2s-wizard), sans Python ni Podman
 make reset-admin       nouveau mot de passe provisoire pour l'administrateur local
 make uninstall         dit ce qui serait retiré ; CONFIRM=yes pour désinstaller (jamais les bases)
 make test              toutes les suites de tests, chacune dans l'image de son service

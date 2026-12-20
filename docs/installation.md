@@ -168,19 +168,14 @@ s'il existe :
 
 ```bash
 make wizard                    # affiche le lien http://<hôte>:8080/
-make wizard-binary             # construit le wizard en un seul exécutable, dist/b2s-wizard (ni Python ni Podman)
-WIZARD=binary make wizard      # lance ce binaire
 ```
 
 Le wizard ne tourne **jamais en conteneur**, quel que soit le mode choisi (conteneurs, hybride, sans conteneur) :
-son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé), ou le binaire avec
-`WIZARD=binary` (`B2S_WIZARD=binary` dans `.env`). Il lui faut Python 3.14 (`python3.14`, en EL 9 comme en EL 10), installé par `install.sh` du kit. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
+son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé). Il lui faut Python 3.14
+(`python3.14`, en EL 9 comme en EL 10), dépendance du RPM dans tous les modes. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant
 tout : version 4 ou plus, `podman-compose`, `podman info` utilisable par le compte, cgroups v2, réseau netavark,
 stockage overlay et son espace libre, sous-UID/GID et linger du compte (Podman sans root), `container-selinux`
 quand SELinux est appliqué. Docker n'est pas pris en charge : « Docker trouvé : Podman requis ».
-
-Le binaire `dist/b2s-wizard` (Linux x86_64, RHEL 9 ou plus récent) contient le wizard complet, ses écrans et ses
-paquets SQL ; il peut être livré seul à côté du dépôt. 
 
 Le wizard ne demande pas de jeton : son accès tient au pare-feu, ouvert au seul poste de l'administrateur (voir
 ci-dessous), le temps de l'installation. Il permet de créer le premier administrateur : sans firewalld, ouvrir le
@@ -435,6 +430,11 @@ make ps              # tous les services « healthy » : /health vérifie la bas
                      # Valkey et les processus Dramatiq (worker) ; un service « unhealthy » dit pourquoi dans /health
 make logs-core-service
 ```
+
+Les mêmes commandes dans tous les modes (`b2s-ctl ps`, `b2s-ctl logs`, `b2s-ctl restart` avec le RPM) : sans
+conteneur, elles passent par systemd (`borntoshare.target`, unités `b2s-*` : `make logs-core`). Au redémarrage du
+serveur, tout repart seul : `borntoshare.target` sans conteneur ; en conteneurs et en hybride, `make deploy` active
+`podman-restart.service` et le linger du compte (avec `sudo`, sinon il affiche la commande à lancer).
 
 Dans l'application : Réglages › Infrastructure (bases, file, workers, composants), et Supervision.
 Tests de bout en bout sur un AD de test : [ad-lab.md](ad-lab.md).

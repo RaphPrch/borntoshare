@@ -81,13 +81,11 @@ if [ "${EL:-}" = 10 ]; then
 fi
 case "$MODE" in
   native) PACKAGES="$PY_PACKAGE $VALKEY_PACKAGE httpd mod_ssl libatomic krb5-workstation samba-client policycoreutils-python-utils" ;;
-  containers) PACKAGES="podman" ;;
-  hybrid) PACKAGES="podman httpd mod_ssl policycoreutils-python-utils" ;;
+  containers) PACKAGES="$PY_PACKAGE podman" ;;
+  hybrid) PACKAGES="$PY_PACKAGE podman httpd mod_ssl policycoreutils-python-utils" ;;
 esac
-# podman-compose is not in the base repositories of EL: from the wheels of the kit, with the Python of the kit
-if [ "$MODE" = containers ] || [ "$MODE" = hybrid ]; then
-  command -v podman-compose >/dev/null 2>&1 || PACKAGES="$PACKAGES $PY_PACKAGE"
-fi
+# The Python of the kit in every mode: the wizard and the database tool of the scripts run on the host (and
+# podman-compose, not in the base repositories of EL, comes from the wheels of the kit with it)
 # Unreachable repositories (an Internet one left enabled) are skipped instead of failing the whole transaction
 DNF=(dnf -y --setopt=skip_if_unavailable=True)
 LOCAL_REPO=(--repofrompath="borntoshare-offline,file://$BUNDLE/repo" --setopt="borntoshare-offline.gpgcheck=$GPGCHECK")

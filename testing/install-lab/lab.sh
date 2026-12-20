@@ -297,8 +297,6 @@ up() {
       wizard-ui/backend/app/sql/fives) | tar -x -C "$RUN/repo"
     echo "module 5S : $(git -C "${FIVES_REPO:-$HOME/b2s-fives-module}" describe --always --dirty 2>/dev/null || echo copie)" >> "$RUN/commit"
   fi
-  # Native: the wizard as its single executable when it is built (make wizard-binary), as a customer may receive it
-  if [ "$TOPO" = native ] && [ -x "$REPO/dist/b2s-wizard" ]; then install -D -m 0755 "$REPO/dist/b2s-wizard" "$RUN/repo/dist/b2s-wizard"; fi
   local origin="http://lab-app:3000"
   [ "$TOPO" = hybrid ] && origin="https://lab-web"
   { [ "$TOPO" = native ] || [ "$TOPO" = offline ]; } && origin="$WEB_URL"
