@@ -103,7 +103,7 @@
 
 <div class="obs-page">
   <div class="v2-head">
-    <h1 class="visually-hidden">Governance Jobs</h1>
+    <h1 class="visually-hidden">{t('Governance Jobs')}</h1>
     <div class="v2-head__act">
         <label class="obs-period">
           <span>{t('Period')}</span>

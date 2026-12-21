@@ -28,8 +28,11 @@ assert.equal(redirectFor('/insights/topology', { admin: true, staff: true, featu
 assert.equal(redirectFor('/dashboard', fivesOnlyGuardian), '/five-s');
 assert.equal(redirectFor('/five-s', fivesOnlyGuardian), null);
 const fivesOnlyAdmin = { admin: true, staff: true, features: ['fives'] };
-assert.equal(redirectFor('/admin/advanced-settings/naming-policies', fivesOnlyAdmin), '/admin/advanced-settings');
-assert.equal(redirectFor('/admin/advanced-settings/governance', fivesOnlyAdmin), '/admin/advanced-settings');
+assert.equal(redirectFor('/admin/advanced-settings/naming-policies', fivesOnlyAdmin), '/admin/advanced-settings/user-sessions');
+assert.equal(redirectFor('/admin/advanced-settings/governance', fivesOnlyAdmin), '/admin/advanced-settings/user-sessions');
+// Never a redirect to a page that redirects again (the bare settings lead to the naming policy)
+const target = redirectFor('/admin/advanced-settings/naming-policies', fivesOnlyAdmin) as string;
+assert.equal(redirectFor(target, fivesOnlyAdmin), null);
 assert.equal(redirectFor('/admin/advanced-settings/notifications', fivesOnlyAdmin), null);
 assert.equal(redirectFor('/admin/advanced-settings/naming-policies', admin), null);
 console.log('route access: rules by role and license ok');
