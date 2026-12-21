@@ -12,6 +12,10 @@ INSERT INTO naming_policies (scope_type, scope_id, override_enabled, group_prefi
 VALUES ('global', 0, 1, 'B2S', '{PREFIX}_{ROOTCODE}_{PERM}', 1, 64, 'BASENAME')
 ON CONFLICT DO NOTHING;
 
+-- Redis replaced by Valkey: the built-in component of an older installation goes, with its last result
+DELETE FROM infra_services WHERE component_key = 'redis' AND is_builtin = 1;
+DELETE FROM infra_component_status WHERE component = 'service:redis';
+
 INSERT INTO infra_services (component_key, label, category, check_kind, target, is_builtin) VALUES
   ('web', 'Web interface', 'web', 'http', 'http://frontend-service:3000/login', 1),
   ('auth', 'Authentication service', 'service', 'http', 'http://auth-service:8000/health', 1),

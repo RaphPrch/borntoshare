@@ -144,6 +144,30 @@ b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value LOGGING_DB_NAME bor
 if [ -n "$FIVES$REMOTE_FIVES" ]; then
   b2s_dbtool b2s_db_migrate "$MIGRATE_USER" packs "$(env_value FIVES_DB_NAME b2s_fives)" fives
 fi
+# The components of the health check (Observability › Health) are seeded with the addresses of the containers: out of
+# containers, the worker checks them where they are. Only a row still on its seeded address changes (one an
+# administrator changed is kept).
+if [ "$MODE" != containers ]; then
+  sql_text() { printf "'%s'" "${1//\'/\'\'}"; }
+  health_target() {  # component seeded new
+    printf "UPDATE infra_services SET target = %s WHERE component_key = %s AND is_builtin = 1 AND target = %s;\n" \
+      "$(sql_text "$3")" "$(sql_text "$1")" "$(sql_text "$2")"
+  }
+  {
+    # The interface: Node.js behind httpd, reached as the users reach it unless the worker is on this very server
+    if [ "$MODE" = native ] && [ "$WEB" = local ] && [ -z "$REMOTE_WORKER" ]; then
+      health_target web http://frontend-service:3000/login http://127.0.0.1:3000/login
+    else
+      health_target web http://frontend-service:3000/login "$(env_value FRONTEND_PUBLIC_ORIGIN)/login"
+    fi
+    if [ "$MODE" = native ]; then
+      api=127.0.0.1; [ -n "$REMOTE_WORKER" ] && api=$(env_value B2S_API_HOST 127.0.0.1)
+      health_target auth http://auth-service:8000/health "http://$api:$(env_value B2S_AUTH_PORT 8101)/health"
+      health_target core http://core-service:8000/health "http://$api:$(env_value B2S_CORE_PORT 8102)/health"
+      health_target valkey valkey:6379 "$api:$( [ -n "$REMOTE_WORKER" ] && valkey_port || echo 6379)"
+    fi
+  } | b2s_dbtool b2s_db_migrate "$MIGRATE_USER" scalar "$(env_value DB_NAME borntoshare)" >/dev/null
+fi
 
 # ---- rollback point ---------------------------------------------------------------------------------------------
 if [ "$MODE" = native ]; then
