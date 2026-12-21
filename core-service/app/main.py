@@ -228,12 +228,14 @@ def health():
             db.close()
         checks["database"] = "ok"
     except Exception as exc:
-        checks["database"] = str(getattr(exc, "orig", exc))[:200]
+        logger.warning("Health: database unavailable | err=%s", str(getattr(exc, "orig", exc))[:300])
+        checks["database"] = "unavailable (see the service log)"
     try:
         Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
         checks["job_queue"] = "ok"
     except Exception as exc:
-        checks["job_queue"] = str(exc)[:200]
+        logger.warning("Health: job queue unavailable | err=%s", str(exc)[:300])
+        checks["job_queue"] = "unavailable (see the service log)"
     healthy = all(value == "ok" for value in checks.values())
     body = {"status": "ok" if healthy else "down", "service": settings.SERVICE_NAME, "checks": checks}
     return body if healthy else JSONResponse(status_code=503, content=body)

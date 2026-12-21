@@ -423,11 +423,13 @@ def _evaluate_access_request_guardrails(
     }
 
 
-_DN_SHAPE = re.compile(r"^\s*[A-Za-z][A-Za-z0-9-]*=[^,]+(,\s*[A-Za-z][A-Za-z0-9-]*=[^,]+)+\s*$")
+_RDN_SHAPE = re.compile(r"\s*[A-Za-z][A-Za-z0-9-]*=[^,]+")
 
 
 def _looks_like_dn(value: Any) -> bool:
-    return bool(_DN_SHAPE.match(str(value or "")))
+    """At least two RDNs (CN=x,OU=y), each checked alone: linear time on any input."""
+    parts = str(value or "").strip().split(",")
+    return len(parts) >= 2 and all(_RDN_SHAPE.fullmatch(part) for part in parts)
 
 
 def _extract_principal_identity(payload: Any | None) -> tuple[str | None, str | None, str | None]:

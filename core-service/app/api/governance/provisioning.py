@@ -53,7 +53,7 @@ def _normalize_access_level(value: str) -> str:
 
 
 
-_DN_RDN_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.+?)\s*$")
+_DN_RDN_RE = re.compile(r"^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(\S.*)$")  # on a stripped segment, linear time
 
 
 def _collapse_repeated_dc_suffix(segments: list[str]) -> list[str]:

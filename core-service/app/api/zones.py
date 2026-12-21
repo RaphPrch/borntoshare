@@ -186,7 +186,7 @@ def put_zone_provisioning_policy(zone_id: int, payload: dict, request: Request, 
     )
     for key in ("base_ou_dn", "static_ou_dn"):
         value = str(normalized.get(key) or "").strip()
-        if value and not _DN.match(value):
+        if value and not _is_dn(value):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={"code": "ZONE_OU_INVALID", "message": f"« {value} » n'est pas un DN valide. Exemple : OU=Groupes,DC=example,DC=test"},
@@ -258,7 +258,31 @@ def _refuse_duplicate_zone(db: Session, *, name: str | None, code: str | None, e
         )
 
 
-_DN = re.compile(r"^\s*[A-Za-z][\w-]*=(?:[^,=\\]|\\.)+(?:\s*,\s*[A-Za-z][\w-]*=(?:[^,=\\]|\\.)+)*\s*$")
+_RDN = re.compile(r"[A-Za-z][\w-]*=(?:[^,=\\]|\\.)+")
+
+
+def _dn_parts(value: str) -> list[str]:
+    """The RDNs of a DN, cut at the commas that are not escaped (« \\, » stays in its RDN)."""
+    parts, current, escaped = [], [], False
+    for char in value:
+        if escaped:
+            current.append(char)
+            escaped = False
+        elif char == "\\":
+            current.append(char)
+            escaped = True
+        elif char == ",":
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
+def _is_dn(value: str) -> bool:
+    """OU=Groupes,DC=example,DC=test: each RDN checked alone, in linear time (no catastrophic backtracking)."""
+    return all(_RDN.fullmatch(part.strip()) for part in _dn_parts(value))
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(admin_or_internal)])
