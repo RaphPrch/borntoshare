@@ -72,21 +72,6 @@ type StorageRootWriteResponse = {
   id?: number;
 };
 
-type StorageRootProbeResultPayload = {
-  last_probe_status: 'success' | 'failed' | 'running' | 'unknown' | string;
-  last_probe_at?: string | null;
-  last_probe_message?: string | null;
-  last_probe_job_id?: number | null;
-  source_type?: string | null;
-};
-
-type StorageRootProbeResultResponse = {
-  storage_root_id: number;
-  last_probe_status: string;
-  last_probe_at: string;
-  last_probe_message?: string | null;
-};
-
 type StorageRootOwnersResponse = {
   storage_root_id?: number;
   owners?: Array<Partial<StorageRootOwner>>;
@@ -264,18 +249,6 @@ export const updateStorageRoot = async (
   return {
     id: Number(data?.id ?? 0)
   };
-};
-
-export const recordStorageRootProbeResult = async (
-  fetchFn: FetchLike,
-  storageRootId: number,
-  payload: StorageRootProbeResultPayload
-): Promise<StorageRootProbeResultResponse> => {
-  return apiPostData<StorageRootProbeResultResponse>(
-    fetchFn,
-    `/storage-roots/${storageRootId}/probe-result`,
-    payload
-  );
 };
 
 export const deleteStorageRoot = async (

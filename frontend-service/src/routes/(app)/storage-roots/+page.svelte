@@ -18,7 +18,6 @@
   import {
     deleteStorageRoot,
     getStorageRootOwners,
-    recordStorageRootProbeResult,
     updateStorageRootOwners,
     type StorageRootOwner
   } from '#lib/api/storage-roots.ts';
@@ -1030,17 +1029,7 @@
         status: 'success' | 'failed',
         message: string
       ) => {
-        try {
-          await recordStorageRootProbeResult(fetch, Number(rootId), {
-            last_probe_status: status,
-            last_probe_at: completedAt,
-            last_probe_message: message,
-            source_type: 'storage_root_ui_probe'
-          });
-        } catch {
-          // Non-blocking: local UI state remains updated even if persistence fails.
-        }
-
+        // The result is recorded by core-service when the worker reports the job: only the page is updated
         patchRootOverviewProbeState(rootId, {
           storage_endpoint_last_probe_status: status,
           storage_endpoint_last_probe_at: completedAt,
@@ -1164,17 +1153,7 @@
       const completedAt = new Date().toISOString();
       const failureMessage = String(e?.message ?? t('Root probe failed'));
       const persistProbeFailure = async (message: string) => {
-        try {
-          await recordStorageRootProbeResult(fetch, Number(rootId), {
-            last_probe_status: 'failed',
-            last_probe_at: completedAt,
-            last_probe_message: message,
-            source_type: 'storage_root_ui_probe'
-          });
-        } catch {
-          // Non-blocking: local UI state remains updated even if persistence fails.
-        }
-
+        // The result is recorded by core-service when the worker reports the job: only the page is updated
         patchRootOverviewProbeState(rootId, {
           storage_endpoint_last_probe_status: 'failed',
           storage_endpoint_last_probe_at: completedAt,

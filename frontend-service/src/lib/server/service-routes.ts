@@ -72,13 +72,6 @@ export function resolveDirectRoute(pathname: string): DirectRoute | null {
   }
 
   if (
-    /^\/storage-endpoints\/\d+\/probe-result\/?$/.test(path) ||
-    /^\/storage-roots\/\d+\/probe-result\/?$/.test(path)
-  ) {
-    return { service: 'core', path: path.replace(/\/$/, '') };
-  }
-
-  if (
     path.startsWith('/identity-sources') ||
     path === '/identity' ||
     path.startsWith('/identity/')

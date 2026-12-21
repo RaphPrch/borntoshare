@@ -53,7 +53,6 @@
     deleteStorageEndpoint,
     getStorageEndpointProvisioningPolicy,
     putStorageEndpointProvisioningPolicy,
-    recordStorageEndpointProbeResult,
     type StorageEndpointProvisioningPolicy,
     type StorageEndpointProvisioningUpdatePayload
   } from '#lib/api/storage-endpoints.ts';
@@ -557,22 +556,7 @@
       };
     });
 
-    let persisted = true;
-    try {
-      await recordStorageEndpointProbeResult(fetch, endpointIdValue, {
-        ...payload,
-        source_type: 'storage_endpoint_ui_probe'
-      });
-    } catch (e) {
-      persisted = false;
-      logWarning('Storage endpoint probe snapshot persistence failed', {
-        action: 'storage_endpoints.detail.probe.persist_failed',
-        route: `/admin/storage-endpoints/${selectedId}`,
-        endpointId: endpointIdValue,
-        error: String((e as any)?.message ?? e ?? 'unknown')
-      });
-    }
-
+    // The result is recorded by core-service when the worker reports the job: only the page is updated
     if (browser) {
       window.dispatchEvent(
         new CustomEvent(PROBE_SYNC_EVENT, {
@@ -580,8 +564,7 @@
             endpoint_id: endpointIdValue,
             last_probe_status: payload.last_probe_status,
             last_probe_at: payload.last_probe_at,
-            last_probe_message: payload.last_probe_message,
-            persisted
+            last_probe_message: payload.last_probe_message
           }
         })
       );

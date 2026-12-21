@@ -5,7 +5,7 @@
   import BrandMark from '#lib/components/ui/BrandMark.svelte';
   import { createZone, updateZone, putZoneProvisioningPolicy } from '#lib/api/zones.ts';
   import { createIdentitySource, updateIdentitySource, runIdentitySnapshot } from '#lib/api/identity-sources.ts';
-  import { createStorageEndpoint, updateStorageEndpoint, recordStorageEndpointProbeResult } from '#lib/api/storage-endpoints.ts';
+  import { createStorageEndpoint, updateStorageEndpoint } from '#lib/api/storage-endpoints.ts';
   import { createIdentity } from '#lib/api/identity.ts';
   import { createStorageRoot, updateStorageRootOwners } from '#lib/api/storage-roots.ts';
   import { searchIdentityDirectory } from '#lib/api/identity-browser.ts';
@@ -498,16 +498,10 @@
       };
       if (serverId) await updateStorageEndpoint(fetch, serverId, payload);
       else serverId = Number((await createStorageEndpoint(fetch, payload))?.id);
-      // The test passed before the server existed: its state and the shares it found, recorded on the server
+      // The test passed before the server existed: the shares it found, recorded on the server
       if (serverId && serverProbe) {
         const probe = serverProbe;
         serverProbe = null;
-        await recordStorageEndpointProbeResult(fetch, serverId, {
-          last_probe_status: 'success',
-          last_probe_at: new Date().toISOString(),
-          last_probe_message: null,
-          source_type: 'storage_endpoint_ui_probe'
-        } as any).catch(() => null);
         await syncStorageRootDiscoveryForEndpoint(fetch, serverId, probe.result ?? probe).catch(() => null);
       }
     }
