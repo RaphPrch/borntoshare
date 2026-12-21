@@ -173,22 +173,6 @@ type StorageEndpointCreateResponse = {
   storage_endpoint_id?: number;
 };
 
-type StorageEndpointProbeResultPayload = {
-  last_probe_status: 'success' | 'failed' | 'running' | 'unknown' | string;
-  last_probe_at?: string | null;
-  last_probe_message?: string | null;
-  last_probe_job_id?: number | null;
-  source_type?: string | null;
-};
-
-type StorageEndpointProbeResultResponse = {
-  storage_endpoint_id: number;
-  last_probe_status: string;
-  last_probe_at: string;
-  last_probe_message?: string | null;
-  impacted_roots?: Array<Record<string, unknown>>;
-};
-
 /* ==================================================
  * READ (UI SAFE)
  * ================================================== */
@@ -416,17 +400,6 @@ export const updateStorageEndpoint = (
   payload: StorageEndpointUpdatePayload
 ): Promise<{ ok: true }> =>
   apiPatchData<{ ok: true }>(fetchFn, `/storage-endpoints/${id}`, toStorageEndpointUpdateApiPayload(payload));
-
-export const recordStorageEndpointProbeResult = (
-  fetchFn: FetchLike,
-  id: number,
-  payload: StorageEndpointProbeResultPayload
-): Promise<StorageEndpointProbeResultResponse> =>
-  apiPostData<StorageEndpointProbeResultResponse>(
-    fetchFn,
-    `/storage-endpoints/${id}/probe-result`,
-    payload
-  );
 
 export const deleteStorageEndpoint = (
   fetchFn: FetchLike,
