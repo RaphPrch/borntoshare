@@ -61,6 +61,9 @@ button { font: inherit; }
 .mode:hover { transform: translateY(-2px); border-color: var(--accent-border); box-shadow: 0 2px 4px rgba(18,59,73,.06), 0 16px 36px rgba(18,59,73,.12); }
 .mode:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 3px; }
 .mode.is-current { border-color: var(--accent-vivid); box-shadow: 0 0 0 2px var(--accent-vivid), var(--shadow-md); }
+/* A way not offered yet (containers, hybrid): shown, greyed, not chosen */
+.mode.is-soon { cursor: not-allowed; opacity: .55; filter: grayscale(1); box-shadow: none; }
+.mode.is-soon:hover { transform: none; border-color: var(--line); box-shadow: none; }
 .mode__art { height: 130px; border-radius: 10px; background: var(--bg); display: grid; place-items: center; }
 .mode__title { display: flex; align-items: center; gap: 10px; }
 .mode__title b { font-size: 21px; letter-spacing: -0.015em; }
