@@ -121,7 +121,8 @@ def health():
         Valkey.from_url(settings.CAPSULE_BROKER_URL, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 0)).ping()
         checks["job_queue"] = "ok"
     except Exception as exc:
-        checks["job_queue"] = str(exc)[:200]
+        logger.warning("Health: job queue unavailable | err=%s", str(exc)[:300])
+        checks["job_queue"] = "unavailable (see the service log)"
     healthy = all(value == "ok" for value in checks.values())
     body = {"status": "ok" if healthy else "down", "max_scope": settings.RUNNER_MAX_SCOPE, "version": settings.APP_VERSION, "checks": checks}
     return ok_data(body) if healthy else JSONResponse(status_code=503, content={**ok_data(body), "ok": False})

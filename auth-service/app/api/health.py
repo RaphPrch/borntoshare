@@ -1,7 +1,11 @@
+import logging
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.services.session_store import ValkeySessionStore, get_session_store
+
+logger = logging.getLogger("auth-service.health")
 
 router = APIRouter(tags=["health"])
 
@@ -22,7 +26,8 @@ def health():
             store.ping()
             checks["sessions"] = "ok"
         except Exception as exc:
-            checks["sessions"] = str(exc)[:200]
+            logger.warning("Health: session store unavailable | err=%s", str(exc)[:300])
+            checks["sessions"] = "unavailable (see the service log)"
     healthy = all(value == "ok" for value in checks.values())
     body = {"status": "ok" if healthy else "down", "service": "auth-service", "checks": checks}
     return body if healthy else JSONResponse(status_code=503, content=body)

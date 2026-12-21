@@ -163,7 +163,8 @@ def test_health_answers_503_with_the_failing_check(monkeypatch) -> None:
 
     monkeypatch.setattr(valkey.Valkey, "from_url", classmethod(lambda cls, *a, **k: _Valkey(False)))
     down = TestClient(main.app).get("/health")
-    assert down.status_code == 503 and down.json()["checks"]["job_queue"] == "valkey down"
+    assert down.status_code == 503 and down.json()["checks"]["job_queue"] == "unavailable (see the service log)"
+    assert "valkey down" not in down.text  # the detail goes to the log, never to an anonymous caller
 
 
 def test_liveness_answers_without_token_while_the_database_is_down(monkeypatch) -> None:

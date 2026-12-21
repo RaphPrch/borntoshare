@@ -198,6 +198,7 @@ def send_syslog(config: dict[str, Any], line: str) -> None:
         if transport == "tls":
             verify = _verify(config, "syslog-ca.pem")
             context = verify if isinstance(verify, ssl.SSLContext) else ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             if verify is False:
                 context.check_hostname = False
                 context.verify_mode = ssl.CERT_NONE

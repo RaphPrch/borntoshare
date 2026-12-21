@@ -39,6 +39,7 @@ def fetch_tls_certificate(params: dict[str, Any]):
         return False, "Missing LDAP host", {**details, "failure_code": "TLS_CERT_HOST_MISSING"}
 
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     try:

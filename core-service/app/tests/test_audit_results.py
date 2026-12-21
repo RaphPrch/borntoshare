@@ -47,9 +47,9 @@ def test_a_refused_change_is_logged_but_not_a_read_nor_an_internal_call(monkeypa
     ],
 )
 def test_organizational_units_must_be_dns(dn, valid) -> None:
-    from app.api.zones import _DN
+    from app.api.zones import _is_dn
 
-    assert bool(_DN.match(dn)) is valid
+    assert _is_dn(dn) is valid
 
 
 def test_zone_codes_are_checked() -> None:
