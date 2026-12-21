@@ -1,6 +1,7 @@
 <script lang="ts">
   import { guardUnsaved } from '#lib/utils/unsaved.ts';
   import { t } from '#lib/i18n/index.ts';
+  import { governanceEnabled } from '#lib/utils/features.ts';
   import ConfigCard from '#lib/components/settings/ConfigCard.svelte';
   import SettingRow from '#lib/components/settings/SettingRow.svelte';
   import SegmentedFilter from '#lib/components/ui/SegmentedFilter.svelte';
@@ -131,11 +132,16 @@
   </div>
   <h3 class="nt__title">{t('Which e-mails')}</h3>
   <div class="nt__events">
-    <label><input type="checkbox" bind:checked={notif.pendingToGuardians} /> {t('A new request: to the guardians of the folder')}</label>
-    <label><input type="checkbox" bind:checked={notif.decisionToRequester} /> {t('A decision: to the requester, with the comment of the guardian')}</label>
+    <!-- The requests and the accesses with an end: the access governance only (an installation for the 5S has none) -->
+    {#if $governanceEnabled}
+      <label><input type="checkbox" bind:checked={notif.pendingToGuardians} /> {t('A new request: to the guardians of the folder')}</label>
+      <label><input type="checkbox" bind:checked={notif.decisionToRequester} /> {t('A decision: to the requester, with the comment of the guardian')}</label>
+    {/if}
     <label><input type="checkbox" bind:checked={notif.adminAlerts} /> {t('A breakdown (server unreachable, component down): to the administrators')}</label>
     <label><input type="checkbox" bind:checked={notif.monthlyReport} /> {t('The monthly report, on the 1st of each month: to the administrators')}</label>
-    <label class="nt__reminder">{t('An access about to end: reminder')} <input class="b2s-input" type="number" min="0" max="60" bind:value={notif.expiryReminderDays} /> {t('days before (0: none)')}</label>
+    {#if $governanceEnabled}
+      <label class="nt__reminder">{t('An access about to end: reminder')} <input class="b2s-input" type="number" min="0" max="60" bind:value={notif.expiryReminderDays} /> {t('days before (0: none)')}</label>
+    {/if}
   </div>
   <div class="adv-actions">
     <button class="b2s-btn b2s-btn-primary" type="button" onclick={saveMail} disabled={savingMail}><i class="bi bi-check2" aria-hidden="true"></i>{savingMail ? t('Saving…') : t('Save changes')}</button>

@@ -2,6 +2,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { page } from '$app/state';
   import AdvancedSidebar, { type NavItem } from '#lib/components/settings/AdvancedSidebar.svelte';
+  import { governanceEnabled } from '#lib/utils/features.ts';
   interface Props {
     children?: import('svelte').Snippet;
   }
@@ -10,9 +11,12 @@
 
 
   // Four groups: what the governance applies, security, the platform, and what connects BornToShare to the rest
-  const nav: NavItem[] = [
+  // The first two belong to the access governance: gone on an installation for the 5S only (#lib/utils/route-access.ts)
+  const governanceNav: NavItem[] = [
     { key: 'naming-policies', label: t('Naming policy'), icon: 'bi-input-cursor-text', group: t('General') },
-    { key: 'governance', label: t('Governance'), icon: 'bi-shield-check' },
+    { key: 'governance', label: t('Governance'), icon: 'bi-shield-check' }
+  ];
+  const platformNav: NavItem[] = [
     { key: 'user-sessions', label: t('User sessions'), icon: 'bi-person-lines-fill', group: t('Security') },
     { key: 'logging', label: t('Logging'), icon: 'bi-journal-text' },
     { key: 'network', label: t('Network and DNS'), icon: 'bi-diagram-2', group: t('Network and infrastructure') },
@@ -23,6 +27,7 @@
     { key: 'notifications', label: t('Notifications'), icon: 'bi-envelope' },
     { key: 'extensions', label: t('Extensions'), icon: 'bi-plug' }
   ];
+  let nav = $derived($governanceEnabled ? [...governanceNav, ...platformNav] : platformNav);
 
   const defaultHeader = {
     title: 'Settings',

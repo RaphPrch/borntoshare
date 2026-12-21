@@ -10,12 +10,17 @@ export const STAFF_ONLY = ['/observability', '/insights', '/reports', '/five-s',
 /** The map of the servers (their hosts, the messages of their probes) */
 export const ADMIN_ONLY = ['/insights/topology'];
 
+/** Advanced settings of the access governance only: gone on an installation for the 5S only */
+export const GOVERNANCE_SETTINGS = ['/admin/advanced-settings/naming-policies', '/admin/advanced-settings/governance'];
+
 /** Where to send someone who may not open `path`; null when the page is his */
 export function redirectFor(path: string, ctx: AccessContext): string | null {
   if (!ctx.staff && STAFF_ONLY.some((prefix) => covers(prefix, path))) return '/dashboard';
   if (!ctx.admin && ADMIN_ONLY.some((prefix) => covers(prefix, path))) return '/dashboard';
   // An installation for the 5S only: no access request, no exposure; the dashboard of a guardian is the 5S
   if (!ctx.features.includes('governance')) {
+    // Its settings too: the names of the access groups, the rules of the requests
+    if (GOVERNANCE_SETTINGS.some((prefix) => covers(prefix, path))) return '/admin/advanced-settings';
     const home = ctx.features.includes('fives') && ctx.staff ? '/five-s' : '/dashboard';
     if (covers('/access-requests', path) || covers('/exposure', path) || covers('/insights/exposure', path) || (path === '/dashboard' && ctx.staff && !ctx.admin)) {
       return path === home ? null : home;

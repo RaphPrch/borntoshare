@@ -27,4 +27,9 @@ assert.equal(redirectFor('/insights', { admin: false, staff: true, features: ['g
 assert.equal(redirectFor('/insights/topology', { admin: true, staff: true, features: ['governance'] }), null);
 assert.equal(redirectFor('/dashboard', fivesOnlyGuardian), '/five-s');
 assert.equal(redirectFor('/five-s', fivesOnlyGuardian), null);
+const fivesOnlyAdmin = { admin: true, staff: true, features: ['fives'] };
+assert.equal(redirectFor('/admin/advanced-settings/naming-policies', fivesOnlyAdmin), '/admin/advanced-settings');
+assert.equal(redirectFor('/admin/advanced-settings/governance', fivesOnlyAdmin), '/admin/advanced-settings');
+assert.equal(redirectFor('/admin/advanced-settings/notifications', fivesOnlyAdmin), null);
+assert.equal(redirectFor('/admin/advanced-settings/naming-policies', admin), null);
 console.log('route access: rules by role and license ok');
