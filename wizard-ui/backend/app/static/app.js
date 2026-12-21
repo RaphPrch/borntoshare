@@ -1022,7 +1022,8 @@ function followDeploy() {
     $("p2_phase").textContent = d.state === "waiting" ? "En attente du déploiement…" : d.state === "done" ? "Terminé" : d.state === "failed" ? "Arrêté" : (phases[index] || d.phase) + "…";
     $("p2_waiting").hidden = !(d.state === "waiting" && Date.now() - started > 30000);
     if (d.state === "done") {
-      const url = d.app_url || state.result?.env.find(([k]) => k === "FRONTEND_PUBLIC_ORIGIN")?.[1] || "";
+      // The address chosen here: the environment of this process still has the .env from before the installation
+      const url = state.result?.env.find(([k]) => k === "FRONTEND_PUBLIC_ORIGIN")?.[1] || originOf() || d.app_url || "";
       $("d2_url").textContent = url;
       if (url) $("f_open").href = url;
       state.stage = "done2";
