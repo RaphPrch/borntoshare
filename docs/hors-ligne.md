@@ -150,7 +150,8 @@ packaging/offline/build-kit.sh --images            # avec les images (conteneurs
 packaging/offline/build-kit.sh --images --sign <id de clé GPG>
 ```
 
-Tout se construit dans des conteneurs AlmaLinux 9, rien n'est installé sur la machine de construction :
+Tout se construit dans des conteneurs AlmaLinux de la version visée (9, ou 10 avec `B2S_EL=10`), rien n'est installé
+sur la machine de construction :
 
 - les wheels de chaque `requirements.txt`, Kerberos compris, avec la preuve que chaque environnement s'installe
   sans index ;
@@ -161,9 +162,9 @@ Tout se construit dans des conteneurs AlmaLinux 9, rien n'est installé sur la m
 - en option, les images. Elles sont construites par `scripts/images.sh`, la seule façon de les construire, que
   `make deploy` et le labo utilisent aussi.
 
-La version vient du tag `vX.Y.Z`, sinon `0.<date>` et la release `1.git<commit>` (`B2S_VERSION`, `B2S_RELEASE`
-pour la forcer). Le module 5S est inclus seulement quand ses dossiers sont dans la copie de travail. Il vient d'un
-dépôt privé : jamais dans un build public.
+La version vient du tag `vX.Y.Z`, sinon `0.<date>.<heure UTC>` (deux kits du même jour se suivent pour `rpm`) et la
+release `1.git<commit>` (`B2S_VERSION`, `B2S_RELEASE` pour la forcer). Le module 5S est inclus seulement quand ses
+dossiers sont dans la copie de travail. Il vient d'un dépôt privé : jamais dans un build public.
 
 Signature dans la CI : secrets `B2S_GPG_PRIVATE_KEY` (clé privée en armure ASCII) et `B2S_GPG_KEY_ID`.
 
