@@ -112,5 +112,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          # Never published from here: a draft (the release is published by hand, once checked)
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag --draft
           gh release upload "$GITHUB_REF_NAME" dist/borntoshare-*-offline*.tar.gz dist/borntoshare-*-offline*.tar.gz.sha256 --clobber
