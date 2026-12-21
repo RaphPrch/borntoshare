@@ -10,7 +10,7 @@ const EN = {
   "BornToShare · Installation": "BornToShare · Installation",
   "Comment installer BornToShare ?": "How to install BornToShare?",
   "Les bases restent sur votre PostgreSQL dans les trois cas. Ce qui change : où tournent les services, et qui publie l’interface web.": "The databases stay on your PostgreSQL in all three cases. What changes: where the services run, and who publishes the web interface.",
-  "Tout en conteneurs": "All in containers", "Hybride": "Hybrid", "Sans conteneur": "Without containers", "Recommandé": "Recommended",
+  "Tout en conteneurs": "All in containers", "Hybride": "Hybrid", "Sans conteneur": "Without containers", "Recommandé": "Recommended", "Bientôt disponible": "Coming soon",
   "Tous les services et l’interface dans Podman, sur ce serveur. Une mise à jour remplace les images ; un retour arrière est une commande.": "Every service and the interface in Podman, on this server. An update replaces the images; a rollback is one command.",
   "Les services en conteneurs ; l’interface en service Node.js publiée par votre Apache httpd, ici ou sur un serveur web annexe.": "The services in containers; the interface as a Node.js service published by your Apache httpd, here or on an annex web server.",
   "Chaque service en unité systemd avec son environnement Python ; Valkey du système ; l’interface publiée par httpd.": "Each service as a systemd unit with its own Python environment; the system Valkey; the interface published by httpd.",

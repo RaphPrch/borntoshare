@@ -170,6 +170,10 @@ s'il existe :
 make wizard                    # affiche le lien http://<hôte>:8080/
 ```
 
+Pour l'instant, le wizard propose **seulement l'installation sans conteneur** (services systemd). Les modes
+« Tout en conteneurs » et « Hybride » sont affichés en gris, « Bientôt disponible » ; les scripts les gèrent
+toujours.
+
 Le wizard ne tourne **jamais en conteneur**, quel que soit le mode choisi (conteneurs, hybride, sans conteneur) :
 son environnement Python sur le serveur (`.wizard-venv`, paquets du kit, rien de téléchargé). Il lui faut Python 3.14
 (`python3.14`, en EL 9 comme en EL 10), dépendance du RPM dans tous les modes. En conteneurs et en hybride, l'étape « Prérequis » vérifie Podman avant

@@ -948,6 +948,8 @@ $$(".eye").forEach((b) => {
   b.addEventListener("click", () => { const input = b.previousElementSibling; input.type = input.type === "password" ? "text" : "password"; });
 });
 $$(".mode").forEach((b) => b.addEventListener("click", () => {
+  // Containers and hybrid are not offered yet (index.html: greyed, « Bientôt disponible »)
+  if (b.disabled) return;
   state.mode = b.dataset.mode;
   if (state.mode === "containers") state.web = "local";
   $("launcher").hidden = true;
