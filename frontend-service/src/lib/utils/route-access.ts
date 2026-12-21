@@ -20,7 +20,8 @@ export function redirectFor(path: string, ctx: AccessContext): string | null {
   // An installation for the 5S only: no access request, no exposure; the dashboard of a guardian is the 5S
   if (!ctx.features.includes('governance')) {
     // Its settings too: the names of the access groups, the rules of the requests
-    if (GOVERNANCE_SETTINGS.some((prefix) => covers(prefix, path))) return '/admin/advanced-settings';
+    // To the first section left (the bare /admin/advanced-settings leads to the naming policy: it would loop)
+    if (GOVERNANCE_SETTINGS.some((prefix) => covers(prefix, path))) return '/admin/advanced-settings/user-sessions';
     const home = ctx.features.includes('fives') && ctx.staff ? '/five-s' : '/dashboard';
     if (covers('/access-requests', path) || covers('/exposure', path) || covers('/insights/exposure', path) || (path === '/dashboard' && ctx.staff && !ctx.admin)) {
       return path === home ? null : home;

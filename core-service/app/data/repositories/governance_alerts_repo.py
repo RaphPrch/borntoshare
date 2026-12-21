@@ -588,6 +588,13 @@ class GovernanceAlertsRepo(SQLViewRepo):
                 }
             )
 
+        # An installation for the 5S only: no guardian, no access group, no request. The probe alerts only; the
+        # governance alerts of before are resolved
+        from app.services import features
+
+        if not features.enabled(self.db, "governance"):
+            return self._store_alerts(root_id, alerts, commit=commit)
+
         owner_rows = self._all(
             """
             SELECT LOWER(role) AS role, COUNT(*) AS count
@@ -814,6 +821,10 @@ class GovernanceAlertsRepo(SQLViewRepo):
                 }
             )
 
+        return self._store_alerts(root_id, alerts, commit=commit)
+
+    def _store_alerts(self, root_id: int, alerts: list[dict[str, Any]], *, commit: bool) -> list[dict[str, Any]]:
+        """The alerts of one folder now: written, and the ones no longer raised resolved."""
         active_keys = {alert["alert_key"] for alert in alerts}
         for alert in alerts:
             self._upsert_alert(alert)

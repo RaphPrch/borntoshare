@@ -30,7 +30,7 @@
   let nav = $derived($governanceEnabled ? [...governanceNav, ...platformNav] : platformNav);
 
   const defaultHeader = {
-    title: 'Settings',
+    title: t('Settings'),
     subtitle: t('How BornToShare applies the governance, protects itself and connects to the rest of the company.')
   };
 
