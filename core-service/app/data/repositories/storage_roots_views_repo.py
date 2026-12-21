@@ -154,11 +154,17 @@ class StorageRootsViewsRepo(SQLViewRepo):
 
     def _content_metrics_from_payload(self, payload: dict[str, Any] | None) -> dict[str, Any]:
         raw = dict(payload or {})
-        size_bytes = (
-            self._coerce_int(raw.get("content_size_bytes"))
-            or self._coerce_int(raw.get("estimated_size_bytes"))
-            or self._coerce_int(raw.get("size_bytes"))
-            or self._coerce_int(raw.get("folder_size_bytes"))
+        # The first size given, 0 included (an empty folder that was measured is not « not measured yet »)
+        size_bytes = next(
+            (
+                value
+                for value in (
+                    self._coerce_int(raw.get(key))
+                    for key in ("content_size_bytes", "estimated_size_bytes", "size_bytes", "folder_size_bytes")
+                )
+                if value is not None
+            ),
+            None,
         )
         scanned_at = (
             str(raw.get("content_updated_at") or "").strip()
