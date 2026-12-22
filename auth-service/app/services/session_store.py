@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import uuid
@@ -188,7 +189,9 @@ class ValkeySessionStore:
             probe.close()
 
     def _sess_key(self, session_id: str) -> str:
-        return f"{self._key_prefix}:sess:{session_id}"
+        # The id is the cookie: only its digest in the key name, which the worker's Valkey account can list (KEYS)
+        digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+        return f"{self._key_prefix}:sess:{digest}"
 
     def _user_sessions_key(self, identity_id: str) -> str:
         return f"{self._key_prefix}:user_sessions:{identity_id}"
@@ -332,7 +335,7 @@ class ValkeySessionStore:
 
     def list(self) -> list[SessionRecord]:
         out: list[SessionRecord] = []
-        pattern = self._sess_key("*")
+        pattern = f"{self._key_prefix}:sess:*"
         for key in self._client.scan_iter(match=pattern, count=200):
             raw = self._client.get(key)
             if not raw:

@@ -113,7 +113,8 @@ class _StateStore:
             )
 
     def _key(self, state: str) -> str:
-        return f"{settings.VALKEY_KEY_PREFIX}:oidc_state:{state}"
+        # Only its digest in the key name, which the worker's Valkey account can list (KEYS)
+        return f"{settings.VALKEY_KEY_PREFIX}:oidc_state:{hashlib.sha256(state.encode('utf-8')).hexdigest()}"
 
     def put(self, state: str, pending: PendingLogin) -> None:
         payload = json.dumps(pending.__dict__)
