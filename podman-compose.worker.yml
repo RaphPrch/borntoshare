@@ -3,6 +3,7 @@
 # started; the one of the other server reaches here:
 #   - Valkey, published on B2S_VALKEY_PORT and opened by scripts/firewall.sh to the address of the worker only. Its own
 #     account (b2s_worker, secret b2s_valkey_worker): the keys of the job queue only (dramatiq, dramatiq:*), no administration;
+#     KEYS allowed (dramatiq clears stopped workers with it): the names of the sessions hold only a digest of their id;
 #     auth and core keep the default account. With B2S_VALKEY_TLS=1, the published port is TLS only (secrets
 #     b2s_valkey_tls_*, made by scripts/worker/certs.sh: podman-compose.worker-tls.yml); the containers of this server
 #     keep 6379 on their internal network;
@@ -21,7 +22,7 @@ services:
       - |
         umask 077
         { printf 'user default on >%s ~* &* +@all\n' "$$(cat /run/secrets/b2s_valkey)"
-          printf 'user b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' "$$(cat /run/secrets/b2s_valkey_worker)"; } > /tmp/users.acl
+          printf 'user b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous +keys\n' "$$(cat /run/secrets/b2s_valkey_worker)"; } > /tmp/users.acl
         if [ "$$B2S_VALKEY_TLS" = 1 ]; then
           exec valkey-server --appendonly yes --appendfsync everysec --aclfile /tmp/users.acl --port 6379 --tls-port 6380 \
             --tls-cert-file /run/secrets/b2s_valkey_tls_cert --tls-key-file /run/secrets/b2s_valkey_tls_key \

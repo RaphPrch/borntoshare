@@ -282,7 +282,9 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
 
    Pour un **worker sur un autre serveur** : le core (`B2S_CORE_PORT`) et Valkey sont publiés ici et ouverts à
    l'adresse du worker seulement. Valkey lui donne un **compte à lui** (`b2s_worker`, secret `b2s_valkey_worker`) limité
-   aux clés de la file des travaux : ni les sessions, ni l'administration. **Valkey en TLS** (recommandé, case cochée par
+   aux clés de la file des travaux : ni les sessions, ni l'administration. Il peut lister les noms des clés (`KEYS`,
+   dont dramatiq a besoin pour nettoyer les workers arrêtés) : ceux des sessions ne contiennent qu'une empreinte de leur
+   identifiant, jamais le cookie. **Valkey en TLS** (recommandé, case cochée par
    défaut) : port 6380, seul port ouvert au worker ; sans TLS, 6379. Les **certificats** (Valkey, agent du worker en
    HTTPS sur 8443) viennent :
    - de l'**autorité de l'installation** (par défaut) : BornToShare la crée (`analytics-certs/ca.pem`, sauvegardée par

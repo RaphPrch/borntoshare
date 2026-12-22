@@ -291,9 +291,10 @@ ENV
       "$(cat "$SECRETS/b2s_valkey")" > "$ETC/valkey.conf")
   else
     # A worker on another server: Valkey on the network (scripts/firewall.sh opens B2S_VALKEY_PORT to the worker only),
-    # the worker with its own account (the job queue only), in TLS with B2S_VALKEY_TLS=1 (scripts/worker/certs.sh)
+    # the worker with its own account (the job queue only; KEYS for dramatiq's cleanup of stopped workers: the names of
+    # the sessions hold only a digest of their id), in TLS with B2S_VALKEY_TLS=1 (scripts/worker/certs.sh)
     (umask 077
-     printf 'user default on >%s ~* &* +@all\nuser b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous\n' \
+     printf 'user default on >%s ~* &* +@all\nuser b2s_worker on >%s ~dramatiq ~dramatiq:* &* +@all -@admin -@dangerous +keys\n' \
        "$(cat "$SECRETS/b2s_valkey")" "$(cat "$SECRETS/b2s_valkey_worker")" > "$ETC/valkey.users.acl"
      # The services of this server stay on 6379 (127.0.0.1); the worker uses 6379 too, or the TLS port B2S_VALKEY_PORT
      printf 'bind 0.0.0.0\nport 6379\nprotected-mode yes\naclfile /etc/borntoshare/valkey.users.acl\ndir /var/lib/borntoshare/valkey\nappendonly yes\nappendfsync everysec\n' > "$ETC/valkey.conf")
