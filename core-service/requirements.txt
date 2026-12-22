@@ -1,7 +1,7 @@
 # core-service — runtime dependencies (Python 3.14)
 # Pinned: the same library has the same version in every service. Update them together.
-fastapi==0.168.0
-uvicorn[standard]==0.56.0
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 sqlalchemy==2.1.10
@@ -10,6 +10,6 @@ cryptography==51.0.1
 bcrypt==5.1.0
 dramatiq==2.2.1
 # redis-py: only for the broker of Dramatiq (dramatiq.brokers.redis); the code uses the valkey client
-redis==8.2.0
+redis==8.2.1
 valkey==6.2.0
 httpx==0.29.0
