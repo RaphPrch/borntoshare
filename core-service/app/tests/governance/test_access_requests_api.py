@@ -197,6 +197,12 @@ def test_bulk_decision_approve_reports_a_job_still_running(monkeypatch) -> None:
     assert "/api/access-requests/bulk" not in [path for path, _ in calls]
 
 
+async def _never_approved(path: str):
+    # A rejection first asks whether an approval already ran (it may have put the person in AD groups)
+    assert path.endswith("/approval-attempted"), path
+    return False
+
+
 def test_bulk_decision_non_approve_proxies_to_core(monkeypatch) -> None:
     calls: list[tuple[str, dict, int, str | None, int]] = []
 
@@ -218,7 +224,7 @@ def test_bulk_decision_non_approve_proxies_to_core(monkeypatch) -> None:
             }
         }
 
-    fakes = fake_routes(monkeypatch, api, post=_fake_internal_post)
+    fakes = fake_routes(monkeypatch, api, get=_never_approved, post=_fake_internal_post)
 
     out = asyncio.run(api.bulk_decision(_Req({"ids": [1], "decision": "reject"})))
 
@@ -479,7 +485,7 @@ def test_bulk_decision_non_approve_preserves_core_http_exception(monkeypatch) ->
         _ = path, payload
         raise HTTPException(status_code=502, detail={"error_code": "INTERNAL_CALL_FAILURE"})
 
-    fake_routes(monkeypatch, api, post=_fake_internal_post)
+    fake_routes(monkeypatch, api, get=_never_approved, post=_fake_internal_post)
 
     try:
         asyncio.run(api.bulk_decision(_Req({"ids": [1], "decision": "reject"}, request_id="req_test_502")))

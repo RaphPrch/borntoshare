@@ -1138,6 +1138,12 @@ def forget_direct_membership(
     return True
 
 
+def approval_was_attempted(access_request_id: int, db: Session = Depends(get_db)) -> bool:
+    """An approval already ran for this request (an item execution is recorded): it may have put the person in AD
+    groups before failing, so a rejection must take them out again."""
+    return access_requests_sql.approval_attempted_1(db, {"id": int(access_request_id)}).first() is not None
+
+
 def other_active_request_for_level(
     access_request_id: int,
     storage_root_id: int,

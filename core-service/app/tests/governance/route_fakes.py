@@ -42,6 +42,10 @@ ROUTES: dict[Callable[..., Any], tuple[str, str]] = {
         "GET",
         "/api/internal/access-requests/{access_request_id}/other-active",
     ),
+    access_requests.approval_was_attempted: (
+        "GET",
+        "/api/internal/access-requests/{access_request_id}/approval-attempted",
+    ),
     access_requests.forget_direct_membership: ("POST", "/api/internal/access-requests/forget-membership"),
     access_requests.bulk_decision: ("POST", "/api/access-requests/bulk"),
     internal_directory_snapshots.create_snapshot_run: ("POST", "/api/internal/directory-snapshots/runs"),

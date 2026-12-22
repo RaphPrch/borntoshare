@@ -41,3 +41,41 @@ def test_a_request_being_approved_is_not_approved_twice(monkeypatch) -> None:
     out = asyncio.run(api.bulk_decision(_Req({"ids": [5], "decision": "approve"})))["data"]
     assert out["failed_ids"] == [5]
     assert api._approvals_in_progress == {5}
+
+
+def _reject_fakes(monkeypatch, *, attempted: bool) -> list[int]:
+    async def get(path):
+        assert path.endswith("/approval-attempted"), path
+        return attempted
+
+    async def post(path, payload):
+        assert path == "/api/access-requests/bulk" and payload["decision"] == "reject"
+        return {"ok": True, "updated_ids": list(payload["ids"]), "updated_count": len(payload["ids"])}
+
+    fake_routes(monkeypatch, api, get=get, post=post)
+    removed: list[int] = []
+
+    async def revoke(*, req_id, request, correlation_id):
+        assert correlation_id.startswith(f"rej_{req_id}_")
+        removed.append(req_id)
+        return None
+
+    monkeypatch.setattr(api, "_revoke_request_memberships", revoke)
+    return removed
+
+
+def test_rejecting_after_a_failed_approval_takes_the_person_out_of_the_groups(monkeypatch) -> None:
+    # The approval added the member, then the ACL was refused: the request stayed pending, the member in the group
+    removed = _reject_fakes(monkeypatch, attempted=True)
+    out = asyncio.run(api.bulk_decision(_Req({"ids": [5], "decision": "reject"})))["data"]
+    assert out["updated_ids"] == [5]
+    assert removed == [5]
+    assert out["memberships_removed_ids"] == [5]
+
+
+def test_rejecting_a_request_never_approved_touches_no_group(monkeypatch) -> None:
+    removed = _reject_fakes(monkeypatch, attempted=False)
+    out = asyncio.run(api.bulk_decision(_Req({"ids": [5], "decision": "reject"})))["data"]
+    assert out["updated_ids"] == [5]
+    assert removed == []
+    assert "memberships_removed_ids" not in out

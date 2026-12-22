@@ -197,6 +197,11 @@ def build_access_request_provisioning_plan_2(db: Session, params: Any) -> Any:
     )
 
 
+def approval_attempted_1(db: Session, params: Any) -> Any:
+    """SELECT 1 FROM access_request_item_executions WHERE access_request_id = :id LIMIT 1"""
+    return db.execute(text("SELECT 1 FROM access_request_item_executions WHERE access_request_id = :id LIMIT 1"), params)
+
+
 def summarize_visibility_sources_for_request_1(db: Session, params: Any) -> Any:
     """SELECT result_json FROM access_request_item_executions WHERE access_request_id = :id AND UPPER(COALESCE(status"""
     return db.execute(

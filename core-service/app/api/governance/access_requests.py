@@ -697,6 +697,12 @@ async def bulk_decision(request: Request) -> dict[str, Any]:
     undecided, already_decided = await _split_already_decided(requested_ids, request)
 
     if decision != "approve":
+        # An approval that failed half-way (the ACL refused) may have put the person in the AD groups already: a
+        # rejection takes them out, as a revocation does (a group still granted by another request keeps them)
+        attempted = [
+            int(req_id) for req_id in undecided
+            if decision == "reject" and await call_route(access_requests_routes.approval_was_attempted, access_request_id=int(req_id))
+        ]
         result = {}
         if undecided:
             result = unwrap_data(
@@ -706,6 +712,15 @@ async def bulk_decision(request: Request) -> dict[str, Any]:
                     request=request,
                 )
             )
+        rejected = {int(i) for i in (result or {}).get("updated_ids") or []}
+        for req_id in [i for i in attempted if i in rejected]:
+            problem = await _revoke_request_memberships(
+                req_id=req_id, request=request, correlation_id=f"rej_{req_id}_{uuid.uuid4().hex[:10]}",
+            )
+            if problem:
+                result.setdefault("memberships_not_removed", {})[req_id] = problem
+            else:
+                result.setdefault("memberships_removed_ids", []).append(req_id)
         return ui_data(_with_already_decided(result, decision, requested_ids, undecided, already_decided))
 
     await call_route(access_requests_routes.ensure_requests_approvable, ids=undecided, request=request)
