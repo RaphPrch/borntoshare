@@ -46,7 +46,7 @@
     "test:trends": "npx tsx ./src/lib/utils/trends.test.ts"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^26.6.12",
