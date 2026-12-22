@@ -50,11 +50,11 @@ fi
 PHASES=(secrets database rollback)
 [ -n "$REMOTE_ANALYTICS" ] && PHASES+=("analytics")
 PHASES+=("services")
+{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && PHASES+=("firewall")
 [ -n "$REMOTE_WORKER" ] && PHASES+=("worker")
 [ -n "$REMOTE_FIVES" ] && PHASES+=("fives")
 [ -n "$REMOTE_LAKE" ] && PHASES+=("lake")
 [ -n "$WEB" ] && PHASES+=("web")
-{ [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; } && PHASES+=("firewall")
 PHASES+=("check")
 LABEL_secrets="Secrets"; LABEL_database="Paquets SQL"; LABEL_rollback="Point de retour"; LABEL_services="Services"
 LABEL_worker="Worker"; LABEL_fives="Module 5S"; LABEL_analytics="Inventaire 5S"; LABEL_lake="Lac Parquet 5S"; LABEL_web="Interface web"; LABEL_firewall="Pare-feu"; LABEL_check="Vérification"
@@ -239,6 +239,12 @@ else
   fi
 fi
 
+# ---- ports of this server open to the other servers: before them, which check the core and Valkey as they install
+if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; then
+  phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; [ -n "$REMOTE_FIVES" ] && echo " $(env_value B2S_FIVES_IP)"; [ -n "$REMOTE_LAKE" ] && echo " $(env_value B2S_LAKE_IP)"; } | xargs)"
+  as_root scripts/web/firewall.sh
+fi
+
 # ---- worker on another server -----------------------------------------------------------------------------------------
 if [ -n "$REMOTE_WORKER" ]; then
   phase worker "$(env_value B2S_WORKER_HOST)"
@@ -281,10 +287,6 @@ if [ -n "$WEB" ]; then
   fi
   # The package holds the token of the services: kept only when it must be copied by hand
   if [ "$WEB" = local ] || [ "$(env_value B2S_WEB_PUSH ssh)" = ssh ]; then rm -rf dist/borntoshare-web; fi
-fi
-if [ "$WEB" = annex ] || [ -n "$REMOTE_WORKER" ] || [ -n "$REMOTE_FIVES" ] || [ -n "$REMOTE_LAKE" ]; then
-  phase firewall "ports ouverts à $( { [ "$WEB" = annex ] && env_value B2S_WEB_IP; [ -n "$REMOTE_WORKER" ] && echo " $(env_value B2S_WORKER_IP)"; [ -n "$REMOTE_FIVES" ] && echo " $(env_value B2S_FIVES_IP)"; [ -n "$REMOTE_LAKE" ] && echo " $(env_value B2S_LAKE_IP)"; } | xargs)"
-  as_root scripts/web/firewall.sh
 fi
 
 # ---- check -------------------------------------------------------------------------------------------------------

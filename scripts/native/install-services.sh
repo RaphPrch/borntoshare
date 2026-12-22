@@ -173,7 +173,10 @@ do_services() {
   local fives="" svc services common units
   # The 5S module here, or on another server (B2S_FIVES_LOCATION=remote: installed there by scripts/fives/push-fives.sh)
   if [ -f "$SECRETS/b2s_db_fives" ] && ! fives_remote; then fives=1; fi
-  services="auth-service core-service${REMOTE_WORKER:- capsule-runner}${fives:+ fives-service fives-scanner}"
+  # The worker here only when it is not on its own server (REMOTE_WORKER=1: installed there by scripts/worker/push-worker.sh)
+  services="auth-service core-service"
+  [ -n "$REMOTE_WORKER" ] || services="$services capsule-runner"
+  services="$services${fives:+ fives-service fives-scanner}"
   install -d -m 0755 "$APP" "$CERTS"
   install -d -m 0750 "$VAR/valkey"
   owner "$USER_NAME:$USER_NAME" "$VAR" "$VAR/valkey"
@@ -347,6 +350,7 @@ UNIT
     for u in b2s-agent b2s-jobs b2s-scans; do
       run systemctl disable --now "$u" 2>/dev/null || true
       rm -f "$UNITS/$u.service"
+      run systemctl reset-failed "$u" 2>/dev/null || true
     done
   elif [ -f "$CERTS/agent.crt" ] && [ -f "$CERTS/agent.key" ]; then
     unit b2s-agent "agent du worker (HTTPS)" "$bin/capsule-runner/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port $AGENT_PORT --no-access-log --ssl-certfile /etc/b2s/certs/agent.crt --ssl-keyfile /etc/b2s/certs/agent.key" capsule-runner

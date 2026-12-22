@@ -38,7 +38,7 @@ if ! systemctl is-active -q firewalld; then
 fi
 for port in "${!allowed[@]}"; do
   # Earlier rules of BornToShare on this port (another address)
-  firewall-cmd --permanent --list-rich-rules | grep -E "port port=\"$port\" protocol=\"tcp\" accept" | while read -r rule; do
+  firewall-cmd --permanent --list-rich-rules | { grep -E "port port=\"$port\" protocol=\"tcp\" accept" || true; } | while read -r rule; do
     firewall-cmd -q --permanent --remove-rich-rule="$rule"
   done
   for ip in ${allowed[$port]}; do

@@ -36,7 +36,7 @@ if [ "${1:-}" = remove ]; then
   rm -rf "$ETC" "$APP" "$CERTS"
   id "$USER_NAME" >/dev/null 2>&1 && userdel "$USER_NAME" 2>/dev/null || true
   if systemctl is-active -q firewalld; then
-    firewall-cmd --permanent --list-rich-rules | grep 'port port="8443" protocol="tcp" accept' | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
+    firewall-cmd --permanent --list-rich-rules | { grep 'port port="8443" protocol="tcp" accept' || true; } | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
     firewall-cmd -q --reload
   fi
   echo "Worker de BornToShare retiré de ce serveur"
@@ -70,6 +70,7 @@ else
       || { echo "Les paquets du kit hors ligne sont pour Python $want : dnf install python$want" >&2; exit 1; }
   fi
   command -v kinit >/dev/null || { echo "kinit absent (Kerberos des serveurs Windows) : dnf install krb5-workstation" >&2; exit 1; }
+  command -v smbcacls >/dev/null || { echo "smbcacls absent (ACL NTFS des serveurs de fichiers) : dnf install samba-client" >&2; exit 1; }
 fi
 
 # ---- settings, secrets, certificates: root and the worker only ----
@@ -84,6 +85,9 @@ install -m 0600 worker.env "$ETC/worker.env"
 for secret in secrets/*; do install -m 0400 "$secret" "$ETC/secrets/$(basename "$secret")"; done
 chown -R "root:$OWNER" "$ETC/secrets" "$CERTS" 2>/dev/null || chown -R "$OWNER" "$ETC/secrets" "$CERTS"
 [ "$MODE" = containers ] && chown "$OWNER" "$ETC/secrets"/* "$CERTS"
+# Native: the services run as the worker account, which reads its secrets through its group (worker.env stays root's:
+# systemd reads it)
+if [ "$MODE" = native ]; then chgrp "$OWNER" "$ETC"; chmod 0440 "$ETC/secrets"/*; fi
 install -m 0644 certs/trust.pem "$CERTS/valkey-ca.pem"
 # Files of an installation of before, under the names of Redis (renamed Valkey)
 rm -f "$ETC/secrets/b2s_redis_worker" "$CERTS/redis-ca.pem"
@@ -179,7 +183,7 @@ fi
 if systemctl is-active -q firewalld; then
   if [[ "$MAIN_IP" =~ ^[0-9a-fA-F.:]+$ ]]; then
     family=ipv4; [[ "$MAIN_IP" == *:* ]] && family=ipv6
-    firewall-cmd --permanent --list-rich-rules | grep 'port port="8443" protocol="tcp" accept' | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
+    firewall-cmd --permanent --list-rich-rules | { grep 'port port="8443" protocol="tcp" accept' || true; } | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
     firewall-cmd -q --permanent --add-rich-rule="rule family=\"$family\" source address=\"$MAIN_IP\" port port=\"8443\" protocol=\"tcp\" accept"
     firewall-cmd -q --reload
     echo "  port 8443 (agent) ouvert à $MAIN_IP seulement"

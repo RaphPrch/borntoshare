@@ -92,7 +92,7 @@ if [ -n "${1:-}" ]; then
   addresses=$(hostname -I 2>/dev/null)
   echo "R_ADDRESSES=$addresses"
   case " $addresses " in *" $4 "*) echo "R_IP=yes" ;; esac
-  echo "R_API=$(getent hosts "$5" 2>/dev/null | awk '{print $1; exit}')"
+  echo "R_API=$({ getent hosts "$5" || getent ahosts "$5"; } 2>/dev/null | awk '{print $1; exit}')"
 fi
 echo "R_DONE=yes"
 REMOTE

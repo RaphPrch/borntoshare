@@ -128,7 +128,7 @@ const EN = {
   "booléen httpd_can_network_connect, activé par le déploiement": "boolean httpd_can_network_connect, set by the deployment",
   "renseigner son serveur, puis « Vérifier le serveur du worker »": "fill in its server, then « Check the worker server »", "pas encore vérifié": "not checked yet",
   "Connexion SSH au worker": "SSH connection to the worker", "le déploiement y installe le worker en root": "the deployment installs the worker there as root",
-  "le conteneur du worker": "the container of the worker", "l’environnement du worker": "the environment of the worker", "Kerberos vers les serveurs Windows": "Kerberos to the Windows servers",
+  "le conteneur du worker": "the container of the worker", "l’environnement du worker": "the environment of the worker", "Kerberos vers les serveurs Windows": "Kerberos to the Windows servers", "ACL NTFS des serveurs de fichiers": "NTFS ACLs of the file servers", "absent : dnf install samba-client": "missing: dnf install samba-client",
   "l’agent du worker, que ce serveur surveille": "the agent of the worker, watched by this server",
   "déjà pris (une installation précédente du worker est remplacée)": "already taken (an earlier installation of the worker is replaced)",
   "ouvre le port de l’agent à ce serveur seulement": "opens the port of the agent to this server only",
