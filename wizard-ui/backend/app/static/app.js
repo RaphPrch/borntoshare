@@ -421,6 +421,7 @@ function workerPrereqs(add) {
   } else {
     add("Python 3.14 (worker)", "l’environnement du worker", w.python || "absent : dnf install python3.14", w.python ? "ok" : "bad");
     add("kinit (worker)", "Kerberos vers les serveurs Windows", w.kinit ? "présent" : "absent : dnf install krb5-workstation", w.kinit ? "ok" : "bad");
+    add("smbcacls (worker)", "ACL NTFS des serveurs de fichiers", w.smbcacls ? "présent" : "absent : dnf install samba-client", w.smbcacls ? "ok" : "bad");
   }
   add("Heure synchronisée (worker)", "Kerberos refuse plus de 5 minutes d’écart avec l’annuaire", w.ntp_synchronized ? "oui" : "non : chronyc sources, timedatectl", w.ntp_synchronized ? "ok" : "warn");
   add("Port 8443 (worker)", "l’agent du worker, que ce serveur surveille", w.port_8443 === "free" ? "libre" : "déjà pris (une installation précédente du worker est remplacée)", w.port_8443 === "free" ? "ok" : "warn");

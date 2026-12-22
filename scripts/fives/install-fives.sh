@@ -28,7 +28,7 @@ value() { grep -E "^$1=" fives.conf | tail -1 | cut -d= -f2-; }
 
 firewall_rules_removed() {
   systemctl is-active -q firewalld || return 0
-  firewall-cmd --permanent --list-rich-rules | grep "port port=\"$1\" protocol=\"tcp\" accept" | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
+  firewall-cmd --permanent --list-rich-rules | { grep "port port=\"$1\" protocol=\"tcp\" accept" || true; } | while read -r rule; do firewall-cmd -q --permanent --remove-rich-rule="$rule"; done
 }
 
 if [ "${1:-}" = remove ]; then

@@ -6,7 +6,7 @@
 |---|---|
 | Hôte | Linux EL 9 ou EL 10 (RHEL, AlmaLinux, Rocky), `make`, `git` ; 2 vCPU, 4 Go de RAM au minimum (8 Go avec le module 5S sur le même serveur). Selon la façon d'installer (section 2) : Podman 4+ et podman-compose ; ou Python 3.14, Valkey, Node.js 26+, httpd et mod_ssl. **Sans accès Internet** : le bundle hors ligne (RPM et kit), [hors-ligne.md](hors-ligne.md) |
 | SELinux | Laissé en mode enforcing : l'installation règle seulement des booléens et des types (fichiers, ports) de la politique de la distribution, détaillés dans [securite.md](securite.md#selinux) |
-| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.14 et `krb5-workstation` (sans conteneur), l'heure synchronisée (Kerberos) |
+| Autres serveurs | Interface web annexe, worker : sur chacun, un **compte de déploiement** (voir « Compte de déploiement » ci-dessous) ; le serveur du worker : Podman (conteneurs, hybride), ou Python 3.14, `krb5-workstation` et `samba-client` (sans conteneur), l'heure synchronisée (Kerberos) |
 | Base | PostgreSQL 17 (16 au minimum), **externe** : déjà installé et configuré, joignable en 5432 ; un compte `CREATEDB CREATEROLE` (ou `postgres`) le temps du wizard : voir « Serveur PostgreSQL » ci-dessous. BornToShare n'installe ni ne télécharge jamais PostgreSQL, ni son serveur ni son client |
 | Réseau | Les flux de [architecture.md](architecture.md#flux-à-ouvrir-vers-lextérieur) ouverts depuis l'hôte |
 | Annuaire | Un AD joignable en LDAPS (636) et Kerberos (88) avec le certificat de son autorité ; un compte de lecture, un compte de connexion et, pour les accès, un compte délégué sur l'OU des groupes seulement (voir [droits-ad.md](droits-ad.md)) |
@@ -245,7 +245,7 @@ Puis, étape par étape (seules celles qui servent à la façon choisie apparais
    Le **serveur PostgreSQL** (nom ou adresse IP, et port) se saisit dans ce tableau ; son compte d'installation, à
    l'étape suivante. Le **worker** va sur ce serveur ou sur un **autre serveur**, avec la même saisie (serveur, compte et mot de
    passe une fois) : « Vérifier le serveur du worker » y installe la clé de BornToShare, puis lit Podman (conteneurs,
-   hybride) ou Python 3.14 et `kinit` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
+   hybride) ou Python 3.14, `kinit` et `smbcacls` (sans conteneur), sudo, l'heure synchronisée et le port 8443. Le worker suit
    le type d'installation choisi.
 3. **Prérequis** : ce que ce serveur (et l'annexe, et le serveur du worker) offre pour cette façon d'installer ; un point rouge bloque, un
    orange se règle pendant le déploiement.
